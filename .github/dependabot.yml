@@ -1,0 +1,28 @@
+# Dependabot: a weekly pull request when a library or a workflow action has a new version.
+# (Security fixes come separately, as soon as a vulnerability is known: that is a repository
+# setting, Settings → Advanced Security → Dependabot security updates.)
+#
+# Updates of the same kind are grouped into one pull request each week, so they don't pile up.
+# The Build workflow runs on every one of them; nothing is merged without review.
+version: 2
+updates:
+  # The app's libraries and the Android Gradle plugin (app/build.gradle.kts, build.gradle.kts).
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      gradle:
+        patterns: ["*"]
+
+  # The actions in .github/workflows. They are pinned to a commit; Dependabot updates the commit
+  # and the version comment next to it together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
