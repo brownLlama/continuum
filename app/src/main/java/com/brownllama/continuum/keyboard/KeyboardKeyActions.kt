@@ -64,6 +64,12 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
     }
 }
 
+/** A clip or GIF was pasted: back to the letters, out of the GIF search too. */
+internal fun KeyboardView.leavePicker() {
+    closeGifSearch()
+    showPanel(Panel.LETTERS)
+}
+
 /**
  * The search field was tapped: the keyboard (letters, in the current mode) comes back under the
  * search header, and the GIFs move into the header's strip.

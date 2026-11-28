@@ -174,6 +174,8 @@ class ServiceFixesTest {
         k.view.showPanel(KeyboardView.Panel.CLIPBOARD)
         k.ime.onClipPicked(1)
         assertEquals("b", k.text)
+        assertEquals("pasting goes back to the letters", KeyboardView.Panel.LETTERS, k.view.panel)
+        k.view.showPanel(KeyboardView.Panel.CLIPBOARD)
         k.ime.onClipClear()
         assertEquals(emptyList<String>(), k.ime.clipTexts)
     }

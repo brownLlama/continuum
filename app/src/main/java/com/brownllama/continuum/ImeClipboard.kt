@@ -17,6 +17,7 @@ import androidx.core.content.FileProvider
 import com.brownllama.continuum.clipboard.ClipboardHistory
 import com.brownllama.continuum.gif.GifFeed
 import com.brownllama.continuum.keyboard.KeyboardView
+import com.brownllama.continuum.keyboard.leavePicker
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -215,6 +216,7 @@ internal fun ContinuumIME.handleClipPicked(index: Int) {
     lastCommit = null
     updateAutoShift()
     showPredictions()
+    view?.leavePicker()
 }
 
 /**
