@@ -16,9 +16,12 @@ import com.brownllama.continuum.gif.Gif
 import com.brownllama.continuum.gif.GifFeed
 import com.brownllama.continuum.gif.KlipyClient
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
+import com.brownllama.continuum.keyboard.leavePicker
 
 internal fun ContinuumIME.handleGifPicked(index: Int) {
-    gifs.gif(index)?.let(::sendGif)
+    val gif = gifs.gif(index) ?: return
+    sendGif(gif)
+    view?.leavePicker()
 }
 
 internal fun ContinuumIME.handleGifSearchOpen() {
