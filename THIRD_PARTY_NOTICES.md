@@ -13,8 +13,8 @@ Continuum includes the following third-party material. Everything not listed her
 
 - **Source:** [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), `content/2018/de/de_50k.txt`, by Hermit Dave, built from the [OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles.php) corpus.
 - **Licence:** [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). (FrequencyWords' code is MIT; its word lists are CC BY-SA 4.0.)
-- **Changes:** trimmed to the 45,000 most frequent words of two or more letters (and a few common hyphenated ones such as "e-mail").
-- `words_de.txt` is shared under the same CC BY-SA 4.0 licence.
+- **Changes:** trimmed to the 45,000 most frequent words of two or more letters (and a few common hyphenated ones such as "e-mail"). Nouns and names are written with their capital ("Haus", "Tom"): a word is capitalised when at least 95% of its uses inside a sentence (seen at least 3 times) are capitalised in the German sentences from [Tatoeba](https://tatoeba.org) ([per-language export](https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2)), by the Tatoeba contributors, under [Creative Commons Attribution 2.0 France (CC BY 2.0 FR)](https://creativecommons.org/licenses/by/2.0/fr/); words Tatoeba has too rarely are capitalised by noun endings (-ung, -heit, -keit, -schaft, -tion, -tät, -ismus, -nisse). No text from the sentences is included.
+- `words_de.txt` is shared under the same CC BY-SA 4.0 licence, with the Tatoeba attribution above.
 
 ## Next words: `app/src/main/assets/next_words.tsv`
 
