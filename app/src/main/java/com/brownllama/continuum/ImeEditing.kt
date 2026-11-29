@@ -117,7 +117,11 @@ internal fun ContinuumIME.handleBackspace() {
             updateAutoShift()
             showDeletedWord()
         } else {
-            redecode()
+            // Backspace takes the last letter off the word as shown ("themes" → "theme", a word
+            // the list lacks too), and that is what space commits; the taps' other readings
+            // ("their") stay on the bar.
+            val kept = composingText.dropLast(1)
+            redecode(forceText = kept.takeIf { s -> s.any { it.isLetter() } })
         }
         return
     }
