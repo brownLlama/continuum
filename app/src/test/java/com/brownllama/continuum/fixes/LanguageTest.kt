@@ -222,6 +222,71 @@ class LanguageTest {
         assertEquals("ich bin ", k.text)
     }
 
+    private fun german(mode: String) = Keyboard(mapOf(Prefs.MODE to mode, Prefs.LAYOUT to "qwertz", Prefs.AUTOCORRECT to true))
+        .also { it.waitReady(); it.ime.onLanguageToggle(); it.waitReady() }
+
+    @Test fun `German nouns and names get their capital without shift`() {
+        val k = german("full")
+        k.focus(text = "ich gehe nach "); k.type("hause"); k.space()
+        assertEquals("ich gehe nach Hause ", k.text)
+        k.focus(text = "das ist "); k.type("tom"); k.space()
+        assertEquals("das ist Tom ", k.text)
+        // Words that are not nouns, or are only sometimes ("essen", "sie"), stay lowercase.
+        k.focus(text = "wir "); k.type("essen"); k.space()
+        assertEquals("wir essen ", k.text)
+        k.focus(text = "wo ist "); k.type("sie"); k.space()
+        assertEquals("wo ist sie ", k.text)
+        // Predictions keep the capital too.
+        k.focus(text = "ich habe keine ")
+        assertTrue(k.bar.toString(), "Ahnung" in k.bar || "Zeit" in k.bar || "Angst" in k.bar)
+        assertTrue(k.bar.toString(), k.bar.none { it == "ahnung" || it == "zeit" || it == "angst" })
+        // English is unchanged: no capitals without shift.
+        k.ime.onLanguageToggle(); k.waitReady()
+        k.focus(text = "in "); k.type("london"); k.space()
+        assertEquals("in london ", k.text)
+    }
+
+    @Test fun `German nouns get their capital in mini mode too`() {
+        val k = german("mini")
+        k.focus(text = "ich gehe nach "); k.type("hause"); k.space()
+        assertEquals("ich gehe nach Hause ", k.text)
+        k.focus(text = "der "); k.type("mann"); k.space()
+        assertEquals("der Mann ", k.text)
+    }
+
+    @Test fun `a German noun can still be typed in lowercase from the bar`() {
+        val k = german("full")
+        k.focus(text = "das "); k.type("haus")
+        assertTrue(k.bar.toString(), "haus" in k.bar)
+        k.ime.onSuggestion(k.ime.suggestionSlots.indexOf("haus"))
+        assertEquals("das haus ", k.text)
+    }
+
+    @Test fun `a capital typed inside a German sentence is learned, but not one starting it`() {
+        val k = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LAYOUT to "qwertz", Prefs.AUTOCORRECT to false))
+        k.waitReady()
+        k.ime.onLanguageToggle(); k.waitReady()
+        // "zorp" is no word; typed with shift inside a sentence, it is a noun of the user's own.
+        repeat(2) { k.focus(text = "das "); k.ime.onShift(); k.type("zorp"); k.space() }
+        k.focus(text = "ein "); k.type("zorp"); k.space()
+        assertEquals("ein Zorp ", k.text)
+        // A capital at the start of a sentence says nothing about the word.
+        repeat(2) { k.focus(text = ""); k.type("blimp"); k.space() }
+        k.focus(text = "ein "); k.type("blimp"); k.space()
+        assertEquals("ein blimp ", k.text)
+    }
+
+    @Test fun `a missed space is two words in German too`() {
+        val k = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LAYOUT to "qwertz", Prefs.AUTOCORRECT to true))
+        k.waitReady()
+        k.ime.onLanguageToggle(); k.waitReady()
+        k.focus(text = "ja "); k.type("ichbin"); k.space()
+        assertEquals("ja ich bin ", k.text)
+        // Compounds the word list knows stay whole.
+        k.focus(text = "das "); k.type("kinderzimmer"); k.space()
+        assertEquals("das Kinderzimmer ", k.text)
+    }
+
     @Test fun `English only features stay out of German`() {
         val k = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LAYOUT to "qwertz", Prefs.AUTOCORRECT to true))
         k.waitReady()

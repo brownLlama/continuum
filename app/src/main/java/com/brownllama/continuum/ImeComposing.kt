@@ -26,8 +26,9 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     if (taps.isEmpty()) return
     val d = decoder
     // The end of a joined word ("zazzy'" + "s") or of a number ("16" + "th") is not two words.
+    // A missed space is read as two words in every language ("ichbin" → "ich bin").
     val r = d?.decode(
-        taps, tapMode, layout, prevWord, splits = wordGlue == null && afterNumber == null && language.english,
+        taps, tapMode, layout, prevWord, splits = wordGlue == null && afterNumber == null,
         start = prevWord == null && wordSentenceStart,
     )
     result = r
@@ -63,7 +64,10 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
 
     // A number spelling of the best word ("someone" → "some1") is offered next to it.
     val speak = if (!language.english) null else TEXT_SPEAK[best.lowercase()]?.let { v -> if (best.first().isUpperCase()) v.replaceFirstChar { it.uppercaseChar() } else v }
-    val others = (listOfNotNull(best, ordinal, speak) + more).distinct().filter { it != composing }
+    // A German noun gets its capital without shift ("haus" → "Haus"); the letters as typed are
+    // offered too, for the times it is meant in lowercase.
+    val asTyped = if (!language.english && spelled != literal) applyCase(literal) else null
+    val others = (listOfNotNull(best, ordinal, speak, asTyped) + more).distinct().filter { it != composing }
     // The bar shows as many words as fit and scrolls sideways to the rest.
     var list = when {
         // Reopened by backspace: the word as it was, then what else the taps could be.
@@ -335,10 +339,14 @@ internal fun ContinuumIME.applyCase(word: String): String {
  * How a word is spelled when shift wasn't pressed: lowercase ("hey", "london", even if it was
  * learned or listed with a capital), except a word with a capital inside it ("iPhone",
  * "McDonald", one the user typed that way), and "I" and its contractions ("I'm", "I'll", "I'd",
- * "I've"), which always have a capital I. Two words ("am I") are each treated so.
+ * "I've"), which always have a capital I. In German a word also keeps its own first capital
+ * (nouns and names: "Haus", "Tom"; see Decoder.shownForm). Two words ("am I") are each treated so.
  */
 internal fun ContinuumIME.plainCase(word: String): String = word.split(' ')
-    .joinToString(" ") { w -> if (w.drop(1).any { it.isUpperCase() }) w else w.lowercase(Locale.ROOT) }
+    .joinToString(" ") { w ->
+        val keep = w.drop(1).any { it.isUpperCase() } || !language.english && w.firstOrNull()?.isUpperCase() == true
+        if (keep) w else w.lowercase(Locale.ROOT)
+    }
     .let { if (language.english) it.replace(LONE_I, "I") else it }
 
 /** The letter (0..25) closest to a tap, ignoring word likelihood. */

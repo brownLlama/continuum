@@ -372,12 +372,15 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      * How the user writes the word with this [key] ([UserModel.formOf]), with its first letter as
      * the dictionary has it (lowercase for a word it lacks): a capital there comes from shift each
      * time, never from the spelling, so "iPhone" typed with shift at a sentence start ("IPhone")
-     * doesn't become "IPhone" for good. The dictionary's own capital stays ("I'm").
+     * doesn't become "IPhone" for good. The dictionary's own capital stays ("I'm"). In German a
+     * capital the user typed is kept as well ("Sie", a noun the list lacks): only one typed inside
+     * a sentence is learned (see ContinuumIME.learn), and German capitalises nouns.
      */
     private fun shownForm(key: String): String? {
         val form = user.formOf(key) ?: return null
         val di = dict.indexOf(key)
-        val upper = di >= 0 && dict.display(di).firstOrNull()?.isUpperCase() == true
+        val upper = di >= 0 && dict.display(di).firstOrNull()?.isUpperCase() == true ||
+            !dict.language.english && form.firstOrNull()?.isUpperCase() == true
         if (form.isEmpty() || form[0].isUpperCase() == upper) return form
         return form.replaceFirstChar { if (upper) it.uppercaseChar() else it.lowercaseChar() }
     }
