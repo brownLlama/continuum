@@ -82,7 +82,7 @@ object Prefs {
     val RESETTABLE = listOf(
         THEME, LAYOUT, MINI_HEIGHT, FULL_HEIGHT, BAR_HEIGHT, BOTTOM_SPACE, HIDE_SYSTEM_BUTTONS,
         LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,
-        CLIPBOARD, CLIPBOARD_KEEP, TOUCH_ADAPT,
+        CLIPBOARD, CLIPBOARD_KEEP, SCREENSHOTS, TOUCH_ADAPT,
         "haptics", "previews", "llama", "soil_dp", "grass_dp",
     )
 
@@ -92,6 +92,9 @@ object Prefs {
     /** How long a copy is kept, in hours (a list setting, so stored as text); a week by default. */
     const val CLIPBOARD_KEEP = "clipboard_keep_hours"
     const val CLIPBOARD_KEEP_DEFAULT = 168L
+    /** New screenshots show up in the clipboard panel (needs photo access; see ImeScreenshots). */
+    const val SCREENSHOTS = "clipboard_screenshots"
+    const val SCREENSHOTS_DEFAULT = true
 
     /** Learn where the user's taps land for each letter (prediction/TouchModel), and read taps by it. */
     const val TOUCH_ADAPT = "touch_adapt"

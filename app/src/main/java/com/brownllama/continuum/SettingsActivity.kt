@@ -2,6 +2,7 @@ package com.brownllama.continuum
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputFilter
@@ -13,6 +14,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.edit
@@ -48,6 +50,12 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
     private lateinit var toolbar: MaterialToolbar
 
+    /** Asks for photo access (Screenshots in clipboard); the Typing page then shows whether it was given. */
+    private val screenshotAccess = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        screenshotsStore().edit { putBoolean(ASKED, true) }
+        (supportFragmentManager.findFragmentById(R.id.prefs) as? ScreenFragment)?.showScreenshotAccess()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.migrateAnimals(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this))
@@ -65,6 +73,40 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         }
         supportFragmentManager.addOnBackStackChangedListener { updateToolbar() }
         updateToolbar()
+        if (savedInstanceState == null) offerScreenshots()
+    }
+
+    /** Where it is noted that photo access was asked for once (shared with the keyboard's screenshot mark). */
+    private fun screenshotsStore() = getSharedPreferences("screenshots", MODE_PRIVATE)
+
+    /**
+     * "Screenshots in clipboard" is on by default but needs photo access, which only an app screen
+     * can ask for: the first time the app opens with it on, it explains why and asks.
+     */
+    private fun offerScreenshots() {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        if (!prefs.getBoolean(Prefs.CLIPBOARD, Prefs.CLIPBOARD_DEFAULT) ||
+            !prefs.getBoolean(Prefs.SCREENSHOTS, Prefs.SCREENSHOTS_DEFAULT) ||
+            canSeeScreenshots() || screenshotsStore().getBoolean(ASKED, false)
+        ) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.screenshots_ask_title)
+            .setMessage(R.string.screenshots_ask_message)
+            .setNegativeButton(R.string.screenshots_ask_later) { _, _ -> screenshotsStore().edit { putBoolean(ASKED, true) } }
+            .setPositiveButton(R.string.screenshots_ask_allow) { _, _ -> askForScreenshots() }
+            .show()
+    }
+
+    /**
+     * Asks Android for photo access. Once it was refused for good (Android stops asking), the app's
+     * system page opens instead, where it can still be given.
+     */
+    fun askForScreenshots() {
+        val refusedForGood = screenshotsStore().getBoolean(ASKED, false) &&
+            !shouldShowRequestPermissionRationale(SCREENSHOT_PERMISSION)
+        if (!refusedForGood) return screenshotAccess.launch(SCREENSHOT_PERMISSION)
+        Toast.makeText(this, R.string.screenshots_settings, Toast.LENGTH_LONG).show()
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     /** A menu row (a Preference with app:fragment) was tapped: open its page. */
@@ -116,9 +158,27 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             setPreferencesFromResource(SCREENS.getValue(screen), rootKey)
             alignTitles(preferenceScreen)
             when (screen) {
-                "typing" -> findPreference<Preference>("clear_learned_action")?.setOnPreferenceClickListener {
-                    confirmForget()
-                    true
+                "typing" -> {
+                    findPreference<Preference>("clear_learned_action")?.setOnPreferenceClickListener {
+                        confirmForget()
+                        true
+                    }
+                    findPreference<Preference>("screenshots_permission")?.setOnPreferenceClickListener {
+                        (requireActivity() as SettingsActivity).askForScreenshots()
+                        true
+                    }
+                    findPreference<Preference>(Prefs.SCREENSHOTS)?.setOnPreferenceChangeListener { _, on ->
+                        // Switched on without access: ask for it right away.
+                        if (on == true && !requireContext().canSeeScreenshots()) {
+                            (requireActivity() as SettingsActivity).askForScreenshots()
+                        }
+                        view?.post { showScreenshotAccess() }
+                        true
+                    }
+                    findPreference<Preference>(Prefs.CLIPBOARD)?.setOnPreferenceChangeListener { _, _ ->
+                        view?.post { showScreenshotAccess() }
+                        true
+                    }
                 }
                 ROOT -> {
                     findPreference<Preference>("reset")?.setOnPreferenceClickListener {
@@ -167,6 +227,15 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             super.onResume()
             if (screen == ROOT) updateMenuSummaries()
             if (screen == "stats") showStats()
+            showScreenshotAccess() // e.g. back from the app's system page
+        }
+
+        /** The Typing page's "Allow photo access" row: shown while screenshots are wanted but can't be seen. */
+        fun showScreenshotAccess() {
+            val row = findPreference<Preference>("screenshots_permission") ?: return
+            row.isVisible = prefs.getBoolean(Prefs.CLIPBOARD, Prefs.CLIPBOARD_DEFAULT) &&
+                prefs.getBoolean(Prefs.SCREENSHOTS, Prefs.SCREENSHOTS_DEFAULT) &&
+                !requireContext().canSeeScreenshots()
         }
 
         /** Fills the statistics page: per mode, the last 7 days and everything since counting began. */
@@ -421,5 +490,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
             fun of(screen: String) = ScreenFragment().apply { arguments = bundleOf(ARG_SCREEN to screen) }
         }
+    }
+
+    private companion object {
+        /** Set once photo access was asked for (or the offer turned down), so it is offered only once. */
+        const val ASKED = "asked"
     }
 }
