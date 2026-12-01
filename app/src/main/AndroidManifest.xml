@@ -5,6 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only for the short tick on each key press (setting "Vibrate on keys"). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!--
+      Only for "Screenshots in clipboard": a new picture in a Screenshots folder is copied into the
+      clipboard panel. No other picture is opened, and none is sent anywhere. Photos on Android 13+,
+      storage before. Declaring "selected photos" (Android 14+) keeps that choice from passing as full access.
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <!-- Lets the per-app theme screen list installed apps. -->
     <queries>

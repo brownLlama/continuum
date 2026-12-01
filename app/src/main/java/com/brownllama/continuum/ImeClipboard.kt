@@ -54,7 +54,7 @@ internal fun ContinuumIME.captureClip(fresh: Boolean = false) {
     if (!fresh && clipboard.isSkipped(time, hash)) return
     when {
         text != null -> clipboard.add(text)
-        image != null && hash !in copyingImages && !clipboard.hasImage(hash) -> copyImage(image, hash)
+        image != null -> addPicture(image, hash)
     }
 }
 
@@ -71,10 +71,12 @@ private fun ContinuumIME.clipImage(description: ClipDescription?, item: ClipData
 }
 
 /**
- * Copies the picture at [uri] into the history's folder, in the background. Android lets the
- * keyboard read another app's copied picture only for a while, and the panel needs it later.
+ * Copies the picture at [uri] into the history's folder, in the background, and adds it to the
+ * top; [source] tells pictures apart, so none is added twice. Android lets the keyboard read
+ * another app's copied picture only for a while, and the panel needs it later.
  */
-private fun ContinuumIME.copyImage(uri: Uri, source: Int) {
+internal fun ContinuumIME.addPicture(uri: Uri, source: Int) {
+    if (source in copyingImages || clipboard.hasImage(source)) return
     copyingImages += source
     val dir = clipboard.imageDir
     val resolver = contentResolver
@@ -197,6 +199,7 @@ private fun thumbnail(file: File, w: Int, maxH: Int): Bitmap? {
 
 internal fun ContinuumIME.handleClipboardOpen() {
     captureClip()
+    captureScreenshots()
     showClips()
 }
 

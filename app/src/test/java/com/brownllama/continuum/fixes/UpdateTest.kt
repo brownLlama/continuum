@@ -91,13 +91,20 @@ class UpdateClientTest {
         try { block(); fail("expected an UpdateException") } catch (_: UpdateException) {}
     }
 
-    @Test fun theAppAsksForNoInstallPermission_andOnlyTheTwoItNeeds() {
+    @Test fun theAppAsksForNoInstallPermission_andOnlyTheOnesItNeeds() {
         // Google Play Protect treats "install unknown apps" plus downloading an APK as a warning sign.
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val perms = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().filter { it.startsWith("android.permission.") }.toSet()
         assertFalse("android.permission.REQUEST_INSTALL_PACKAGES" in perms)
-        assertEquals(setOf("android.permission.INTERNET", "android.permission.VIBRATE"), perms)
+        // Internet (GIFs, updates), vibration (key ticks) and photos (Screenshots in clipboard; storage before Android 13).
+        assertEquals(
+            setOf(
+                "android.permission.INTERNET", "android.permission.VIBRATE",
+                "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+            ),
+            perms - "android.permission.READ_EXTERNAL_STORAGE",
+        )
     }
 }
 

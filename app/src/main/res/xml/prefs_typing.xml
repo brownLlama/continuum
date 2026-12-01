@@ -60,6 +60,18 @@
             app:key="clipboard_keep_hours"
             app:title="@string/pref_clipboard_keep"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="clipboard_history"
+            app:key="clipboard_screenshots"
+            app:summary="@string/pref_screenshots_summary"
+            app:title="@string/pref_screenshots" />
+        <Preference
+            app:isPreferenceVisible="false"
+            app:key="screenshots_permission"
+            app:persistent="false"
+            app:summary="@string/pref_screenshots_permission_summary"
+            app:title="@string/pref_screenshots_permission" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/cat_learned">
         <SwitchPreferenceCompat

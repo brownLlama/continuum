@@ -8,6 +8,7 @@ import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputType
 import android.text.SpannableStringBuilder
@@ -74,7 +75,7 @@ import kotlin.math.roundToInt
  *   names, codes), where full mode also types exactly what was tapped ([exactField]).
  * - Copied text and pictures are kept for the clipboard panel ([captureClip]), except what is copied while a
  *   password, number or incognito field has focus ([privateField]), and never shown while the
- *   phone is locked.
+ *   phone is locked. New screenshots join them as pictures ([captureScreenshots]).
  * - A word typed right after "word'" or "word-" is learned together with it ("zazzy's", see [Glue]).
  * - "##" then a letter or digit with a text shortcut saved for it types that text ([expandShortcut]).
  * - GIFs come from KLIPY through [GifFeed] and are inserted as rich content ([sendGif]). While the
@@ -181,6 +182,9 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var privateField = false
     /** Setting "Clipboard history": off keeps nothing and shows nothing. */
     internal var clipboardOn = Prefs.CLIPBOARD_DEFAULT
+    /** Setting "Screenshots in clipboard" (see [captureScreenshots]). */
+    internal var screenshotsOn = Prefs.SCREENSHOTS_DEFAULT
+    private val screenshotObserver = newScreenshotObserver()
     /** Full mode's autocorrect switch; mini mode always uses the decoder's best word. */
     internal var autocorrect = true
     internal var autoCaps = true
@@ -277,6 +281,9 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
             File(cacheDir, "stickers").deleteRecursively()
         }
         getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
+        runCatching {
+            contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, screenshotObserver)
+        }
         appThemes = AppThemes(this)
         gifs = GifFeed(this, prefs)
         val loader = Executors.newSingleThreadExecutor()
@@ -307,6 +314,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onDestroy() {
         prefs.unregisterOnSharedPreferenceChangeListener(this)
         getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
+        contentResolver.unregisterContentObserver(screenshotObserver)
         gifs.shutdown()
         main.removeCallbacksAndMessages(null)
         flushTouch()
@@ -405,6 +413,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         view?.closeGifSearch()
         privateField = isPrivate(info)
         captureClip() // something may have been copied while the keyboard wasn't running
+        captureScreenshots() // or a screenshot taken
         currentPackage = info.packageName
         selStart = info.initialSelStart
         selEnd = info.initialSelEnd
