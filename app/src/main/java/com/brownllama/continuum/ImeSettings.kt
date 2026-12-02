@@ -27,12 +27,16 @@ internal fun ContinuumIME.userFor(l: Language): UserModel = users.getOrPut(l) {
     }
 }
 
-/** Reads the word list of [l] (on the loading thread) and, if that is still the language, starts using it. */
+/**
+ * Reads the word list of [l] (on the loading thread) and, if that is still the language, starts using it.
+ * A read that fails (short of memory, say) still counts as over, so the next field tries again
+ * ([ensureDictionary]) instead of the keyboard staying without suggestions until it restarts.
+ */
 internal fun ContinuumIME.loadDictionaryNow(l: Language) {
-    val d = Dictionary.load(this, l)
+    val d = runCatching { Dictionary.load(this, l) }.getOrNull()
     main.post {
         dictLoads--
-        if (l != language) return@post
+        if (d == null || l != language) return@post
         dict = d
         decoder = Decoder(d, user)
         applyTouchPrefs()
