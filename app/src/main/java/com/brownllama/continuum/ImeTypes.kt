@@ -24,6 +24,8 @@ internal class PendingWord(val mode: Mode, val outcome: TypingStats.Outcome, val
 internal class LastCommit(
     val text: String, val spaced: Boolean, val taps: List<Tap>, val mode: Mode, val prevBefore: String?,
     val learned: String, val glue: Glue?, val sentenceStart: Boolean,
+    /** The word before [prevBefore] (see [ContinuumIME.prevWord2]). */
+    val prev2Before: String? = null,
 )
 
 /**
@@ -32,7 +34,11 @@ internal class LastCommit(
  * [prefix] on its own (the key [learnedKey]: "zazzy", or "m" for "mü"; null if nothing was);
  * [absorbed] records that this was undone already.
  */
-internal class Glue(val prefix: String, val prevBefore: String?, val sentenceStart: Boolean, val learnedKey: String?) {
+internal class Glue(
+    val prefix: String, val prevBefore: String?, val sentenceStart: Boolean, val learnedKey: String?,
+    /** The word before [prevBefore] (see [ContinuumIME.prevWord2]). */
+    val prev2Before: String? = null,
+) {
     var absorbed = false
 }
 

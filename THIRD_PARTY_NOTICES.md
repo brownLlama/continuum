@@ -34,6 +34,15 @@ Blended the same way, by the same script:
 - No text from the books or the sentences is included, only these numbers.
 - `next_words_de.tsv` is shared under CC BY 3.0 and CC BY 2.0 FR, with the attributions above.
 
+## Next words after two words: `app/src/main/assets/next_words3.tsv` and `next_words3_de.tsv`
+
+Built by a script (`tools/next_words/build_triples.py`, kept with the development tools outside this repository):
+
+- **Source:** English and German sentences from [Tatoeba](https://tatoeba.org) ([English export](https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2), [German export](https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2)), by the Tatoeba contributors. **Licence:** [Creative Commons Attribution 2.0 France (CC BY 2.0 FR)](https://creativecommons.org/licenses/by/2.0/fr/).
+- **Changes:** words counted in threes (lower-cased, letters only, German ä, ö, ü and ß as a, o, u, ss; a sentence's start counts as a word), only words in `words.txt` / `words_de.txt`, names left out, and the sentences of the app's typing tests removed. From those, for each two words in a row seen at least 12 times, the words that follow them at least 3 times and noticeably more often than after the second word alone, with how many times likelier (as a natural logarithm), plus how much likelier or less likely the words not listed are.
+- No text from the sentences is included, only these numbers.
+- `next_words3.tsv` and `next_words3_de.tsv` are shared under CC BY 2.0 FR, with the attribution above.
+
 ## Common misspellings: `app/src/main/assets/misspellings.txt`
 
 - **Source:** Wikipedia, [Lists of common misspellings/For machines](https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines), by Wikipedia contributors.

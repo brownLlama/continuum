@@ -209,9 +209,18 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /**
      * Key of the word before the cursor, for the decoder and next-word predictions; null at the
      * start of a sentence. Read from the text ([refreshContext]) and, as words are committed,
-     * kept in step by [learn].
+     * kept in step by [learn]. Setting it forgets [prevWord2]: whoever knows that word too sets it after.
      */
     internal var prevWord: String? = null
+        set(value) {
+            field = value
+            prevWord2 = null
+        }
+    /**
+     * Key of the word before [prevWord] ([UserModel.START] when [prevWord] began the sentence), for
+     * predictions from what the user typed after two words; null when not known.
+     */
+    internal var prevWord2: String? = null
     /** When we last set composing text; selection updates arriving sooner may be stale. */
     internal var lastEditTime = 0L
     /**

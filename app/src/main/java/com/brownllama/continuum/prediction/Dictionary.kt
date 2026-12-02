@@ -76,6 +76,9 @@ class Dictionary private constructor(
     /** The language of the word list; English unless [load] says otherwise. */
     var language: Language = Language.EN
 
+    /** The next-word model after two words ([context]'s prev2Key); none until [load] reads it. */
+    var triples: TripleModel? = null
+
     private val byLength: Array<IntArray>
     /** [byLength] with each bucket most frequent first, for scans that can stop at the first rare word. */
     private val byFrequency: Array<IntArray>
@@ -197,9 +200,47 @@ class Dictionary private constructor(
     /**
      * The next-word model's view after the word with key [prevKey], or at the start of a sentence
      * ([prevKey] null and [start]), its bonuses multiplied by [weight]; null without data.
+     *
+     * With the word before [prevKey] too ([prev2Key]; [UserModel.START] when [prevKey] began the
+     * sentence) and a row of [triples] for the two, that view sharpened by it ([sharpen]).
      */
-    fun context(prevKey: String?, start: Boolean, weight: Float): NextContext? {
+    fun context(prevKey: String?, start: Boolean, weight: Float, prev2Key: String? = null): NextContext? {
         if (weight == 0f) return null
+        val base = context1(prevKey, start, weight)
+        val t = triples ?: return base
+        if (prevKey == null || prev2Key == null) return base
+        val second = indexOf(prevKey)
+        val first = if (prev2Key == UserModel.START) -1 else indexOf(prev2Key).takeIf { it >= 0 } ?: return base
+        val row = t.row(first, second)
+        return if (row < 0) base else sharpen(base, t, row, weight)
+    }
+
+    /**
+     * [base] after two words: every word listed in [row] gets its ratio on top of its bonus
+     * there, and every other word the row's backoff. Contractions too: unlike the one-word model's
+     * book counts, which split "it 's", the rows count them as the words they are.
+     */
+    private fun sharpen(base: NextContext?, t: TripleModel, row: Int, weight: Float): NextContext {
+        val tb = weight * t.backoff(row)
+        val baseBackoff = base?.backoff ?: 0f
+        var n = base?.entries?.size ?: 0
+        t.forEachFollower(row) { idx, _ -> n += 1 + (siblings[idx]?.size ?: 0) }
+        var cap = 4
+        while (cap < 2 * (n + 1)) cap = cap shl 1
+        val ctx = NextContext(cap, baseBackoff + tb)
+        if (base != null) for (idx in base.entries) {
+            ctx.put(idx, base.of(idx) + tb, follower = base.isFollower(idx))
+        }
+        t.forEachFollower(row) { idx, r ->
+            val v = (base?.of(idx) ?: 0f) + weight * r
+            ctx.put(idx, v, follower = true)
+            siblings[idx]?.forEach { ctx.put(it, v, follower = true) }
+        }
+        return ctx
+    }
+
+    /** [context] after one word (or at a sentence's start). */
+    private fun context1(prevKey: String?, start: Boolean, weight: Float): NextContext? {
         val ids: IntArray
         val lifts: ByteArray
         val from: Int
@@ -500,7 +541,12 @@ class Dictionary private constructor(
             }.getOrDefault(0L)
             val prefix = "dict-$asset-"
             val cache = File(context.noBackupFilesDir, "$prefix$installed.bin")
-            runCatching { if (cache.exists()) return fromBytes(cache.readBytes()).also { it.language = language } }
+            runCatching {
+                if (cache.exists()) return fromBytes(cache.readBytes()).also {
+                    it.language = language
+                    it.triples = loadTriples(context, language, it, installed)
+                }
+            }
             val wrong = language.misspellingsAsset?.let { a ->
                 runCatching { assets.open(a).use(::readMisspellings) }.getOrNull()
             }.orEmpty()
@@ -511,6 +557,7 @@ class Dictionary private constructor(
                 if (asset == PRIVATE_ASSET) loadPrivate(it, wrong, emoji) else loadOpen(it, wrong, emoji, next, language)
             }
             dict.language = language
+            dict.triples = loadTriples(context, language, dict, installed)
             runCatching {
                 // Older copies of this language's list go; the other language's stay.
                 context.noBackupFilesDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
@@ -519,6 +566,25 @@ class Dictionary private constructor(
                 tmp.renameTo(cache)
             }
             return dict
+        }
+
+        /**
+         * The next-word model after two words for [dict] ([TripleModel]), from its binary copy for
+         * this install when there is one, else read from the asset (and copied); null without it.
+         */
+        private fun loadTriples(context: Context, language: Language, dict: Dictionary, installed: Long): TripleModel? {
+            val asset = language.triplesAsset
+            val prefix = "triples-$asset-"
+            val cache = File(context.noBackupFilesDir, "$prefix$installed.bin")
+            runCatching { if (cache.exists()) return TripleModel.fromBytes(cache.readBytes()) }
+            val t = runCatching { context.assets.open(asset).use { TripleModel.read(it, dict) } }.getOrNull() ?: return null
+            runCatching {
+                context.noBackupFilesDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
+                val tmp = File(cache.path + ".tmp")
+                tmp.writeBytes(t.toBytes())
+                tmp.renameTo(cache)
+            }
+            return t
         }
 
         fun fromBytes(bytes: ByteArray): Dictionary {

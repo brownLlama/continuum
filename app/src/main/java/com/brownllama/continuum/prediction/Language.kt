@@ -12,6 +12,8 @@ enum class Language(
     val label: String,
     val wordsAsset: String,
     val nextAsset: String,
+    /** The next-word model after two words ([TripleModel]). */
+    val triplesAsset: String,
     /** Lists of common misspellings (English only so far) and of emoji for words. */
     val misspellingsAsset: String?,
     val emojiAsset: String?,
@@ -27,11 +29,11 @@ enum class Language(
     val followWords: List<String>,
 ) {
     EN(
-        "en", "English", "words.txt", "next_words.tsv", "misspellings.txt", "emoji_keywords.tsv", "user_model.tsv",
+        "en", "English", "words.txt", "next_words.tsv", "next_words3.tsv", "misspellings.txt", "emoji_keywords.tsv", "user_model.tsv",
         english = true, startWords = listOf("I", "The", "In", "It", "What"), followWords = listOf("the", "to", "and", "a", "is"),
     ),
     DE(
-        "de", "Deutsch", "words_de.txt", "next_words_de.tsv", null, "emoji_keywords_de.tsv", "user_model_de.tsv",
+        "de", "Deutsch", "words_de.txt", "next_words_de.tsv", "next_words3_de.tsv", null, "emoji_keywords_de.tsv", "user_model_de.tsv",
         english = false, startWords = listOf("ich", "das", "die", "der", "und"), followWords = listOf("die", "der", "und", "ich", "das"),
     );
 

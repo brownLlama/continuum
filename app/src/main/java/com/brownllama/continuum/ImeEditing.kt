@@ -64,8 +64,8 @@ internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) 
         val last = lastCommit?.takeIf { !it.spaced }
         pendingGlue = when {
             last != null -> glueAfter(last, text)
-            before != null -> Glue(before.prefix + text, before.prevBefore, before.sentenceStart, before.learnedKey)
-            else -> Glue(text, prevWord, atSentenceStart(), null)
+            before != null -> Glue(before.prefix + text, before.prevBefore, before.sentenceStart, before.learnedKey, before.prev2Before)
+            else -> Glue(text, prevWord, atSentenceStart(), null, prevWord2)
         }
         ic.commitText(text, 1)
         autoSpace = false
@@ -150,8 +150,9 @@ internal fun ContinuumIME.reopenLastCommit(ic: InputConnection): Boolean {
     pendingWord?.let { if (it.split) stats.splitUndone(it.mode) }
     pendingWord = null
     fixing = true
-    if (learning) unlearn(pairPrev(last.prevBefore, last.sentenceStart), last.learned)
+    if (learning) unlearn(pairPrev(last.prevBefore, last.sentenceStart), last.learned, last.prevBefore?.let { last.prev2Before })
     prevWord = last.prevBefore
+    prevWord2 = last.prev2Before
     ic.beginBatchEdit()
     ic.deleteSurroundingText(expected.length, 0)
     afterNumber = ordinalAfterCursor()
