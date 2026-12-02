@@ -79,10 +79,10 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      */
     fun decode(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int = 8, splits: Boolean = true,
-        adapt: Boolean = true, start: Boolean = false,
+        adapt: Boolean = true, start: Boolean = false, prev2: String? = null,
     ): DecodeResult {
         val n = taps.size
-        val ctx = context(prev, start)
+        val ctx = context(prev, start, prev2)
         // What the user typed after this word, or at the start of a sentence (how they begin: "ok").
         val userPrev = prev ?: if (start) UserModel.START else null
         typedTotal = user.total
@@ -508,14 +508,19 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return if (best < floor || best <= prev[n * stride]) MISS else best
     }
 
-    /** The next-word context for [prev] (or a sentence's [start]), kept while it stays the same: decode runs on every tap. */
-    private fun context(prev: String?, start: Boolean): NextContext {
+    /**
+     * The next-word context for [prev] (and the word before it, [prev2]; or a sentence's [start]),
+     * kept while it stays the same: decode runs on every tap.
+     */
+    private fun context(prev: String?, start: Boolean, prev2: String? = null): NextContext {
         val s = start && prev == null
-        if (prev == ctxPrev && s == ctxStart) return ctxLast
+        val two = if (prev == null) null else prev2
+        if (prev == ctxPrev && s == ctxStart && two == ctxPrev2) return ctxLast
         for (i in ctxLast.entries) marks[i] = false
         ctxPrev = prev
+        ctxPrev2 = two
         ctxStart = s
-        ctxLast = dict.context(prev, s, CONTEXT_WEIGHT) ?: NextContext.NONE
+        ctxLast = dict.context(prev, s, CONTEXT_WEIGHT, two) ?: NextContext.NONE
         for (i in ctxLast.entries) marks[i] = true
         return ctxLast
     }
@@ -526,6 +531,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     /** The current context's [NextContext.entries], marked by entry, so scans needn't look them up. */
     private val marks = BooleanArray(dict.size)
     private var ctxPrev: String? = null
+    private var ctxPrev2: String? = null
     private var ctxStart = false
     private var ctxLast = NextContext.NONE
 
@@ -538,15 +544,20 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      * every word the user had typed after it came first: in simulation that made a light user's
      * predictions worse than none, 25.3% of next words shown against 28.5%; mixed, 28.7%.)
      * With no word before, the words that start a sentence (and the user's: "ok", "hi").
+     *
+     * Where the word before [prev] is known too ([prev2]; [UserModel.START] when [prev] began the
+     * sentence), what the user typed after those two words is mixed in the same way on top:
+     * μ·P_user2 + (1 − μ)·P, μ = n₂ / (n₂ + [PREDICT_TAU2]). "i" is followed by many words, "i will"
+     * by few, so the user's own phrases come back ("on my" → "way").
      */
-    fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3): List<String> {
+    fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3, prev2: String? = null): List<String> {
         val start = sentenceStart || prev == null
         val userPrev = prev ?: UserModel.START
         val n = user.followers(userPrev)
         val lambda = n / (n + PREDICT_TAU)
         // Key → (probability, how it's shown).
         val p = HashMap<String, Pair<Double, String>>()
-        val ctx = dict.context(if (start) null else prev, start, 1f)
+        val ctx = dict.context(if (start) null else prev, start, 1f, if (start) null else prev2)
         if (ctx != null) for (idx in ctx.followers) {
             val v = (1 - lambda) * kotlin.math.exp((dict.logFreq[idx] + ctx.of(idx)).toDouble())
             val k = dict.key(idx)
@@ -556,6 +567,20 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val di = dict.indexOf(k)
             val model = p[k]?.first ?: if (di >= 0) (1 - lambda) * kotlin.math.exp((dict.logFreq[di] + (ctx?.backoff ?: 0f)).toDouble()) else 0.0
             p[k] = model + lambda * user.bigramCount(userPrev, k) / n to (shownForm(k) ?: p[k]?.second ?: dict.displayFor(k))
+        }
+        val two = if (prev != null && !start) prev2 else null
+        val n2 = user.followers2(two, prev)
+        if (n2 > 0) {
+            val mu = n2 / (n2 + PREDICT_TAU2)
+            for (e in p.entries) e.setValue((1 - mu) * e.value.first to e.value.second)
+            for (k in user.following2(two, prev, USER_FOLLOWERS)) {
+                val before = p[k]?.first ?: run {
+                    val di = dict.indexOf(k)
+                    val model = if (di >= 0) (1 - lambda) * kotlin.math.exp((dict.logFreq[di] + (ctx?.backoff ?: 0f)).toDouble()) else 0.0
+                    (1 - mu) * (model + lambda * user.bigramCount(userPrev, k) / maxOf(n, 1))
+                }
+                p[k] = before + mu * user.tripleCount(two, prev, k) / n2 to (shownForm(k) ?: p[k]?.second ?: dict.displayFor(k))
+            }
         }
         val out = ArrayList<String>()
         for ((_, e) in p.entries.sortedByDescending { it.value.first }) {
@@ -831,6 +856,8 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
          * on the typing benchmark's sentences, half of them typed first: 3 to 10 do about equally well.
          */
         private const val PREDICT_TAU = 10.0
+        /** As [PREDICT_TAU], for what the user typed after two words in a row (see [predict]). */
+        private const val PREDICT_TAU2 = 2.0
         private const val USER_FOLLOWERS = 50
     }
 }

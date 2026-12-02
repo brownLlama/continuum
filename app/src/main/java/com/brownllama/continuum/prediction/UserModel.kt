@@ -19,6 +19,11 @@ import java.util.concurrent.TimeUnit
  * after [CANDIDATE_DAYS] days unless used again.
  * [today] is the clock in days, replaceable for tests.
  *
+ * Also the words typed after two words in a row ([followers2], [following2]: "on my" → "way"),
+ * which tell apart what one word before can't ("i" is followed by many words; "i will" by few).
+ * They are learned only where the two words are known ([learn]'s prev2), and bounded like the
+ * pairs ([MAX_TRIPLES]).
+ *
  * [total] (every word typed, counted once per use) and [followers] (the pairs after a word) let the
  * decoder weigh the counts as shares of what the user types rather than raw numbers, which would
  * grow with every word typed and push out every word the user hasn't typed yet.
@@ -43,6 +48,10 @@ class UserModel(
     private var wordTotal = 0L
     /** Sum of each word's [bigrams] counts, by the first word. */
     private val pairTotals = HashMap<String, Int>()
+    /** Words typed after two words in a row, by [tripleKey] of those two. */
+    private val trigrams = HashMap<String, HashMap<String, Int>>()
+    /** Sum of each [trigrams] row's counts. */
+    private val tripleTotals = HashMap<String, Int>()
     private val blocked = HashSet<String>()
     private val forms = HashMap<String, String>()
     /** Day (since 1970) each word was last typed. */
@@ -91,6 +100,28 @@ class UserModel(
         return pairTotals[prev] ?: 0
     }
 
+    /** How many words were typed after [prev2] then [prev] (0 when either is unknown). */
+    fun followers2(prev2: String?, prev: String?): Int {
+        if (prev2 == null || prev == null) return 0
+        loading.await()
+        return tripleTotals[tripleKey(prev2, prev)] ?: 0
+    }
+
+    /** How often [key] was typed right after [prev2] then [prev]. */
+    fun tripleCount(prev2: String?, prev: String?, key: String): Int {
+        if (prev2 == null || prev == null) return 0
+        loading.await()
+        return trigrams[tripleKey(prev2, prev)]?.get(key) ?: 0
+    }
+
+    /** The words typed most often after [prev2] then [prev], most first. */
+    fun following2(prev2: String?, prev: String?, limit: Int): List<String> {
+        if (prev2 == null || prev == null) return emptyList()
+        loading.await()
+        val m = trigrams[tripleKey(prev2, prev)] ?: return emptyList()
+        return m.entries.sortedByDescending { it.value }.take(limit).map { it.key }
+    }
+
     /** Typed within the last [RECENT_DAYS] days: likely to be typed again soon, whatever its count. */
     fun isRecent(key: String): Boolean {
         loading.await()
@@ -107,7 +138,11 @@ class UserModel(
     /** Typed twice, or picked from the suggestion bar: a word of the user's own, not just a candidate. */
     fun isConfirmed(key: String): Boolean = count(key) >= CONFIRMED_COUNT
 
-    fun learn(prev: String?, key: String, form: String? = null) {
+    /**
+     * The user typed [key] after [prev] (null: unknown; [START]: at the start of a sentence), and
+     * before that [prev2] (null when unknown), in the spelling [form].
+     */
+    fun learn(prev: String?, key: String, form: String? = null, prev2: String? = null) {
         loading.await()
         if (form != null && Dictionary.keyOf(form) == key) forms[key] = form
         val count = (words[key] ?: 0) + 1
@@ -118,8 +153,15 @@ class UserModel(
             val m = bigrams.getOrPut(prev) { HashMap() }
             m[key] = (m[key] ?: 0) + 1
             pairTotals[prev] = (pairTotals[prev] ?: 0) + 1
+            if (prev2 != null && prev != START) {
+                val t = tripleKey(prev2, prev)
+                val r = trigrams.getOrPut(t) { HashMap() }
+                r[key] = (r[key] ?: 0) + 1
+                tripleTotals[t] = (tripleTotals[t] ?: 0) + 1
+            }
         }
-        if (words.size > MAX_WORDS * COMPACT_AT || pairCount() > MAX_PAIRS * COMPACT_AT) prune()
+        if (words.size > MAX_WORDS * COMPACT_AT || pairCount() > MAX_PAIRS * COMPACT_AT ||
+            tripleCount() > MAX_TRIPLES * COMPACT_AT) prune()
         // A brand-new word is saved at once (or by [onNewWord] a moment later) so it survives the
         // keyboard being killed or reinstalled; anything else every tenth change.
         dirty++
@@ -165,8 +207,8 @@ class UserModel(
         if (blocked.remove(display.lowercase())) dirty++
     }
 
-    /** Undoes one [learn] (e.g. a wrong autocorrection the user went back to fix). */
-    fun unlearn(prev: String?, key: String) {
+    /** Undoes one [learn] (e.g. a wrong autocorrection the user went back to fix), with the same words before. */
+    fun unlearn(prev: String?, key: String, prev2: String? = null) {
         loading.await()
         val c = words[key] ?: return
         if (c <= 1) {
@@ -183,6 +225,16 @@ class UserModel(
                 if (b <= 1) m.remove(key) else m[key] = b - 1
                 if (m.isEmpty()) bigrams.remove(prev)
                 recount(prev)
+            }
+            if (prev2 != null) {
+                val t = tripleKey(prev2, prev)
+                val r = trigrams[t]
+                val c3 = r?.get(key)
+                if (r != null && c3 != null) {
+                    if (c3 <= 1) r.remove(key) else r[key] = c3 - 1
+                    if (r.isEmpty()) trigrams.remove(t)
+                    recountTriple(t)
+                }
             }
         }
         dirty++
@@ -219,6 +271,8 @@ class UserModel(
         bigrams.clear()
         wordTotal = 0
         pairTotals.clear()
+        trigrams.clear()
+        tripleTotals.clear()
         blocked.clear()
         forms.clear()
         lastUsed.clear()
@@ -230,7 +284,8 @@ class UserModel(
     /**
      * Keeps the vocabulary bounded. Forgets words unused for [FORGET_DAYS] days (candidates after
      * [CANDIDATE_DAYS]), then, over [MAX_WORDS], the least recently used words (fewest uses first
-     * on the same day), and, over [MAX_PAIRS], the rarest word pairs. Returns whether anything went.
+     * on the same day), over [MAX_PAIRS], the rarest word pairs, and over [MAX_TRIPLES], the rarest
+     * triples. Returns whether anything went.
      */
     internal fun compact(): Boolean {
         loading.await()
@@ -266,11 +321,26 @@ class UserModel(
             }
             pruned = true
         }
+        val triples = tripleCount()
+        if (triples > MAX_TRIPLES) {
+            val all = ArrayList<Triple<String, String, Int>>(triples)
+            for ((t, m) in trigrams) for ((k, c) in m) all += Triple(t, k, c)
+            all.sortWith(compareBy({ it.third }, { lastUsed[it.second] ?: now }))
+            for (i in 0 until triples - MAX_TRIPLES) {
+                val (t, k, _) = all[i]
+                val m = trigrams[t] ?: continue
+                m.remove(k)
+                if (m.isEmpty()) trigrams.remove(t)
+            }
+            pruned = true
+        }
         if (pruned) recountAll()
         return pruned
     }
 
     private fun pairCount() = bigrams.values.sumOf { it.size }
+
+    private fun tripleCount() = trigrams.values.sumOf { it.size }
 
     /** Drops words and every pair they are part of (one pass over the pairs). */
     private fun remove(keys: Set<String>) {
@@ -284,7 +354,18 @@ class UserModel(
         val empty = ArrayList<String>()
         for ((p, m) in bigrams) if (m.keys.removeAll(keys) && m.isEmpty()) empty += p
         empty.forEach(bigrams::remove)
+        // Triples with the word anywhere in them: before, or after.
+        trigrams.keys.removeAll { t -> t.split(' ').any { it in keys } }
+        val emptyRows = ArrayList<String>()
+        for ((t, m) in trigrams) if (m.keys.removeAll(keys) && m.isEmpty()) emptyRows += t
+        emptyRows.forEach(trigrams::remove)
         recountAll()
+    }
+
+    /** Works [tripleTotals] out again for the row [t]. */
+    private fun recountTriple(t: String) {
+        val m = trigrams[t]
+        if (m == null) tripleTotals.remove(t) else tripleTotals[t] = m.values.sum()
     }
 
     /** Works [pairTotals] out again for [prev]. */
@@ -298,6 +379,8 @@ class UserModel(
         wordTotal = words.values.sumOf { it.toLong() }
         pairTotals.clear()
         for ((p, m) in bigrams) pairTotals[p] = m.values.sum()
+        tripleTotals.clear()
+        for ((t, m) in trigrams) tripleTotals[t] = m.values.sum()
     }
 
     /**
@@ -311,11 +394,13 @@ class UserModel(
         val words = HashMap(this.words)
         val pairs = HashMap<String, HashMap<String, Int>>(bigrams.size * 2)
         for ((p, m) in bigrams) pairs[p] = HashMap(m)
+        val triples = HashMap<String, HashMap<String, Int>>(trigrams.size * 2)
+        for ((t, m) in trigrams) triples[t] = HashMap(m)
         val hidden = HashSet(blocked)
         val spellings = HashMap(forms)
         val used = HashMap(lastUsed)
         val day = today()
-        pending = WRITER.submit { write(words, pairs, hidden, spellings, used, day) }
+        pending = WRITER.submit { write(words, pairs, triples, hidden, spellings, used, day) }
     }
 
     /** Saves and waits for the write to finish (when the keyboard service is going away). */
@@ -325,7 +410,7 @@ class UserModel(
     }
 
     private fun write(
-        words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, hidden: Set<String>,
+        words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, triples: Map<String, Map<String, Int>>, hidden: Set<String>,
         spellings: Map<String, String>, used: Map<String, Int>, day: Int,
     ) {
         runCatching {
@@ -337,6 +422,14 @@ class UserModel(
                 }
                 for ((p, m) in pairs) for ((k, c) in m) {
                     w.append("b\t").append(p).append('\t').append(k).append('\t').append(c.toString()).append('\n')
+                }
+                // Older versions of the app skip these lines (they read only the kinds they know).
+                for ((t, m) in triples) {
+                    val (p2, p1) = t.split(' ', limit = 2)
+                    for ((k, c) in m) {
+                        w.append("t\t").append(p2).append('\t').append(p1).append('\t').append(k).append('\t')
+                            .append(c.toString()).append('\n')
+                    }
                 }
                 for (d in hidden) w.append("x\t").append(d).append('\n')
                 for ((k, f) in spellings) w.append("f\t").append(k).append('\t').append(f).append('\n')
@@ -366,6 +459,7 @@ class UserModel(
                     p.size == 2 && p[0] == "x" -> blocked += p[1]
                     p.size == 3 && p[0] == "f" -> forms[p[1]] = p[2]
                     p.size == 4 && p[0] == "b" -> bigrams.getOrPut(p[1]) { HashMap() }[p[2]] = p[3].toIntOrNull() ?: 0
+                    p.size == 5 && p[0] == "t" -> trigrams.getOrPut(tripleKey(p[1], p[2])) { HashMap() }[p[3]] = p[4].toIntOrNull() ?: 0
                 }
             }
         }
@@ -382,11 +476,16 @@ class UserModel(
          * clashes with one.
          */
         const val START = "<s>"
+
+        /** The row of [trigrams] for [prev2] then [prev]: keys are letters only (and [START]), so a space can't clash. */
+        private fun tripleKey(prev2: String, prev: String) = "$prev2 $prev"
         /** Uses after which a word is the user's own rather than a candidate (see [isConfirmed]). */
         const val CONFIRMED_COUNT = 2
         /** Caps, as in AOSP's keyboard; pruning starts once a table is [COMPACT_AT] times over. */
         const val MAX_WORDS = 10_000
         const val MAX_PAIRS = 30_000
+        /** Word triples kept at most (the rarest go first, see [compact]). */
+        const val MAX_TRIPLES = 30_000
         private const val COMPACT_AT = 1.2
         /** Unused words are forgotten after this many days; candidates sooner. */
         const val FORGET_DAYS = 300

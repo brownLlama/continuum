@@ -29,7 +29,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     // A missed space is read as two words in every language ("ichbin" → "ich bin").
     val r = d?.decode(
         taps, tapMode, layout, prevWord, splits = wordGlue == null && afterNumber == null,
-        start = prevWord == null && wordSentenceStart,
+        start = prevWord == null && wordSentenceStart, prev2 = prevWord2,
     )
     result = r
     predictionsShown = false
@@ -149,12 +149,16 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     // A joined word replaces what was learned for its first part: "zazzy" + "'s" → "zazzy's".
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {
-        if (learning) g.learnedKey?.let { user.unlearn(pairPrev(g.prevBefore, g.sentenceStart), it) }
+        if (learning) g.learnedKey?.let { user.unlearn(pairPrev(g.prevBefore, g.sentenceStart), it, g.prevBefore?.let { g.prev2Before }) }
         g.absorbed = true
     }
-    if (g != null) prevWord = g.prevBefore
+    if (g != null) {
+        prevWord = g.prevBefore
+        prevWord2 = g.prev2Before
+    }
     val learned = if (g != null) g.prefix + text else text
     val prevBefore = prevWord
+    val prev2Before = prevWord2
     // An ordinal ending ("th" after "16") isn't a word of its own to learn.
     if (afterNumber == null) learn(learned, g?.sentenceStart ?: wordSentenceStart, picked = choice != null)
     // Where the taps landed counts once this word is kept (see flushTouch).
@@ -178,7 +182,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
         pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
     }
     deletedTaps.clear()
-    lastCommit = LastCommit(text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart)
+    lastCommit = LastCommit(text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before)
     wordGlue = null
     taps.clear()
     result = null
@@ -210,9 +214,13 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
     // Nor is a word with digits ("some1"): its key would drop those and match other words. A
     // German word is learned under its base letters ("münchen" as "munchen", see keyOf).
     val key = Dictionary.keyOf(word)?.takeIf { word.none { it.isDigit() } } ?: run { prevWord = null; return }
-    // Fields that ask for no learning (incognito) only track the previous word, for predictions.
+    // The words before this one, which it becomes the first of.
+    val before = pairPrev(prevWord, sentenceStart)
+    val before2 = if (prevWord != null) prevWord2 else null
+    // Fields that ask for no learning (incognito) only track the previous words, for predictions.
     if (!learning) {
         prevWord = key
+        prevWord2 = before
         return
     }
     user.unblock(word)
@@ -224,10 +232,11 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         sentenceStart && word.drop(1).none { it.isUpperCase() } -> null
         else -> word
     }
-    user.learn(pairPrev(prevWord, sentenceStart), key, form)
+    user.learn(before, key, form, before2)
     // Picking a new word from the bar confirms it, as typing it a second time would.
     if (picked) user.confirm(key)
     prevWord = key
+    prevWord2 = before
 }
 
 /**
@@ -236,12 +245,14 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
  */
 internal fun ContinuumIME.pairPrev(prev: String?, sentenceStart: Boolean) = prev ?: if (sentenceStart) UserModel.START else null
 
-/** Takes back what [learn] taught for [text] typed after [prev] (each word of it, if it is two). */
-internal fun ContinuumIME.unlearn(prev: String?, text: String) {
+/** Takes back what [learn] taught for [text] typed after [prev], and before it [prev2] (each word of it, if it is two). */
+internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = null) {
     var before = prev
+    var before2 = prev2
     for (word in text.split(' ')) {
         val key = Dictionary.keyOf(word) ?: continue
-        user.unlearn(before, key)
+        user.unlearn(before, key, before2)
+        before2 = before
         before = key
     }
 }
@@ -252,8 +263,9 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String) {
  */
 internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
     val words = last.learned.split(' ')
-    if (words.size < 2) return Glue(last.learned + text, last.prevBefore, wordSentenceStart, Dictionary.keyOf(last.learned))
-    return Glue(words.last() + text, Dictionary.keyOf(words[words.size - 2]), false, Dictionary.keyOf(words.last()))
+    if (words.size < 2) return Glue(last.learned + text, last.prevBefore, wordSentenceStart, Dictionary.keyOf(last.learned), last.prev2Before)
+    val before2 = if (words.size >= 3) Dictionary.keyOf(words[words.size - 3]) else pairPrev(last.prevBefore, last.sentenceStart)
+    return Glue(words.last() + text, Dictionary.keyOf(words[words.size - 2]), false, Dictionary.keyOf(words.last()), before2)
 }
 
 /**
@@ -265,7 +277,9 @@ internal fun ContinuumIME.refreshContext() {
     if (textReadable == false) return
     val before = editor()?.getTextBeforeCursor(TextContext.WINDOW, 0) ?: return
     if (before.isNotEmpty()) textReadable = true else if (textReadable == null) return
-    prevWord = TextContext.previousWord(before)
+    val (w1, w2) = TextContext.previousWords(before)
+    prevWord = w1
+    prevWord2 = w2
 }
 
 /** Snapshots the word and its alternatives before the first deletion of a run (see [deletedSlots]). */
@@ -302,7 +316,7 @@ internal fun ContinuumIME.showPredictions() {
     }
     predictionsShown = true
     // Lowercase unless shift is on, like typed words (see applyCase).
-    val words = d.predict(prevWord, sentenceStart = shift != Shift.OFF, limit = MAX_SUGGESTIONS).map {
+    val words = d.predict(prevWord, sentenceStart = shift != Shift.OFF, limit = MAX_SUGGESTIONS, prev2 = prevWord2).map {
         val plain = plainCase(it)
         when (shift) {
             Shift.OFF -> plain
