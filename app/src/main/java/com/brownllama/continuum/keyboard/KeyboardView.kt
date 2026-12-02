@@ -2,7 +2,10 @@ package com.brownllama.continuum.keyboard
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -20,14 +23,18 @@ import android.text.TextPaint
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.OverScroller
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.R
@@ -35,6 +42,7 @@ import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.theme.KeyboardTheme
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -79,7 +87,7 @@ import kotlin.math.roundToInt
  * with the small types in KeyboardTypes and the numbers in KeyboardConstants.
  */
 @SuppressLint("ViewConstructor")
-class KeyboardView(context: Context, internal val listener: Listener) : View(context) {
+class KeyboardView(context: Context, internal val listener: Listener) : ViewGroup(context) {
 
     /** What the user did, in editing terms. */
     interface Listener {
@@ -612,6 +620,51 @@ class KeyboardView(context: Context, internal val listener: Listener) : View(con
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.roundToInt())
     }
 
+    /**
+     * The grass as a layer of its own, so the wind redraws only the grass. In a single view every
+     * gust step re-recorded the whole keyboard (each key, label and suggestion) and repainted all
+     * of it: Android draws hardware views whole, whatever part of one is invalidated. Anything that
+     * redraws the keyboard redraws this layer too ([invalidate]), so it never shows stale grass.
+     */
+    private inner class GrassLayer : View(context) {
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            // Into keyboard coordinates, as the keyboard's own drawing is.
+            canvas.translate(0f, overlayH + gifHeaderH - top)
+            drawGrass(canvas)
+        }
+    }
+
+    internal val grassLayer: View = GrassLayer().also { addView(it) }
+
+    /**
+     * Where [grassLayer] goes: from the top of the grass to the bottom of the view, and a little
+     * higher, so a flower in its top row is not cut off. Nothing when there is no grass.
+     */
+    private fun placeGrassLayer() {
+        val h = grassHeight
+        val top = if (h <= 0) height else (height - h - ceil(2 * spritePx).toInt()).coerceAtLeast(0)
+        if (grassLayer.left == 0 && grassLayer.top == top && grassLayer.right == width && grassLayer.bottom == height) return
+        grassLayer.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height - top, MeasureSpec.EXACTLY))
+        grassLayer.layout(0, top, width, height)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = placeGrassLayer()
+
+    /** Redraws the keyboard, its grass layer included. */
+    override fun invalidate() {
+        super.invalidate()
+        // Null while the view is being constructed (a setter may redraw before the layer exists).
+        @Suppress("SENSELESS_COMPARISON")
+        if (grassLayer != null) grassLayer.invalidate()
+    }
+
+    /** Every touch is the keyboard's own: the grass layer only draws. */
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = relayout()
 
     // Mini mode slots: slot i holds the i-th letter of KeyLayout.miniOrder and the i-th strip symbol.
@@ -751,9 +804,14 @@ class KeyboardView(context: Context, internal val listener: Listener) : View(con
     internal var cursorFlushPending = false
     internal val flushCursor = Runnable { flushCursorMoves() }
     internal val animalCheck = Runnable { maybeStartAnimal() }
-    /** The wind's next frame: redraws only the grass's strip ([windDirty]). */
-    internal val windDirty = android.graphics.Rect()
-    internal val windTick = Runnable { if (isShown) invalidate(windDirty) }
+    /**
+     * The wind's next frame: redraws only the grass layer. A visiting animal's front tufts lean
+     * with the wind too ([drawGrassFront]), so then the keyboard is redrawn as well.
+     */
+    internal val windTick = Runnable {
+        if (!isShown) return@Runnable
+        if (animal.visiting) invalidate() else grassLayer.invalidate()
+    }
     /** The grass under the keys, where the animals walk ([drawGrass], [drawGrassFront], [animalFeet]). */
     internal val grass = Grass(spritePx)
     internal var lastTouchAt = 0L
@@ -794,8 +852,37 @@ class KeyboardView(context: Context, internal val listener: Listener) : View(con
         if (visibility == VISIBLE) keyboardShown() else keyboardHidden()
     }
 
+    /**
+     * The system's battery saver is on: the wind stays still ([drawGrass]). Followed by its
+     * broadcast while the keyboard is attached, so a frame never has to ask the system.
+     */
+    internal var powerSave = false
+        private set
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = readPowerSave()
+    }
+
+    private fun readPowerSave() {
+        val on = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false
+        if (on == powerSave) return
+        powerSave = on
+        invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        runCatching {
+            ContextCompat.registerReceiver(
+                context, powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+        readPowerSave()
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        runCatching { context.unregisterReceiver(powerSaveReceiver) }
         endAnimal(cancel = true)
         timer.removeCallbacks(windTick)
         timer.removeCallbacks(cursorTimeout)
@@ -870,14 +957,23 @@ class KeyboardView(context: Context, internal val listener: Listener) : View(con
 
     internal val iconColor get() = if (theme.accentIcons) theme.accent else theme.text
 
-    override fun onDraw(canvas: Canvas) {
+    /**
+     * Draws the whole keyboard. (A ViewGroup for the sake of [grassLayer] only: everything else is
+     * drawn here, and the grass is placed in among it rather than over it.)
+     */
+    override fun dispatchDraw(canvas: Canvas) {
         lastDrawAt = SystemClock.uptimeMillis()
         val header = gifHeaderH
         canvas.translate(0f, overlayH + header)
         fill.color = theme.background
         canvas.drawRect(0f, -header, width.toFloat(), height - overlayH - header, fill)
-        // The grass under the keys stays put while the content above it fades in.
-        drawGrass(canvas)
+        // The grass under the keys stays put while the content above it fades in. It is its own
+        // layer ([GrassLayer]), drawn here so it stays under the keys, the tree and the animals.
+        fitGround()
+        placeGrassLayer()
+        if (grassLayer.width > 0 && grassLayer.height > 0) {
+            canvas.withTranslation(0f, -overlayH - header) { drawChild(this, grassLayer, drawingTime) }
+        }
         // After a switch (letters / numbers / emoji / GIF) the new content fades in; after a switch
         // between mini and full mode it also rises a little into place, easing out.
         val fade = progress(panelChangedAt, fadeMs)

@@ -3,7 +3,6 @@ package com.brownllama.continuum.keyboard
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.os.PowerManager
 import android.os.SystemClock
 import android.graphics.Paint
 import android.graphics.Rect
@@ -220,16 +219,24 @@ internal val KeyboardView.grassHeight: Int
  */
 internal fun KeyboardView.drawGrass(c: Canvas) {
     val h = grassHeight
-    fitTree(h)
+    fitGround(h)
     if (h <= 0) return
     // The wind blows only while the keyboard is showing and animations are on; the system's battery saver stops it too.
     val now = SystemClock.uptimeMillis()
-    val wind = animating && isShown && !(context.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false)
+    val wind = animating && isShown && !powerSave
     grass.windAt = if (wind) now else -1L
     grass.draw(c, width, grassBottom - h, h, theme.isLight, theme.background)
-    meadow.fit(ceil(width / spritePx).toInt(), ceil(h / spritePx).toInt(), animalFeetRows())
     meadow.draw(c, fill, spritePx, grassBottom, grass.petals, grass.centres, grass.stemColor, grass.leafColor, if (wind) grass else null)
-    if (wind) scheduleWind(Wind.nextIn(now), h)
+    if (wind) scheduleWind(Wind.nextIn(now))
+}
+
+/**
+ * Sizes what stands on the grass (the tree, the meadow's flowers) to it. Part of every keyboard
+ * frame, since the grass layer is not redrawn with each one but the tree and animals are.
+ */
+internal fun KeyboardView.fitGround(h: Int = grassHeight) {
+    fitTree(h)
+    if (h > 0) meadow.fit(ceil(width / spritePx).toInt(), ceil(h / spritePx).toInt(), animalFeetRows())
 }
 
 /**
@@ -304,12 +311,11 @@ internal fun KeyboardView.drawCursorMode(c: Canvas) {
 }
 
 /**
- * Redraws just the grass's strip after [delay] ms: one pending redraw at most (a new one replaces
+ * Redraws the grass layer after [delay] ms: one pending redraw at most (a new one replaces
  * the old), so typing, which draws often, cannot pile up redraws. Nothing is scheduled while still.
  */
-private fun KeyboardView.scheduleWind(delay: Long, grassH: Int) {
+private fun KeyboardView.scheduleWind(delay: Long) {
     timer.removeCallbacks(windTick)
-    windDirty.set(0, (overlayH + gifHeaderH + grassBottom - grassH).toInt(), width, height)
     timer.postDelayed(windTick, delay)
 }
 
