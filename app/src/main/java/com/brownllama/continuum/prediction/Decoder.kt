@@ -143,6 +143,14 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             list[i] = b
         }
 
+        // 1b. Words of the conversation going on ([recent]) get theirs, whoever's words they are.
+        if (recent != null) for (list in listOf(boosted, boostedComp)) for (i in list.indices) {
+            val c = list[i]
+            val di = dict.indexOf(c.key)
+            val b = recentBoost(c.key, if (di >= 0) baseFreq(c.key, di) else NEW_WORD_LOG_FREQ)
+            if (b > 0f) list[i] = c.plus(b)
+        }
+
         // 2. The user's other words join only if they can still reach the top [limit]: the bound is
         // checked before any letters are scored, and scoring stops as soon as a word falls below it.
         // (Scores only ever rise while merging, so a word below the current floor stays out.)
@@ -163,7 +171,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val freq = baseFreq(key, di)
             val base = freq + if (di >= 0) bonus(ctx, di) else 0f
             // Words the user has typed are completed much more eagerly than dictionary words.
-            val rest = base + userBoost(count, user.bigramCount(userPrev, key), freq) + userPenalty(extra)
+            val rest = base + userBoost(count, user.bigramCount(userPrev, key), freq) + recentBoost(key, freq) + userPenalty(extra)
             if (rest < floor.value) continue
             val s = spatial(w.codes, 0, table, 0, n, floor.value - rest)
             if (s == MISS) continue
@@ -174,6 +182,26 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val c = Candidate(key, display, s + rest, if (di >= 0) dict.emojiFor(di) else null, tentative)
             if (extra == 0) boosted += c else boostedComp += c
             floor.offer(c.score)
+        }
+        // 2b. So do the conversation's dictionary words, the same way ("dentist" once it came up).
+        recent?.let { r ->
+            for (key in r.words.keys) {
+                if (key.length < n || key in inLists || key in learned) continue
+                val di = dict.indexOf(key)
+                if (di < 0 || dict.isMisspelling(di)) continue
+                val extra = key.length - n
+                val floor = floors[if (extra == 0) 0 else 1]
+                val freq = dict.logFreq[di]
+                val rest = freq + bonus(ctx, di) + recentBoost(key, freq) + dictPenalty(extra)
+                if (rest < floor.value) continue
+                val s = spatial(userWord(key).codes, 0, table, 0, n, floor.value - rest)
+                if (s == MISS) continue
+                val display = dict.display(di)
+                if (anyBlocked && user.isBlocked(display)) continue
+                val c = Candidate(key, display, s + rest, dict.emojiFor(di), false)
+                if (extra == 0) boosted += c else boostedComp += c
+                floor.offer(c.score)
+            }
         }
         boosted.sortByDescending { it.score }
         boostedComp.sortByDescending { it.score }
@@ -582,6 +610,13 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                 p[k] = before + mu * user.tripleCount(two, prev, k) / n2 to (shownForm(k) ?: p[k]?.second ?: dict.displayFor(k))
             }
         }
+        // The conversation going on: words that fit here anyway count more for being part of it
+        // ([recentBoost]); its other words aren't brought in (out of context, they only crowd the bar).
+        if (recent != null) for (e in p.entries) {
+            val di = dict.indexOf(e.key)
+            val b = recentBoost(e.key, if (di >= 0) dict.logFreq[di] else NEW_WORD_LOG_FREQ)
+            if (b > 0f) e.setValue(e.value.first * kotlin.math.exp(b.toDouble()) to e.value.second)
+        }
         val out = ArrayList<String>()
         for ((_, e) in p.entries.sortedByDescending { it.value.first }) {
             if (out.size >= limit) break
@@ -658,6 +693,24 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      * in simulation a long-time user's words crowded out every other word, from 89% of words right
      * with no history to 86%, and words not yet typed from 89% to 39%; with shares it stays at 89%.)
      */
+    /**
+     * The current conversation's words ([recent]; set by the IME for the app being typed in):
+     * like [userBoost], how much likelier [key] is for its share of the conversation's words than
+     * its frequency [freq] says, at most [RECENT_MAX] (ln). 0 for words not in it, and for
+     * words shorter than [RECENT_MIN_LENGTH].
+     */
+    var recent: ConversationMemory.Recent? = null
+
+    private fun recentBoost(key: String, freq: Float): Float {
+        val r = recent ?: return 0f
+        // Short words ("ok", "im") are what taps confuse most and hardly ever a topic: none for them.
+        if (key.length < RECENT_MIN_LENGTH) return 0f
+        val w = r.weight(key)
+        if (w <= 0f) return 0f
+        val x = RECENT_SHARE * w / (r.total + RECENT_PRIOR) / kotlin.math.exp(freq.toDouble())
+        return minOf(kotlin.math.ln(1.0 + x).toFloat(), RECENT_MAX)
+    }
+
     private fun userBoost(count: Int, bigram: Int, freq: Float): Float {
         val p = kotlin.math.exp(freq.toDouble())
         var r = 0.0
@@ -856,6 +909,11 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
          * on the typing benchmark's sentences, half of them typed first: 3 to 10 do about equally well.
          */
         private const val PREDICT_TAU = 10.0
+        /** How much the conversation's words count (see [recentBoost], [predict]). */
+        private const val RECENT_SHARE = 0.3
+        private const val RECENT_PRIOR = 20.0
+        private const val RECENT_MAX = 3f
+        private const val RECENT_MIN_LENGTH = 3
         /** As [PREDICT_TAU], for what the user typed after two words in a row (see [predict]). */
         private const val PREDICT_TAU2 = 2.0
         private const val USER_FOLLOWERS = 50

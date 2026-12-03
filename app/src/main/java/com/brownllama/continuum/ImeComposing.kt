@@ -25,6 +25,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     val ic = editor() ?: return
     if (taps.isEmpty()) return
     val d = decoder
+    d?.recent = recentWords()
     // The end of a joined word ("zazzy'" + "s") or of a number ("16" + "th") is not two words.
     // A missed space is read as two words in every language ("ichbin" → "ich bin").
     val r = d?.decode(
@@ -149,7 +150,10 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     // A joined word replaces what was learned for its first part: "zazzy" + "'s" → "zazzy's".
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {
-        if (learning) g.learnedKey?.let { user.unlearn(pairPrev(g.prevBefore, g.sentenceStart), it, g.prevBefore?.let { g.prev2Before }) }
+        if (learning) g.learnedKey?.let {
+            user.unlearn(pairPrev(g.prevBefore, g.sentenceStart), it, g.prevBefore?.let { g.prev2Before })
+            conversation.untyped(currentPackage, it)
+        }
         g.absorbed = true
     }
     if (g != null) {
@@ -233,6 +237,7 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         else -> word
     }
     user.learn(before, key, form, before2)
+    conversation.typed(currentPackage, key)
     // Picking a new word from the bar confirms it, as typing it a second time would.
     if (picked) user.confirm(key)
     prevWord = key
@@ -252,9 +257,30 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = 
     for (word in text.split(' ')) {
         val key = Dictionary.keyOf(word) ?: continue
         user.unlearn(before, key, before2)
+        conversation.untyped(currentPackage, key)
         before2 = before
         before = key
     }
+}
+
+/**
+ * The words of the conversation going on in this app, for the decoder; none where nothing is
+ * learned (passwords, incognito, fields that ask for no suggestions) or while searching GIFs.
+ */
+internal fun ContinuumIME.recentWords() =
+    if (learning && queryEditor == null) conversation.recent(currentPackage) else null
+
+/**
+ * The words already in the field when the keyboard opens for it (an email being answered, a
+ * note) count as part of the conversation. Only where learning is on.
+ */
+internal fun ContinuumIME.noteFieldText() {
+    if (!learning) return
+    val before = inputConnection()?.getTextBeforeCursor(FIELD_TEXT_CHARS, 0) ?: return
+    val keys = before.split(' ', '\n', '\t').mapNotNullTo(HashSet()) { w ->
+        w.takeIf { it.none(Char::isDigit) }?.let { Dictionary.keyOf(it) }?.takeIf { it.length >= 2 }
+    }
+    conversation.seen(currentPackage, keys)
 }
 
 /**
@@ -309,6 +335,7 @@ internal fun ContinuumIME.showPredictions() {
     if (predict) refreshContext()
     val v = view ?: return
     val d = decoder
+    d?.recent = recentWords()
     if (!predict || d == null) {
         slots = listOf("", "", "")
         v.setSuggestions(slots, -1)

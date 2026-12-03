@@ -30,6 +30,7 @@ import com.brownllama.continuum.keyboard.EmojiHistory
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
+import com.brownllama.continuum.prediction.ConversationMemory
 import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
@@ -105,6 +106,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val users = EnumMap<Language, UserModel>(Language::class.java)
     internal lateinit var user: UserModel
     internal lateinit var touch: TouchModel
+    /** What the conversation in each app is about (in memory only; see [ConversationMemory]). */
+    internal val conversation = ConversationMemory()
     /** Setting "Learn how you tap": the decoder reads taps by [touch], and it keeps learning. */
     internal var touchOn = Prefs.TOUCH_ADAPT_DEFAULT
     internal var pendingTouch: PendingTouch? = null
@@ -403,6 +406,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** Settings changed (the settings screen writes them while the keyboard may be open). */
     override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
         if (key == Prefs.CLEAR_LEARNED) {
+            conversation.clear()
             Language.entries.forEach { userFor(it).clear() }
             pendingTouch = null
             touch.clear()
@@ -468,6 +472,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         // Caps lock stays on in the next field (it's still shown on shift); anything else starts over.
         if (shift != Shift.LOCK) setShift(Shift.OFF)
         updateAutoShift()
+        noteFieldText()
         showPredictions()
     }
 
