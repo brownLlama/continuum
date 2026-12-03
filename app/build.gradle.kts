@@ -57,7 +57,12 @@ android {
             isIncludeAndroidResources = true
             // Robolectric's Android 16 reaches into a JDK-internal package, which Java 17 and later
             // keep closed unless it is exported to the tests.
-            all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
+            all {
+                it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+                // Robolectric keeps an Android framework per test class: Gradle's default 512 MB
+                // runs out near the end of the suite.
+                it.maxHeapSize = "1g"
+            }
         }
     }
 }
