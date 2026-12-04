@@ -31,16 +31,33 @@ private const val BASE = "https://github.com/brownLlama/continuum/releases/downl
 /** What GitHub answers for the latest release (the parts the app reads). */
 private fun releaseJson(tag: String = "v0.0.38", apk: String = "$BASE/Continuum.apk") = """
 {"tag_name":"$tag","html_url":"https://github.com/brownLlama/continuum/releases/tag/$tag",
- "assets":[{"name":"Continuum.apk","size":1234,"browser_download_url":"$apk"}]}
+ "assets":[{"name":"Continuum.apk","size":1234,"browser_download_url":"$apk"},
+           {"name":"SHA256SUMS.txt","size":80,"browser_download_url":"$BASE/SHA256SUMS.txt"}]}
 """.trimIndent()
 
-/** A network that answers from memory. */
-private class FakeNet(val json: String = releaseJson(), val fail: Boolean = false) : Transport {
+/** The update's bytes, as the fake release serves them. */
+private val APK = ByteArray(1234) { (it * 7).toByte() }
+
+private fun sha256(bytes: ByteArray) =
+    java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+/** A network that answers from memory; [sums] is what the release's SHA256SUMS.txt says. */
+private class FakeNet(
+    val json: String = releaseJson(),
+    val fail: Boolean = false,
+    val sums: String = "${sha256(APK)}  Continuum.apk\n",
+) : Transport {
     val asked = ArrayList<String>()
     override fun getText(url: String, maxBytes: Long): String {
         asked += url
         if (fail) throw java.io.IOException("offline")
-        return json
+        return if (url.endsWith("/SHA256SUMS.txt")) sums else json
+    }
+
+    override fun download(url: String, out: java.io.OutputStream, maxBytes: Long, progress: (Long) -> Unit, cancelled: () -> Boolean) {
+        asked += url
+        out.write(APK)
+        progress(APK.size.toLong())
     }
 }
 
@@ -71,6 +88,26 @@ class UpdateClientTest {
         assertEquals("$BASE/Continuum.apk", r.apkUrl)
         assertEquals(1234L, r.apkBytes)
         assertEquals("https://github.com/brownLlama/continuum/releases/tag/v0.0.38", r.pageUrl)
+        assertEquals("$BASE/SHA256SUMS.txt", r.sumsUrl)
+    }
+
+    @Test fun theDownloadIsKeptOnlyIfItMatchesTheChecksum() {
+        val dir = java.nio.file.Files.createTempDirectory("update").toFile()
+        val dest = java.io.File(dir, "Continuum.apk")
+        val release = UpdateClient.parseRelease(releaseJson())
+        val good = UpdateClient(FakeNet()).download(release, dest)
+        assertTrue(good.readBytes().contentEquals(APK))
+        // Another hash, no line for the APK, or no checksums at all: nothing is kept.
+        for (sums in listOf("${"0".repeat(64)}  Continuum.apk", "${sha256(APK)}  Other.apk", "")) {
+            assertThrows { UpdateClient(FakeNet(sums = sums)).download(release, dest) }
+            assertFalse(sums, dest.exists())
+        }
+        val noSums = UpdateClient.parseRelease(releaseJson().replace("SHA256SUMS.txt", "notes.txt"))
+        assertThrows { UpdateClient(FakeNet()).download(noSums, dest) }
+        assertFalse(dest.exists())
+        // `sha256sum -b` marks binary files with a star.
+        assertEquals(sha256(APK), UpdateClient.parseSums("${sha256(APK).uppercase()} *Continuum.apk"))
+        dir.deleteRecursively()
     }
 
     @Test fun refusesReleasesItCannotTrust() {
@@ -91,17 +128,17 @@ class UpdateClientTest {
         try { block(); fail("expected an UpdateException") } catch (_: UpdateException) {}
     }
 
-    @Test fun theAppAsksForNoInstallPermission_andOnlyTheOnesItNeeds() {
-        // Google Play Protect treats "install unknown apps" plus downloading an APK as a warning sign.
+    @Test fun theAppAsksOnlyForThePermissionsItNeeds() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val perms = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().filter { it.startsWith("android.permission.") }.toSet()
-        assertFalse("android.permission.REQUEST_INSTALL_PACKAGES" in perms)
-        // Internet (GIFs, updates), vibration (key ticks) and photos (Screenshots in clipboard; storage before Android 13).
+        // Internet (GIFs, updates), vibration (key ticks), photos (Screenshots in clipboard; storage
+        // before Android 13) and installing its own checked updates (Check for updates → Update).
         assertEquals(
             setOf(
                 "android.permission.INTERNET", "android.permission.VIBRATE",
                 "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+                "android.permission.REQUEST_INSTALL_PACKAGES",
             ),
             perms - "android.permission.READ_EXTERNAL_STORAGE",
         )
@@ -121,12 +158,21 @@ class UpdateFlowTest {
     private fun text(d: AlertDialog) = d.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.text.toString() + " | " +
         (d.findViewById<TextView>(android.R.id.message)?.text ?: "")
 
-    private fun flow(net: FakeNet, installed: String, opened: MutableList<String>): UpdateFlow {
+    /** What was handed to Android's installer, and whether it was asked to allow installing. */
+    private val installed = ArrayList<ByteArray>()
+    private var askedToAllow = 0
+
+    private fun flow(net: FakeNet, version: String, opened: MutableList<String>, allowed: Boolean = true): UpdateFlow {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        return UpdateFlow(activity, UpdateClient(net), now, installed) { opened += it }
+        val apk = java.io.File(activity.cacheDir, "update/Continuum.apk")
+        return UpdateFlow(
+            activity, UpdateClient(net), now, version, { opened += it },
+            mayInstall = { allowed }, askToAllow = { askedToAllow++ }, apkFile = apk,
+            install = { installed += it.readBytes() },
+        )
     }
 
-    @Test fun aNewerVersionIsOffered_andDownloadOpensItsLinkInTheBrowser() {
+    @Test fun aNewerVersionIsOffered_andUpdateDownloadsChecksAndInstallsIt() {
         val opened = ArrayList<String>()
         val net = FakeNet()
         flow(net, "0.0.37", opened).start()
@@ -134,10 +180,30 @@ class UpdateFlowTest {
         assertTrue(text(offer), text(offer).contains("Version 0.0.38 is available"))
         assertTrue(text(offer), text(offer).contains("You have 0.0.37"))
         assertEquals("only the release was asked for", listOf(UpdateClient.LATEST_URL), net.asked)
-        assertTrue("nothing opened before asking", opened.isEmpty())
+        assertTrue("nothing installed before asking", installed.isEmpty())
         offer.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         idle()
-        assertEquals(listOf("$BASE/Continuum.apk"), opened)
+        assertEquals(listOf(UpdateClient.LATEST_URL, "$BASE/SHA256SUMS.txt", "$BASE/Continuum.apk"), net.asked)
+        assertEquals(1, installed.size)
+        assertTrue(installed[0].contentEquals(APK))
+        assertTrue("no browser", opened.isEmpty())
+    }
+
+    @Test fun aDownloadThatDoesNotMatchIsNeverInstalled() {
+        flow(FakeNet(sums = "${"0".repeat(64)}  Continuum.apk"), "0.0.37", ArrayList()).start()
+        dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(text(dialog()), text(dialog()).contains("didn't match"))
+        assertTrue(installed.isEmpty())
+    }
+
+    @Test fun theFirstTimeAndroidIsAskedToAllowInstalling_andNothingIsDownloaded() {
+        val net = FakeNet()
+        flow(net, "0.0.37", ArrayList(), allowed = false).start()
+        dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(text(dialog()), text(dialog()).contains("Allow updates"))
+        assertEquals(1, askedToAllow)
+        assertEquals(listOf(UpdateClient.LATEST_URL), net.asked)
+        assertTrue(installed.isEmpty())
     }
 
     @Test fun whatsNewOpensTheReleasePage() {

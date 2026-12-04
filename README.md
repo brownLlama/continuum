@@ -143,9 +143,9 @@ How sensitive swipes are (shortest swipe, flick speed, long swipe, straightness)
 
 ### 🔄 Checking for updates
 
-Settings → **Check for updates** asks GitHub for the newest release. If it is newer than the installed version it shows the size, and **Download** opens the APK's link in your browser, which downloads it; open the file from there to install it over the current version (Android only accepts it if it is signed with the same key). **What's new** opens the release page. It only runs when you tap the row; nothing is checked in the background.
+Settings → **Check for updates** asks GitHub for the newest release. If it is newer than the installed version it shows the size, and **Update** downloads the release's APK, checks it against the release's `SHA256SUMS.txt` (a download that doesn't match is deleted, never installed) and hands it to Android's installer, which asks you to confirm. Android also only accepts it if it is signed with the same key. The first time, Android asks you to allow Continuum to install its updates ("Allow from this source"). **What's new** opens the release page. It only runs when you tap the row; nothing is checked or downloaded in the background.
 
-The app deliberately does not download or install anything itself: that needs Android's "install unknown apps" permission, which Google Play Protect treats as a warning sign (an earlier version asked for it and was flagged as harmful).
+This needs Android's "install unknown apps" permission, which Google Play Protect treats as a warning sign: an earlier version asked for it and was flagged as harmful. If that happens again, the update goes back to opening the APK's link in the browser.
 
 ### 😀 Emoji, 📋 clipboard and GIFs
 
@@ -183,7 +183,7 @@ The app deliberately does not download or install anything itself: that needs An
 - **Gestures:** swipe sensitivity, each slider explained.
 - **GIFs:** show or hide the emoji panel's GIF tab, and your KLIPY key.
 - **Guide:** everything about using the keyboard, right in the app.
-- **Check for updates:** looks for a newer release on GitHub and opens its download link (see below).
+- **Check for updates:** looks for a newer release on GitHub and installs it when you say so (see below).
 - **Reset to defaults:** one tap puts every setting back (learned words and your KLIPY key are kept).
 
 Every slider starts in the middle of its range, so there's as much room to go up as down.
@@ -195,11 +195,11 @@ Every slider starts in the middle of its range, so there's as much room to go up
 A keyboard sees everything you type, so this matters:
 
 - **Nothing you type leaves your phone.** Word prediction, learning and the clipboard all run and stay on the device.
-- **The only network use is GIF search and the update check.** When you search, the search words, an anonymous ID and your KLIPY key go to `api.klipy.com` over HTTPS. When you tap *Check for updates*, the app asks `api.github.com` for the latest release, with nothing about you or your phone (only a generic user agent); it never checks on its own. Nothing else is ever sent.
+- **The only network use is GIF search and the update check.** When you search, the search words, an anonymous ID and your KLIPY key go to `api.klipy.com` over HTTPS. When you tap *Check for updates*, the app asks `api.github.com` for the latest release, and on **Update** downloads its APK and `SHA256SUMS.txt` from GitHub, with nothing about you or your phone (only a generic user agent); it never checks on its own. Nothing else is ever sent.
 - **No cloud backup:** learned words, settings and your KLIPY key are excluded from Android backup and device-to-device transfer.
 - **Password and number fields** are never predicted or learned from, and private (incognito) fields teach it nothing.
 - **What a conversation is about** (the words you typed lately in an app, and the text already in its field) is kept in memory only, never saved, and gone when the keyboard stops; it is never fed from password, number or private fields, and stays with the app it came from.
-- **Permissions:** Internet, used only for GIFs and *Check for updates*; vibration, used only for the tick on key presses (Settings → Typing → Vibrate on keys); and photos, used only for *Screenshots in clipboard*: Continuum reads only new pictures in the Screenshots folder to put them in the clipboard panel, and uses them for nothing else. That one is on by default, can always be turned off (Settings → Typing → Clipboard), and works without access to any other photo. No contacts, no location.
+- **Permissions:** Internet, used only for GIFs and *Check for updates*; vibration, used only for the tick on key presses (Settings → Typing → Vibrate on keys); installing apps, used only to install Continuum's own checked update when you tap **Update** (Android asks you to confirm every time); and photos, used only for *Screenshots in clipboard*: Continuum reads only new pictures in the Screenshots folder to put them in the clipboard panel, and uses them for nothing else. That one is on by default, can always be turned off (Settings → Typing → Clipboard), and works without access to any other photo. No contacts, no location.
 - **HTTPS only:** plain-HTTP traffic and user-installed certificate authorities are refused.
 
 ## Build it yourself

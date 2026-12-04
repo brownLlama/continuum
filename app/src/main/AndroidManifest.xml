@@ -3,6 +3,12 @@
 
     <!-- Only for GIF search (KLIPY); nothing typed elsewhere is sent anywhere. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      Only for Settings → Check for updates → Update: the APK from this app's GitHub release, checked
+      against its SHA256SUMS.txt. Android asks you to confirm every install, and installs it only if it
+      is signed with Continuum's own key.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only for the short tick on each key press (setting "Vibrate on keys"). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!--
@@ -74,5 +80,10 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <!-- Android's installer answering an update (update/Installer.kt). -->
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>
