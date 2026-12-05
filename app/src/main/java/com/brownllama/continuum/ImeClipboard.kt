@@ -14,6 +14,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.graphics.scale
 import com.brownllama.continuum.clipboard.ClipboardHistory
 import com.brownllama.continuum.gif.GifFeed
 import com.brownllama.continuum.keyboard.KeyboardView
@@ -189,7 +190,7 @@ private fun thumbnail(file: File, w: Int, maxH: Int): Bitmap? {
     var sample = 1
     while (bounds.outWidth / (sample * 2) >= tw && bounds.outHeight / (sample * 2) >= th) sample *= 2
     val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-    val thumb = if (decoded.width <= tw) decoded else Bitmap.createScaledBitmap(decoded, tw, th, true).also {
+    val thumb = if (decoded.width <= tw) decoded else decoded.scale(tw, th).also {
         if (it !== decoded) decoded.recycle()
     }
     // Uploaded to the GPU now, in the background, not in the first frame that scrolls it into view.
