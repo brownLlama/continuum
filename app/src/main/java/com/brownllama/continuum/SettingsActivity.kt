@@ -441,12 +441,17 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 " · " + label(R.array.layout_names, R.array.layout_values, prefs.getString(Prefs.LAYOUT, Prefs.LAYOUT_DEFAULT))
             findPreference<Preference>("animation")?.summary =
                 if (!prefs.getBoolean(Prefs.ANIMALS, Prefs.ANIMALS_DEFAULT)) getString(R.string.summary_animation_off)
-                else getString(
-                    R.string.summary_animation_on,
-                    Species.picked(prefs.getStringSet(Prefs.ANIMAL_KINDS, null)).size,
-                    prefs.getStringSet(Prefs.ANIMAL_ACTS, null)?.count { it in AnimalActs.KEYS } ?: AnimalActs.KEYS.size,
-                    label(R.array.animal_frequency_names, R.array.animal_frequency_values, prefs.getString(Prefs.ANIMAL_FREQUENCY, "always")),
-                )
+                else {
+                    // "1 animal", "5 animals": counted in words, not just numbers.
+                    val animals = Species.picked(prefs.getStringSet(Prefs.ANIMAL_KINDS, null)).size
+                    val acts = prefs.getStringSet(Prefs.ANIMAL_ACTS, null)?.count { it in AnimalActs.KEYS } ?: AnimalActs.KEYS.size
+                    getString(
+                        R.string.summary_animation_on,
+                        resources.getQuantityString(R.plurals.summary_animals, animals, animals),
+                        resources.getQuantityString(R.plurals.summary_acts, acts, acts),
+                        label(R.array.animal_frequency_names, R.array.animal_frequency_values, prefs.getString(Prefs.ANIMAL_FREQUENCY, "always")),
+                    )
+                }
             findPreference<Preference>("size")?.summary = getString(
                 R.string.summary_size,
                 prefs.getInt(Prefs.MINI_HEIGHT, Prefs.MINI_HEIGHT_DEFAULT),

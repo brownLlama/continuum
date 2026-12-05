@@ -47,6 +47,13 @@ android {
         }
     }
 
+    lint {
+        // AppCompat and Preference bring in lifecycle-runtime-ktx, whose bundled lint checks are older than
+        // this lint: it says so on every run. Nothing this project can act on (short of pinning a library it
+        // doesn't use itself), so that notice stays off; every other check runs.
+        disable += "ObsoleteLintCustomCheck"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

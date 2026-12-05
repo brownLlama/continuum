@@ -15,7 +15,15 @@
     <!-- Main menu -->
     <string name="screen_appearance">Appearance</string>
     <string name="screen_animation">Animation</string>
-    <string name="summary_animation_on">%1$d animals · %2$d acts · %3$s</string>
+    <string name="summary_animation_on">%1$s · %2$s · %3$s</string>
+    <plurals name="summary_animals">
+        <item quantity="one">%d animal</item>
+        <item quantity="other">%d animals</item>
+    </plurals>
+    <plurals name="summary_acts">
+        <item quantity="one">%d act</item>
+        <item quantity="other">%d acts</item>
+    </plurals>
     <string name="summary_animation_off">Off</string>
     <string name="screen_size">Size &amp; position</string>
     <string name="screen_typing">Typing</string>

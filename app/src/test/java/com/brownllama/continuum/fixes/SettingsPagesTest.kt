@@ -35,6 +35,21 @@ class SettingsPagesTest {
         }
     }
 
+    @Test fun animationRow_countsInWords_oneAnimalNotOneAnimals() {
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(activity)
+        prefs.edit().putBoolean(Prefs.ANIMALS, true).putStringSet(Prefs.ANIMAL_KINDS, setOf("scheepu"))
+            .putStringSet(Prefs.ANIMAL_ACTS, setOf("drive")).commit()
+        val root = page(activity, "root")
+        root.onResume()
+        val summary = root.findPreference<androidx.preference.Preference>("animation")!!.summary.toString()
+        assertTrue(summary, summary.startsWith("1 animal · 1 act · "))
+        prefs.edit().remove(Prefs.ANIMAL_KINDS).remove(Prefs.ANIMAL_ACTS).commit()
+        root.onResume()
+        val all = root.findPreference<androidx.preference.Preference>("animation")!!.summary.toString()
+        assertTrue(all, all.startsWith("5 animals · 11 acts · "))
+    }
+
     @Test fun typingPage_hasTheClipboardSettings_withTheirDefaults() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         val typing = page(activity, "typing")
