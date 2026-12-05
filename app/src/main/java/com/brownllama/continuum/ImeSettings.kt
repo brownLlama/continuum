@@ -4,7 +4,9 @@ package com.brownllama.continuum
 import android.text.InputType
 import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
+import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.AnimalFrequency
+import com.brownllama.continuum.keyboard.Cars
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Decoder
@@ -131,6 +133,8 @@ internal fun ContinuumIME.applyPrefs() {
     v.vibration = if (!prefs.getBoolean(Prefs.VIBRATE, Prefs.VIBRATE_DEFAULT)) 0 else
         prefs.getInt(Prefs.VIBRATE_STRENGTH, Prefs.VIBRATE_STRENGTH_DEFAULT)
     v.animalFrequency = AnimalFrequency.named(prefs.getString(Prefs.ANIMAL_FREQUENCY, null))
+    v.animal.acts = AnimalActs.picked(prefs.getStringSet(Prefs.ANIMAL_ACTS, null))
+    v.animal.cars = Cars.picked(prefs.getStringSet(Prefs.ANIMAL_CARS, null))
     v.animals = if (!prefs.getBoolean(Prefs.ANIMALS, Prefs.ANIMALS_DEFAULT)) emptyList() else {
         Species.picked(prefs.getStringSet(Prefs.ANIMAL_KINDS, null))
     }

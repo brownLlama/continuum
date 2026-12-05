@@ -14,6 +14,9 @@
 
     <!-- Main menu -->
     <string name="screen_appearance">Appearance</string>
+    <string name="screen_animation">Animation</string>
+    <string name="summary_animation_on">%1$d animals · %2$d acts · %3$s</string>
+    <string name="summary_animation_off">Off</string>
     <string name="screen_size">Size &amp; position</string>
     <string name="screen_typing">Typing</string>
     <string name="screen_gestures">Gestures</string>
@@ -71,10 +74,15 @@
     <string name="pref_theme">Theme</string>
     <string name="pref_layout">Layout</string>
     <string name="pref_animals">Animal visits</string>
-    <string name="pref_animals_summary">Now and then a little animal walks across the keys. Your taps go through it to the keys.</string>
+    <string name="pref_animals_summary">Now and then a little animal walks (or drives) across the keys. On the way it stops to look at you, nap, sing, hop, chase its tail and more. Your taps go through it to the keys.</string>
     <string name="pref_animal_kinds">Animals</string>
     <string name="pref_animal_kinds_none">None picked, so none visit</string>
     <string name="pref_animal_frequency">How often</string>
+    <string name="pref_animal_acts">Acts</string>
+    <string name="pref_animal_acts_all">All of them</string>
+    <string name="pref_animal_acts_none">None picked, so they just stand at their stops</string>
+    <string name="pref_animal_cars">Cars</string>
+    <string name="pref_animal_cars_none">None picked, so they don\'t drive</string>
 
     <!-- Size & position -->
     <string name="cat_height">Height</string>
@@ -308,6 +316,46 @@
         <item>schimba</item>
         <item>nibu</item>
         <item>scheepu</item>
+    </string-array>
+    <!-- What the visiting animals may do: names in the order of AnimalActs.KEYS, values are its keys. -->
+    <string-array name="animal_act_names">
+        <item>Looking at you</item>
+        <item>Blinking</item>
+        <item>Lying down</item>
+        <item>Napping (z z z)</item>
+        <item>Love (hearts)</item>
+        <item>Singing (notes)</item>
+        <item>Hopping for joy</item>
+        <item>Chasing its tail</item>
+        <item>Driving a little car</item>
+        <item>Trotting and running</item>
+        <item>Turning back</item>
+    </string-array>
+    <string-array name="animal_act_values" translatable="false">
+        <item>look</item>
+        <item>blink</item>
+        <item>liedown</item>
+        <item>sleep</item>
+        <item>love</item>
+        <item>sing</item>
+        <item>hop</item>
+        <item>spin</item>
+        <item>drive</item>
+        <item>hurry</item>
+        <item>turn</item>
+    </string-array>
+    <!-- The cars they may drive: names in the order of Cars.Style, values are its keys. -->
+    <string-array name="animal_car_names">
+        <item>Sports convertible</item>
+        <item>Jeep</item>
+        <item>Classic (whitewall tyres)</item>
+        <item>Beach buggy</item>
+    </string-array>
+    <string-array name="animal_car_values" translatable="false">
+        <item>sports</item>
+        <item>jeep</item>
+        <item>classic</item>
+        <item>buggy</item>
     </string-array>
     <!-- Values are AnimalFrequency.key. -->
     <string-array name="animal_frequency_names">

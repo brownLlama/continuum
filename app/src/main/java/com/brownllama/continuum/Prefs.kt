@@ -51,6 +51,10 @@ object Prefs {
     }
     /** AnimalFrequency.key: "always" (the default), "sometimes" or "rarely". */
     const val ANIMAL_FREQUENCY = "animal_frequency"
+    /** What the visiting animals may do: AnimalActs.KEYS; every one by default. */
+    const val ANIMAL_ACTS = "animal_acts"
+    /** Which cars the animals may drive: Cars.Style keys; every one by default. */
+    const val ANIMAL_CARS = "animal_cars"
     const val AUTOCORRECT = "autocorrect"
     const val AUTOCORRECT_DEFAULT = false
     const val AUTOCAPS = "autocaps"
@@ -81,7 +85,7 @@ object Prefs {
      */
     val RESETTABLE = listOf(
         THEME, LAYOUT, MINI_HEIGHT, FULL_HEIGHT, BAR_HEIGHT, BOTTOM_SPACE, HIDE_SYSTEM_BUTTONS,
-        LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,
+        LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, ANIMAL_ACTS, ANIMAL_CARS, HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,
         CLIPBOARD, CLIPBOARD_KEEP, SCREENSHOTS, TOUCH_ADAPT,
         "haptics", "previews", "llama", "soil_dp", "grass_dp",
     )

@@ -319,10 +319,13 @@ private fun KeyboardView.scheduleWind(delay: Long) {
     timer.postDelayed(windTick, delay)
 }
 
-/** The tufts that stand in front of a visiting animal, drawn again over it (after it), so it walks through them. */
+/**
+ * The tufts that stand in front of a visiting animal, drawn again over it (after it), so it walks
+ * through them. Not over the car: it rides over the grass, wheels and all in sight.
+ */
 internal fun KeyboardView.drawGrassFront(c: Canvas) {
     val h = grassHeight
-    if (h <= 0 || !animal.visiting) return
+    if (h <= 0 || !animal.visiting || animal.inCar) return
     val from = animal.gridLeft
     grass.drawFront(c, grassBottom - h, from, from + Species.W - 1, meadow)
 }
