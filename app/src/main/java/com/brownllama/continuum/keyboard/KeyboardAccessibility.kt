@@ -26,6 +26,9 @@ internal class KeyboardAccessibility(
 ) : ExploreByTouchHelper(view) {
 
     private val manager = view.context.getSystemService(AccessibilityManager::class.java)
+
+    /** A screen reader is exploring by touch: dragging is hard then, so holding a word asks instead. */
+    val exploring: Boolean get() = manager?.isTouchExplorationEnabled == true
     /** What the view showed when last asked; a node's id is its place in this list. */
     private var current: List<AccessNode> = emptyList()
     private var stale = true

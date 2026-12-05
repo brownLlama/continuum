@@ -22,6 +22,7 @@ internal fun KeyboardView.markPanelChange(ms: Long = FADE_MS, slide: Float = 0f)
     fadeSlide = slide
     endAnimal()
     setCursorMode(false)
+    endForgetDrag()
 }
 
 /** 0..1 progress of an animation that started at [since]; keeps redrawing until it's done. */
@@ -92,6 +93,7 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     drawLanguageHint(canvas)
     drawZoom(canvas)
     drawCursorMode(canvas)
+    drawForgetDrag(canvas)
 }
 
 internal fun KeyboardView.isPressed(k: Key) = pointers.values.any { it.key === k && !it.consumed }

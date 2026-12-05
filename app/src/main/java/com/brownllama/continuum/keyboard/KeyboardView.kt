@@ -295,8 +295,21 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         accessibility.changed()
     }
 
-    /** Suggestion index awaiting "Remove from suggestions?" confirmation in the bar, or -1. */
+    /** Suggestion index awaiting "Remove from suggestions?" confirmation in the bar, or -1 (with a screen reader on; else see [forgetWord]). */
     internal var confirmForget = -1
+    /**
+     * A suggestion held and being dragged to the trash can ([startForgetDrag]): the word, the finger
+     * dragging it (where it is now), since when, and whether it is over the trash can.
+     */
+    internal var forgetWord: String? = null
+    internal var forgetPointer: Pointer? = null
+    internal var forgetX = 0f
+    internal var forgetY = 0f
+    internal var forgetAt = 0L
+    internal var overTrash = false
+    /** The word just dropped in the bin, and when: it goes in, the lid claps shut, the dusk lifts ([FORGET_GONE_MS]). */
+    internal var forgetGone: String? = null
+    internal var forgetGoneAt = 0L
     internal val removeRect = RectF()
     internal val cancelRect = RectF()
 
@@ -893,6 +906,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         }
         pointers.clear()
         zoom = null
+        endForgetDrag()
     }
 
     // ---- drawing --------------------------------------------------------------------------
