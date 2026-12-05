@@ -30,7 +30,7 @@ class SettingsPagesTest {
 
     @Test fun everySettingsPageOpens() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        for (name in listOf("root", "appearance", "size", "typing", "gestures", "shortcuts", "gifs", "stats", "guide")) {
+        for (name in listOf("root", "appearance", "animation", "size", "typing", "gestures", "shortcuts", "gifs", "stats", "guide")) {
             assertNotNull(name, page(activity, name).preferenceScreen)
         }
     }

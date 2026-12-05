@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The visiting animals: whether they come, which, how often, and what they may do. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:key="animals"
+        app:summary="@string/pref_animals_summary"
+        app:title="@string/pref_animals" />
+    <MultiSelectListPreference
+        app:defaultValue="@array/animal_values"
+        app:dependency="animals"
+        app:entries="@array/animal_names"
+        app:entryValues="@array/animal_values"
+        app:key="animal_kinds"
+        app:title="@string/pref_animal_kinds" />
+    <MultiSelectListPreference
+        app:defaultValue="@array/animal_act_values"
+        app:dependency="animals"
+        app:entries="@array/animal_act_names"
+        app:entryValues="@array/animal_act_values"
+        app:key="animal_acts"
+        app:title="@string/pref_animal_acts" />
+    <MultiSelectListPreference
+        app:defaultValue="@array/animal_car_values"
+        app:dependency="animals"
+        app:entries="@array/animal_car_names"
+        app:entryValues="@array/animal_car_values"
+        app:key="animal_cars"
+        app:title="@string/pref_animal_cars" />
+    <ListPreference
+        app:defaultValue="always"
+        app:dependency="animals"
+        app:entries="@array/animal_frequency_names"
+        app:entryValues="@array/animal_frequency_values"
+        app:key="animal_frequency"
+        app:title="@string/pref_animal_frequency"
+        app:useSimpleSummaryProvider="true" />
+</PreferenceScreen>

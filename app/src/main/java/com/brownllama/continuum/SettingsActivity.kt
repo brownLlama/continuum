@@ -30,6 +30,8 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputLayout
+import com.brownllama.continuum.keyboard.AnimalActs
+import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.stats.TypingStats
 import com.brownllama.continuum.update.UpdateFlow
@@ -193,12 +195,34 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                         requireContext().packageManager.getPackageInfo(requireContext().packageName, 0).versionName
                     }.getOrNull()
                 }
-                "appearance" -> findPreference<MultiSelectListPreference>(Prefs.ANIMAL_KINDS)?.summaryProvider =
-                    Preference.SummaryProvider<MultiSelectListPreference> { p ->
-                        // The picked animals, in the list's order.
-                        p.entryValues.indices.filter { p.entryValues[it] in p.values }.map { p.entries[it] }
-                            .joinToString(", ").ifEmpty { getString(R.string.pref_animal_kinds_none) }
-                    }
+                "animation" -> {
+                    findPreference<MultiSelectListPreference>(Prefs.ANIMAL_KINDS)?.summaryProvider =
+                        Preference.SummaryProvider<MultiSelectListPreference> { p ->
+                            // The picked animals, in the list's order.
+                            p.entryValues.indices.filter { p.entryValues[it] in p.values }.map { p.entries[it] }
+                                .joinToString(", ").ifEmpty { getString(R.string.pref_animal_kinds_none) }
+                        }
+                    findPreference<MultiSelectListPreference>(Prefs.ANIMAL_ACTS)?.summaryProvider =
+                        Preference.SummaryProvider<MultiSelectListPreference> { p ->
+                            // The picked acts, in the list's order; all of them (the default) said so.
+                            val picked = p.entryValues.indices.filter { p.entryValues[it] in p.values }
+                            when (picked.size) {
+                                0 -> getString(R.string.pref_animal_acts_none)
+                                p.entryValues.size -> getString(R.string.pref_animal_acts_all)
+                                else -> picked.joinToString(", ") { p.entries[it] }
+                            }
+                        }
+                    findPreference<MultiSelectListPreference>(Prefs.ANIMAL_CARS)?.summaryProvider =
+                        Preference.SummaryProvider<MultiSelectListPreference> { p ->
+                            // The picked cars, in the list's order; all of them (the default) said so.
+                            val picked = p.entryValues.indices.filter { p.entryValues[it] in p.values }
+                            when (picked.size) {
+                                0 -> getString(R.string.pref_animal_cars_none)
+                                p.entryValues.size -> getString(R.string.pref_animal_acts_all)
+                                else -> picked.joinToString(", ") { p.entries[it] }
+                            }
+                        }
+                }
                 "shortcuts" -> {
                     findPreference<Preference>("shortcut_add")?.setOnPreferenceClickListener {
                         editShortcut(null)
@@ -415,6 +439,14 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             findPreference<Preference>("appearance")?.summary =
                 label(R.array.theme_names, R.array.theme_values, prefs.getString(Prefs.THEME, Prefs.THEME_CHAMELEON)) +
                 " · " + label(R.array.layout_names, R.array.layout_values, prefs.getString(Prefs.LAYOUT, Prefs.LAYOUT_DEFAULT))
+            findPreference<Preference>("animation")?.summary =
+                if (!prefs.getBoolean(Prefs.ANIMALS, Prefs.ANIMALS_DEFAULT)) getString(R.string.summary_animation_off)
+                else getString(
+                    R.string.summary_animation_on,
+                    Species.picked(prefs.getStringSet(Prefs.ANIMAL_KINDS, null)).size,
+                    prefs.getStringSet(Prefs.ANIMAL_ACTS, null)?.count { it in AnimalActs.KEYS } ?: AnimalActs.KEYS.size,
+                    label(R.array.animal_frequency_names, R.array.animal_frequency_values, prefs.getString(Prefs.ANIMAL_FREQUENCY, "always")),
+                )
             findPreference<Preference>("size")?.summary = getString(
                 R.string.summary_size,
                 prefs.getInt(Prefs.MINI_HEIGHT, Prefs.MINI_HEIGHT_DEFAULT),
@@ -479,6 +511,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             private val SCREENS: Map<String, Int> = mapOf(
                 ROOT to R.xml.prefs_root,
                 "appearance" to R.xml.prefs_appearance,
+                "animation" to R.xml.prefs_animation,
                 "size" to R.xml.prefs_size,
                 "typing" to R.xml.prefs_typing,
                 "gestures" to R.xml.prefs_gestures,

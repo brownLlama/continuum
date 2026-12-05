@@ -9,6 +9,11 @@
         app:title="@string/screen_appearance" />
     <Preference
         app:fragment="com.brownllama.continuum.SettingsActivity$ScreenFragment"
+        app:icon="@drawable/ic_animation"
+        app:key="animation"
+        app:title="@string/screen_animation" />
+    <Preference
+        app:fragment="com.brownllama.continuum.SettingsActivity$ScreenFragment"
         app:icon="@drawable/ic_size"
         app:key="size"
         app:title="@string/screen_size" />

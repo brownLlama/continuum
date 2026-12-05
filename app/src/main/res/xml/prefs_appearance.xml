@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Theme, layout and the visiting animals. -->
+<!-- Theme and layout. The visiting animals have their own page, Animation. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <ListPreference
@@ -15,25 +15,5 @@
         app:entryValues="@array/layout_values"
         app:key="layout"
         app:title="@string/pref_layout"
-        app:useSimpleSummaryProvider="true" />
-    <SwitchPreferenceCompat
-        app:defaultValue="true"
-        app:key="animals"
-        app:summary="@string/pref_animals_summary"
-        app:title="@string/pref_animals" />
-    <MultiSelectListPreference
-        app:defaultValue="@array/animal_values"
-        app:dependency="animals"
-        app:entries="@array/animal_names"
-        app:entryValues="@array/animal_values"
-        app:key="animal_kinds"
-        app:title="@string/pref_animal_kinds" />
-    <ListPreference
-        app:defaultValue="always"
-        app:dependency="animals"
-        app:entries="@array/animal_frequency_names"
-        app:entryValues="@array/animal_frequency_values"
-        app:key="animal_frequency"
-        app:title="@string/pref_animal_frequency"
         app:useSimpleSummaryProvider="true" />
 </PreferenceScreen>

@@ -77,7 +77,7 @@ class MeadowTest {
         for (s in Species.ALL) repeat(4) { run ->
             val m = meadow(run)
             val animal = Animal(6f).also { it.meadow = m }
-            animal.start(s, 1080f, 90f - 3 * 6f, now = 0L, groundRows = 3)
+            animal.start(s, 1080f, 90f - 3 * 6f, now = 0L, groundRows = 3, drive = false)
             val canvas = canvas()
             var now = 0L
             val bites = HashMap<Flower, Int>()
@@ -114,7 +114,7 @@ class MeadowTest {
     @Test fun `a visit cut short leaves the flower it was eating whole`() {
         val m = meadow(5)
         val animal = Animal(6f).also { it.meadow = m }
-        animal.start(Species.NIBU, 1080f, 72f, now = 0L, groundRows = 3)
+        animal.start(Species.NIBU, 1080f, 72f, now = 0L, groundRows = 3, drive = false)
         val canvas = canvas()
         var now = 0L
         while (animal.visiting && (animal.eating?.bites ?: 0) < 2) {
