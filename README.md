@@ -125,7 +125,7 @@ English-only things (*don't* for *dont*, *thankyou* → *thank you*, *16th*, a c
 - **Next-word predictions** after a space, from that model and from the word pairs you actually type. They go by the word before the cursor, so they stay right after you move the cursor or come back to text you wrote earlier. Your own word pairs are mixed with the model's: the more you have typed after a word, the more your habits decide what comes next. It also remembers what you type after two words in a row, so your own phrases come back: type *see you at the gym* a few times, and after *at the* it offers *gym*.
 - **It follows the conversation.** Words you typed lately in the same app, and the text already in the field (an email you're answering), count more for a while: once *dentist* came up, rough taps find it more easily and it's offered where it fits. Each app keeps its own, older topics fade as you type on, and it is kept in memory only (see [Privacy](#privacy)).
 - **Typing statistics** (Settings → Typing statistics) show how often your words are kept as typed, picked from the bar or fixed, per mode, so you can see whether a setting helps you. Counts only, no words, and they stay on the phone.
-- **Hold a suggestion** to remove it for good.
+- **Hold a suggestion** and drag it into the bin to remove it for good (let go anywhere else to keep it).
 
 ### 👆 Gestures
 

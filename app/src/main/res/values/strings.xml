@@ -188,7 +188,7 @@
     <string name="guide_shift_menu">Hold shift (it shows ⋯) and slide onto the sliders icon to open these settings, or onto the keyboard icon to switch to another keyboard. In the full keyboard, holding the space bar also switches keyboards.</string>
     <string name="guide_cat_1">Fixing words</string>
     <string name="guide_bar_title">Suggestion bar</string>
-    <string name="guide_bar">Tap a word to use it. Drag the bar sideways for more. Hold a word to remove it from suggestions for good. When a word has an emoji, it appears right after the word; tapping it replaces the word.</string>
+    <string name="guide_bar">Tap a word to use it. Drag the bar sideways for more. Hold a word for a moment and drag it into the bin that appears to remove it from suggestions for good; let go anywhere else to keep it. When a word has an emoji, it appears right after the word; tapping it replaces the word.</string>
     <string name="guide_fix_title">Fix the last word</string>
     <string name="guide_fix">Backspace right after a word reopens it, so you can pick a different suggestion. After you delete a whole word, or swipe left over any finished word, the bar offers it again with the words it could have been. Right after a number it offers the ending (16th, 1st, 2nd, 3rd), and words like someone or today also come as some1 or 2day.</string>
     <string name="guide_autocorrect_title">Autocorrect</string>

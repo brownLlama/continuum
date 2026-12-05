@@ -63,6 +63,7 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
             }
             pointers.clear()
             zoom = null
+            endForgetDrag()
             invalidate()
         }
     }
@@ -143,8 +144,9 @@ internal fun KeyboardView.down(id: Int, x: Float, y: Float) {
     } else if (p.area == Area.TREE || p.area == Area.CURSOR || p.caught) {
         // The tree and the trackpad have no hold, nor a touch that stopped a gliding list.
     } else if (p.area != Area.GRID || panel == Panel.CLIPBOARD) {
-        // Clip cards can be held (to delete them); emoji and GIFs can't.
-        timer.postDelayed(p.longPress, holdMs)
+        // Clip cards can be held (to delete them); emoji and GIFs can't. A suggestion takes a longer
+        // hold (to drag it to the trash can), so a slow tap on a word doesn't start that.
+        timer.postDelayed(p.longPress, if (p.key?.kind == Kind.SUGGESTION) FORGET_HOLD_MS else holdMs)
     }
     invalidate()
 }
@@ -154,6 +156,7 @@ internal fun KeyboardView.move(p: Pointer, x: Float, y: Float) {
     p.pathLen += hypot(x - p.x, y - p.y)
     p.x = x
     p.y = y
+    if (p === forgetPointer) return forgetMove(x, y)
     val k = p.key
     if (p.area == Area.TREE) {
         if (!p.moved && hypot(x - p.downX, y - p.downY) > slop) p.moved = true
@@ -247,9 +250,11 @@ internal fun KeyboardView.onLongPress(p: Pointer) {
             }
             Kind.SUGGESTION -> {
                 val i = suggestionAt(p.downX)
-                if (suggestions.getOrNull(i).orEmpty().isNotEmpty()) {
+                val word = suggestions.getOrNull(i).orEmpty()
+                if (word.isNotEmpty()) {
                     p.consumed = true
-                    confirmForget = i
+                    // With a screen reader, a question with Remove and Cancel; else drag it to the trash can.
+                    if (accessibility.exploring) confirmForget = i else startForgetDrag(p, word)
                 }
             }
             Kind.LETTER, Kind.TEXT -> if (p.key.hint != null) {
@@ -272,6 +277,7 @@ internal fun KeyboardView.release(p: Pointer) {
     pointers.remove(p.id)
     timer.removeCallbacks(p.longPress)
     p.repeat?.let(timer::removeCallbacks)
+    if (p === forgetPointer) return forgetDrop()
     if (p.area == Area.TREE) return treeTapped(p)
     if (p.area == Area.CURSOR) {
         // Let go: the cursor stops where it is; the mode waits for the next slide (or times out).

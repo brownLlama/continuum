@@ -77,6 +77,14 @@ internal val GERMAN = mapOf('a' to "ä", 'o' to "ö", 'u' to "ü", 's' to "ß")
  * is offered: long enough to slide on to a number or symbol first without it getting in the way.
  */
 internal const val GERMAN_WAIT_MS = 700L
+/** How long a suggestion is held before it can be dragged to the trash can (a normal Android long press). */
+internal const val FORGET_HOLD_MS = 500L
+/** How near the bin (its middle) the dragged word has to be to go in when let go. */
+internal const val BIN_REACH_DP = 56f
+/** A word dropped in the bin: how long it takes to go in, the lid to clap shut and the dusk to lift. */
+internal const val FORGET_GONE_MS = 650L
+/** How far above the finger the dragged word floats, so the finger doesn't hide it. */
+internal const val FORGET_LIFT_DP = 40f
 /**
  * Holding backspace: after [REPEAT_DELAY_MS] it deletes a whole word, then the next one
  * [DELETE_WORD_FIRST_MS] later, each gap [DELETE_WORD_SPEEDUP] of the one before, down to
