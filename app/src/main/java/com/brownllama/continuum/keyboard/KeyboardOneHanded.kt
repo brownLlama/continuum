@@ -69,10 +69,3 @@ internal fun KeyboardView.dropLawn() {
     keyVibration.tap()
     if (to == dock) relayout() else setDockFromView(to)
 }
-
-/** Shift's menu goes round: full width → right → left → full width. */
-internal fun KeyboardView.nextDock(): Dock = when (dock) {
-    Dock.NONE -> Dock.RIGHT
-    Dock.RIGHT -> Dock.LEFT
-    Dock.LEFT -> Dock.NONE
-}

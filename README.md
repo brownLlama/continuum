@@ -148,7 +148,7 @@ For typing with one thumb, the keyboard can keep to one side, narrower:
 - **Double-tap the pine sapling** at the left of the grass and it moves to the left; **double-tap the mushroom** at the right and it moves to the right. It slides there in a moment.
 - The empty side becomes a **dark forest**. It's made from your theme's own colours, and the keyboard fades into it through mist. The trees grow lower and sparser towards the keyboard, and the forest is different each time. Something in there is watching: red eyes blink between the trunks now and then (tap once and they hide).
 - **Double-tap the forest** to bring the keyboard back to full width.
-- You can also **hold the grass** under the keys until the keyboard lifts and drag it to a side (let go in the middle for full width), or hold shift and slide onto its last icon.
+- You can also **hold the grass** under the keys until the keyboard lifts and drag it to a side (let go in the middle for full width).
 - The keyboard remembers its side. How wide it is: Settings → Size & position → *One-handed width* (50–90%).
 
 ### 🔄 Checking for updates
@@ -187,10 +187,12 @@ The app deliberately does not download or install anything itself: that needs An
 
 <img src="docs/screenshots/settings.png" width="32%" align="right" alt="Settings home page">
 
+The settings are grouped into sections, each on its own rounded card: **Look & feel** (appearance, size & position, animation), **Typing** (typing, gestures, text shortcuts), **Extras** (GIFs, typing statistics) and **Help & app** (guide, updates, reset, version).
+
 - **Appearance:** theme and layout (QWERTZ or QWERTY).
 - **A tree for the cursor:** a pixel tree stands at the right of the grass, rising over the keys a little see-through, so the letters behind it can be read; touches on its leaves go to the keys under it (taps, holds, swipes), so typing is unaffected. **Double-tap its trunk**, or the grass below and a little beside it, to turn the cursor mode on: night falls (the suggestion bar and keys all but vanish, the tree glows like a lamp and lights the grass and animal near it, stars and fireflies come out), and sliding anywhere moves the cursor, sideways for characters and up or down for lines, with the fireflies swarming round your finger in any direction and leaving sparks behind it Double-tap anywhere on the dimmed keys to select the word at the cursor (the fireflies turn amber), double-tap and slide to stretch the selection from that word (sideways by characters, up and down by lines, the word always stays), triple-tap to select everything; a moment after you let go two glass jars appear, Copy and Cut, with the fireflies hovering between them: tap one: the fireflies pour into it first, its lid clicks shut, the other jar disappears and the day comes back (the cursor mode ends); or tap elsewhere to drop the selection. Double-tap there again to stop; it also stops by itself after a few seconds without a touch, when you leave the keys or hide the keyboard. A single tap only shakes the tree. It stands above Android's gesture bar. It needs the grass (Space below keyboard above 0).
 - **Size & position:** separate heights for the mini keyboard, the full keyboard and the suggestion bar, plus the space under the keys: pixel grass grows there from the bottom of the screen up to the keys, as tall as you set it (0 for none), with a few flowers in it. The keys always sit above Android's navigation bar or gesture handle. On Android 16+ you can hide Android's own keyboard buttons to get that space back. The pale gesture line is Android's own and can't be hidden by a keyboard; the keyboard keeps its keys above Android's gesture area instead.
-- **Typing:** autocorrect, auto-capitalisation, press-and-hold time, key vibration (on or off, and its strength), the clipboard (history, how long copies are kept, *Screenshots in clipboard*), and *Forget learned words*.
+- **Typing:** words (language, autocorrect, auto-capitalisation), keys & vibration (press-and-hold time, key vibration on or off and its strength), the clipboard (history, how long copies are kept, *Screenshots in clipboard*), and *Forget learned words*.
 - **Gestures:** swipe sensitivity, each slider explained.
 - **GIFs:** show or hide the emoji panel's GIF tab, and your KLIPY key.
 - **Guide:** everything about using the keyboard, right in the app.

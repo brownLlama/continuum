@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Settings app: Material 3 in Nord Light by day; values-night switches to Nord Dark. -->
+    <!--
+      Settings app: Material 3 in Nord Light by day (white cards on a soft grey, so the sections
+      stand out); values-night switches to Nord Dark.
+    -->
     <style name="Theme.Continuum" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/nord10</item>
         <item name="colorOnPrimary">@color/nord6</item>
@@ -9,12 +12,12 @@
         <item name="colorSecondaryContainer">@color/nord4</item>
         <item name="colorOnSecondaryContainer">@color/nord0</item>
         <item name="colorAccent">@color/nord10</item>
-        <item name="android:colorBackground">@color/nord6</item>
-        <item name="colorSurface">@color/nord6</item>
+        <item name="android:colorBackground">@color/nord_page_light</item>
+        <item name="colorSurface">@color/nord_page_light</item>
         <item name="colorOnSurface">@color/nord0</item>
         <item name="colorOnSurfaceVariant">@color/nord3</item>
         <item name="colorSurfaceContainerLow">@color/nord5</item>
-        <item name="colorSurfaceContainer">@color/nord5</item>
+        <item name="colorSurfaceContainer">@color/white_card</item>
         <item name="colorSurfaceContainerHigh">@color/nord5</item>
         <item name="colorSurfaceContainerHighest">@color/nord4</item>
         <item name="colorOutline">@color/nord_line_light</item>

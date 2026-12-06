@@ -11,4 +11,7 @@
     <color name="nord8">#88C0D0</color>
     <color name="nord10">#5E81AC</color>
     <color name="nord_line_light">#D3D9E3</color>
+    <!-- Light settings: the page between nord5 and nord6, and the cards on it. -->
+    <color name="nord_page_light">#E9EDF3</color>
+    <color name="white_card">#FFFFFF</color>
 </resources>

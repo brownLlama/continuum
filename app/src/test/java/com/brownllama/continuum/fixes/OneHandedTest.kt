@@ -10,7 +10,6 @@ import com.brownllama.continuum.keyboard.fitGround
 import com.brownllama.continuum.keyboard.fitMarkers
 import com.brownllama.continuum.keyboard.grassHeight
 import com.brownllama.continuum.keyboard.grassTop
-import com.brownllama.continuum.keyboard.nextDock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** One-handed: lifting the lawn moves the keyboard to a side; the garden and shift's menu bring it back. */
+/** One-handed: the sapling, the mushroom and the lifted lawn move the keyboard to a side; the forest brings it back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OneHandedTest {
@@ -141,14 +140,5 @@ class OneHandedTest {
         k.tap(k.view.kbLeft + q.rect.centerX(), q.rect.centerY() + dy)
         k.idle()
         assertEquals("q", k.text.trim().lowercase())
-    }
-
-    @Test fun `shift menu goes round, right then left then full width`() {
-        val k = keyboard()
-        assertEquals(Dock.RIGHT, k.view.nextDock())
-        k.view.dock = Dock.RIGHT
-        assertEquals(Dock.LEFT, k.view.nextDock())
-        k.view.dock = Dock.LEFT
-        assertEquals(Dock.NONE, k.view.nextDock())
     }
 }
