@@ -10,9 +10,11 @@ object Prefs {
     const val MODE = "mode"
     const val LAYOUT = "layout"
     const val LAYOUT_DEFAULT = "qwertz"
-    /** A key of KeyboardTheme.PRESETS, or "chameleon" (the default): each app's own colour. */
+    /** A key of KeyboardTheme.PRESETS, "chameleon" (the default): each app's own colour, or "random". */
     const val THEME = "theme"
     const val THEME_CHAMELEON = "chameleon"
+    /** A different dark palette (KeyboardTheme.WADA) each time the keyboard opens. */
+    const val THEME_RANDOM = "random"
     /*
      * Slider defaults sit in the middle of their slider's range (res/xml/prefs_*.xml), so there's
      * as much room to go up as down. SettingsDefaultsTest checks that the two stay in step.

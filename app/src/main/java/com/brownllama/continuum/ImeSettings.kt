@@ -102,6 +102,23 @@ internal fun ContinuumIME.applyLanguage() {
     view?.showLanguageHint(old, wanted)
 }
 
+/**
+ * Colours the keyboard by the Theme setting. "Random" keeps its palette until the keyboard has been
+ * hidden ([ContinuumIME.newRandomTheme]), so moving to another field or changing a setting keeps it.
+ */
+internal fun ContinuumIME.applyTheme() {
+    val v = view ?: return
+    val pref = prefs.getString(Prefs.THEME, Prefs.THEME_CHAMELEON)
+    val theme = if (pref == Prefs.THEME_RANDOM) {
+        randomTheme?.takeUnless { newRandomTheme }
+            ?: KeyboardTheme.randomCombo(randomTheme).also { randomTheme = it; newRandomTheme = false }
+    } else {
+        KeyboardTheme.PRESETS[pref] ?: appThemes.themeFor(currentPackage)
+    }
+    v.theme = theme
+    styleNavigationBar(theme)
+}
+
 /** Reads every setting and pushes the visual ones to the view. */
 internal fun ContinuumIME.applyPrefs() {
     applyLanguage()
@@ -116,10 +133,7 @@ internal fun ContinuumIME.applyPrefs() {
     v.languageCode = language.code
     v.showGifs = prefs.getBoolean(Prefs.SHOW_GIFS, Prefs.SHOW_GIFS_DEFAULT)
     v.autocorrectOn = autocorrect
-    val theme = KeyboardTheme.PRESETS[prefs.getString(Prefs.THEME, Prefs.THEME_CHAMELEON)]
-        ?: appThemes.themeFor(currentPackage)
-    v.theme = theme
-    styleNavigationBar(theme)
+    applyTheme()
     showSystemButtons(!prefs.getBoolean(Prefs.HIDE_SYSTEM_BUTTONS, true))
     v.miniScale = prefs.getInt(Prefs.MINI_HEIGHT, Prefs.MINI_HEIGHT_DEFAULT) / 100f
     v.fullScale = prefs.getInt(Prefs.FULL_HEIGHT, Prefs.FULL_HEIGHT_DEFAULT) / 100f

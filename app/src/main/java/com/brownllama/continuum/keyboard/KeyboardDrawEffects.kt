@@ -80,7 +80,7 @@ internal fun KeyboardView.drawMiniLetters(c: Canvas) {
         val ch = layout.miniOrder[i]
         val row = layout.row(ch)
         val y = letterRect.top + miniRowH * (KeyLayout.MINI_ROW_TOP + KeyLayout.MINI_ROW_STEP * row)
-        drawText(c, upper(ch.toString()), slotCenter(i), y, size, if (row == 1) t.homeRow else t.text, regular)
+        drawText(c, upper(ch.toString()), slotCenter(i), y, size, t.rowColor(row), regular)
     }
 }
 
@@ -115,7 +115,8 @@ internal fun KeyboardView.drawPreviews(c: Canvas) {
                         tmp.set(l + dpu(3f), top + dpu(3f), l + cellW - dpu(3f), top + h - dpu(3f))
                         c.drawRoundRect(tmp, popupRadius * 0.7f, popupRadius * 0.7f, fill)
                     }
-                    drawText(c, ch.toString(), l + cellW / 2, top + h / 2, h * 0.5f, if (sel) t.onZoomSelect else t.text, regular)
+                    val color = if (sel) t.onZoomSelect else charColor(ch.toString(), keyRow(k))
+                    drawText(c, ch.toString(), l + cellW / 2, top + h / 2, h * 0.5f, color, regular)
                 }
             }
             continue
@@ -133,8 +134,9 @@ internal fun KeyboardView.drawPreviews(c: Canvas) {
             shadowOn()
             c.drawRoundRect(tmp, dpu(12f), dpu(12f), fill)
             shadowOff()
-            if (isIconSlot(label)) drawSlotIcon(c, label, tmp.centerX(), tmp.centerY(), h * 0.25f, t.text)
-            else drawText(c, label, tmp.centerX(), tmp.centerY(), h * 0.5f, t.text, regular)
+            val color = charColor(label, keyRow(k))
+            if (isIconSlot(label)) drawSlotIcon(c, label, tmp.centerX(), tmp.centerY(), h * 0.25f, color)
+            else drawText(c, label, tmp.centerX(), tmp.centerY(), h * 0.5f, color, regular)
         }
     }
 }
@@ -228,7 +230,7 @@ internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
         else drawText(c, sym, cx, top + zoomSymH / 2, zoomSymH * 0.62f, symColor, regular)
         val letSel = z.row == 1 && if (z.numbers) digitStart + i == z.digit else s == z.slot
         val big = if (z.numbers) digits[digitStart + i] else upper(layout.miniOrder[s].toString())
-        drawText(c, big, cx, mid + zoomLetH * 0.48f, zoomLetH * 0.66f, if (letSel) t.onZoomSelect else t.text, regular)
+        drawText(c, big, cx, mid + zoomLetH * 0.48f, zoomLetH * 0.66f, if (letSel) t.onZoomSelect else charColor(big, -1), regular)
     }
 }
 

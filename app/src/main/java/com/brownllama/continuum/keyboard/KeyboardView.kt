@@ -926,6 +926,30 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val softPressedFill get() = ColorUtils.blendARGB(softFill, theme.text, 0.16f)
     internal val hintColor get() = ColorUtils.blendARGB(theme.dim, theme.background, 0.3f)
     internal val stripColor get() = ColorUtils.blendARGB(theme.dim, theme.background, 0.35f)
+
+    /** The row [k]'s colour follows: a letter's keyboard row, or a symbol page key's own. */
+    internal fun keyRow(k: Key): Int = if (k.kind == Kind.LETTER) layout.row(k.label[0]) else k.row
+
+    /**
+     * The colour of [s] drawn on or for a key of keyboard row [row] (-1: none) in the colourful
+     * themes ([KeyboardTheme.numberRow] set): letters their row's, digits the number colour, other
+     * symbols their key's row. Other themes keep [KeyboardTheme.text] here.
+     */
+    internal fun charColor(s: String, row: Int): Int {
+        val t = theme
+        val numbers = t.numberRow ?: return t.text
+        val ch = s.firstOrNull()?.lowercaseChar() ?: return t.text
+        return when {
+            ch in 'a'..'z' && s.length == 1 -> t.rowColor(layout.row(ch))
+            ch.isDigit() -> numbers
+            row in 0..2 -> t.rowColor(row)
+            else -> t.text
+        }
+    }
+
+    /** A key's corner hint: its [charColor], dimmed, in the colourful themes; else [hintColor]. */
+    internal fun hintColorFor(hint: String, row: Int): Int =
+        if (theme.numberRow == null) hintColor else ColorUtils.blendARGB(charColor(hint, row), theme.background, 0.3f)
     /** The hairlines between suggestions: just visible on the bar in every theme. */
     internal val dividerColor get() = ColorUtils.blendARGB(theme.background, theme.text, if (theme.isLight) 0.2f else 0.16f)
     internal val icons = KeyIcons(density, fonts)
@@ -969,7 +993,12 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         }
     }
 
-    internal val iconColor get() = if (theme.accentIcons) theme.accent else theme.text
+    /** Shift and backspace: the suggestions' colour in the colourful themes, so the bar's ends match its words. */
+    internal val iconColor get() = when {
+        theme.numberRow != null -> theme.suggestion
+        theme.accentIcons -> theme.accent
+        else -> theme.text
+    }
 
     /**
      * Draws the whole keyboard. (A ViewGroup for the sake of [grassLayer] only: everything else is
