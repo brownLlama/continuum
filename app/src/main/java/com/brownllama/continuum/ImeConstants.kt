@@ -42,8 +42,8 @@ internal val TEXT_SPEAK = mapOf(
 )
 /** Typed from a longer hold on a, o, u or s; they join the word around them (see onText). */
 internal const val GERMAN_LETTERS = "äöüÄÖÜß"
-/** Shown after a double-space period, "." highlighted; the bar scrolls to the rest. */
-internal val PUNCTUATION_BAR = listOf("!", ".", "?", ",", ";", ":", "/")
+/** Shown after a double-space period, "." (last, nearest the right thumb) highlighted; all six fit, no scrolling. */
+internal val PUNCTUATION_BAR = listOf("/", ":", "!", "?", ",", ".")
 
 internal val PASSWORD_VARIATIONS = setOf(
     InputType.TYPE_TEXT_VARIATION_PASSWORD,

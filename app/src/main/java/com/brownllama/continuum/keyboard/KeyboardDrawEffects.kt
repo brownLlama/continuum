@@ -230,7 +230,11 @@ internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
         else drawText(c, sym, cx, top + zoomSymH / 2, zoomSymH * 0.62f, symColor, regular)
         val letSel = z.row == 1 && if (z.numbers) digitStart + i == z.digit else s == z.slot
         val big = if (z.numbers) digits[digitStart + i] else upper(layout.miniOrder[s].toString())
-        drawText(c, big, cx, mid + zoomLetH * 0.48f, zoomLetH * 0.66f, if (letSel) t.onZoomSelect else charColor(big, -1), regular)
+        drawText(c, big, cx, mid + zoomLetH * 0.48f, zoomLetH * 0.66f, when {
+            letSel -> t.onZoomSelect
+            z.numbers -> t.numberRow ?: t.text // the whole number row, . , : too
+            else -> charColor(big, -1)
+        }, regular)
     }
 }
 

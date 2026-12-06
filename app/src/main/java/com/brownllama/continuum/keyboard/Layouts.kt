@@ -68,23 +68,30 @@ class KeyLayout(val id: String, val top: String, val mid: String, val bot: Strin
 /** Layout-independent keyboard content. */
 object Layouts {
     /**
-     * Symbol strip above the mini letter row, one entry per letter slot. The first slot opens the
-     * clipboard panel and the last one the emoji panel.
+     * Symbol strip above the mini letter row, one entry per letter slot: the digits, then the most
+     * used symbols, most used first. The first slot opens the clipboard panel and the last one the
+     * emoji panel. ". , ? !" aren't here: a double space types "." and offers the rest
+     * ([com.brownllama.continuum.PUNCTUATION_BAR]).
      */
     val MINI_STRIP = listOf(
-        CLIPBOARD_SLOT, "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ":", "'", "\"", "@", "#",
-        "(", ")", "_", "!", ",", ".", "?", "-", "/", EMOJI_SLOT,
+        CLIPBOARD_SLOT, "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "'", "-", ":", "\"", "(",
+        ")", "@", "/", "#", "&", "_", ";", "|", "∞", EMOJI_SLOT,
     )
     const val EMOJI_SLOT = "☺"
     /** Drawn as a clipboard icon (see KeyIcons.clipboard). */
     const val CLIPBOARD_SLOT = "\u0001clip"
 
-    /** Mini number mode: symbol strip (one per slot, clipboard first, emoji last) over a row of big digits. */
+    /**
+     * Mini number mode: symbol strip (one per slot, clipboard first, emoji last, most used first)
+     * over a row of big digits. It has only symbols the letters' [MINI_STRIP] doesn't, so the two
+     * together hold them all.
+     */
     val MINI_NUMBER_STRIP = listOf(
-        CLIPBOARD_SLOT, "~", "€", "%", "&", "*", "+", "=", "<", ">", "|", ";", "'", "\"", "@", "#",
-        "(", ")", "_", "!", ",", ".", "?", "[", "]", EMOJI_SLOT,
+        CLIPBOARD_SLOT, "€", "%", "*", "+", "=", "$", "°", "…", "•", "×", "÷", "½", "<", ">",
+        "[", "]", "≈", "≠", "~", "{", "}", "^", "\\", "`", EMOJI_SLOT,
     )
-    val MINI_NUMBER_ROW = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "/", ":")
+    /** Mini number mode's big keys: the digits, then what numbers need: decimals (3.50, 3,50) and times (14:30). */
+    val MINI_NUMBER_ROW = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", ",", ":")
 
     /** Markers inside the full-mode number grids. */
     const val MORE = "\u0001more"

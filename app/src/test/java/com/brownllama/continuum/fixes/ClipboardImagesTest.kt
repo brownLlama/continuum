@@ -50,6 +50,22 @@ class ClipboardImagesTest {
         assertFalse("the extra copy is deleted", second.exists())
     }
 
+    @Test fun `a screenshot replaced by its edit leaves, by its source, with its file, and for good`() {
+        val file = tmp.newFile()
+        val h = history(file)
+        val original = picture(h)
+        h.addImage(original, 10)
+        h.add("text")
+        val edited = picture(h)
+        h.addImage(edited, 11)
+        assertTrue(h.removeImage(10))
+        assertFalse("nothing left to remove", h.removeImage(10))
+        assertEquals(listOf(edited, null), h.clips().map { it.image })
+        assertFalse(original.exists())
+        assertTrue(edited.exists())
+        assertEquals(listOf(edited.name, null), history(file).clips().map { it.image?.name })
+    }
+
     @Test fun `removing a picture deletes its file`() {
         val h = history(tmp.newFile())
         val p = picture(h)

@@ -131,6 +131,17 @@ class ClipboardHistory(
         save()
     }
 
+    /** Removes the picture copied from the clip [source] identifies (see [addImage]); true if one was kept. */
+    fun removeImage(source: Int): Boolean {
+        loading.await()
+        val gone = items.filter { it.image != null && it.source == source }
+        if (gone.isEmpty()) return false
+        items.removeAll(gone)
+        forget(gone)
+        save()
+        return true
+    }
+
     fun remove(index: Int) {
         loading.await()
         if (index !in items.indices) return

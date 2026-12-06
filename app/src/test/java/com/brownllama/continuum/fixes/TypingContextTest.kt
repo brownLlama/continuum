@@ -81,6 +81,16 @@ class TypingContextTest {
         assertFalse("giraffe" == k.bar.first())
     }
 
+    @Test fun `a double space offers punctuation in a fixed order, all of it in view`() {
+        val k = Keyboard(full)
+        k.waitReady()
+        k.focus()
+        k.type("hello"); k.space(); k.space()
+        assertEquals(listOf("/", ":", "!", "?", ",", "."), k.bar)
+        assertEquals("the default pick", ".", k.view.suggestions[k.view.highlightSlot])
+        assertTrue("nothing to scroll to", k.view.maxBarScroll < 1f)
+    }
+
     @Test fun `the punctuation bar and a word's alternatives are not replaced when the cursor update arrives`() {
         val k = Keyboard(full)
         k.waitReady()

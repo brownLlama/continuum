@@ -188,7 +188,8 @@ internal fun KeyboardView.drawTextKey(c: Canvas, k: Key) {
     when {
         isIconSlot(k.label) -> drawSlotIcon(c, k.label, cx, cy, r.height() * 0.3f, if (k.style == Style.STRIP) t.dim else t.text)
         k.style == Style.STRIP -> drawText(c, k.label, cx, cy, r.height() * 0.66f, stripColor, regular)
-        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, r.height() * 0.48f, charColor(k.label, k.row), regular)
+        // Number mode's big row (digits and . , :) is one colour, like a letter row.
+        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, r.height() * 0.48f, t.numberRow ?: t.text, regular)
         k.label == "," || k.label == "." -> drawText(c, k.label, cx, cy, r.height() * 0.5f, t.text, medium)
         else -> drawText(c, k.label, cx, cy, r.height() * 0.4f, charColor(k.label, k.row), regular)
     }
