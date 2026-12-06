@@ -86,7 +86,7 @@ All 26 letters in **one staggered row** (QWERTZ by default: `Q A Y W S X …`, o
 
 - **Zoom for exact letters.** Hold on the row to magnify five letters, slide to the one you want and lift. Slide up instead to pick a number or symbol.
 - **Space types the best guess.** The middle of the suggestion bar is the word space will type; the others are one tap away.
-- **Double space** types a full stop, and the bar then offers `, ! ? …` to swap it for.
+- **Double space** types a full stop, and the bar then offers `/ : ! ? , .` to swap it for, all in view. So the symbol strip leaves them out and holds the digits and the most used symbols instead (`' - : " ( ) @ / # & _ ; | ∞`); swipe down for number mode, with the rest of the symbols over big keys for `1`–`0 . , :`.
 - **Capitals:** tap shift once for a capital, twice for caps lock. Auto-capitalisation is optional.
 - A soft glow follows your finger along the row, so you can see where you're tapping.
 
@@ -156,7 +156,7 @@ The app deliberately does not download or install anything itself: that needs An
 
 - **Emoji panel:** every Unicode emoji, your most-used first, with tabs to jump between groups. Open it from the zoom (☺) or by holding the comma.
 - **Clipboard:** your last 30 copies (kept for 7 days, or 1 day or 1 hour if you prefer) as cards, opened from mini mode's symbol row. Tap to paste, hold to delete. Anything copied from a password or private field is skipped, nothing is shown while the phone is locked, and the history can be switched off (Settings → Typing).
-- **Screenshots in the clipboard:** every new screenshot shows up in the clipboard panel on its own, so you can send it straight away: take the screenshot, open the clipboard, tap it. This needs **access to your photos** (Android asks the first time you open the app; choose *Allow all*, as "selected photos" never includes new screenshots). Continuum only looks at the **Screenshots** folder, and the pictures are **not used for anything else**: they're not scanned or learned from, never sent anywhere, and stay on the phone like any other clip, deleted with the clipboard history. It's on by default and **can always be turned off** (Settings → Typing → Clipboard → *Screenshots in clipboard*), and the photo access can be taken back any time in Android's app settings.
+- **Screenshots in the clipboard:** every new screenshot shows up in the clipboard panel on its own, so you can send it straight away: take the screenshot, open the clipboard, tap it. Edit it first and only the edited picture stays (for 30 minutes, a screenshot that leaves the photo library leaves the clipboard too). This needs **access to your photos** (Android asks the first time you open the app; choose *Allow all*, as "selected photos" never includes new screenshots). Continuum only looks at the **Screenshots** folder, and the pictures are **not used for anything else**: they're not scanned or learned from, never sent anywhere, and stay on the phone like any other clip, deleted with the clipboard history. It's on by default and **can always be turned off** (Settings → Typing → Clipboard → *Screenshots in clipboard*), and the photo access can be taken back any time in Android's app settings.
 - **GIF search** with [KLIPY](https://partner.klipy.com): search, tap and the GIF is sent as a real animated GIF (apps that can't take GIFs get the link). It needs your own free KLIPY key, entered in the app. Don't want GIFs? Turn off **Show GIFs** and the GIF tab disappears from the emoji panel.
 
 ### 🎨 Themes
