@@ -30,9 +30,11 @@ private const val FIRST_LOOK_BACK_S = 60L
 /** A burst of changes to the photo library is looked at once, this long after the last one. */
 private const val SCREENSHOT_SETTLE_MS = 400L
 /**
- * A screenshot put in the clipboard is watched this long (seconds): if it leaves the photo library
- * meanwhile, it leaves the clipboard too. Editing a screenshot does that: the phone saves the
- * edit as a new picture (which comes in like any screenshot) and deletes the original.
+ * A screenshot put in the clipboard is watched this long (seconds), for the two ways an edit
+ * shows: from the screenshot toolbar, the phone saves the edit as a new picture (which comes in
+ * like any screenshot) and deletes the original, which then leaves the clipboard too; from the
+ * Gallery, it saves the edit over the original (same picture, changed file), and the clipboard's
+ * copy is swapped for the edited one, in its place.
  */
 private const val REPLACED_WINDOW_S = 30 * 60L
 /** At most this many recent screenshots are watched that way. */
@@ -73,41 +75,40 @@ internal fun ContinuumIME.captureScreenshots() {
     val skip = privateField
     val resolver = contentResolver
     val nowS = System.currentTimeMillis() / 1000
-    val watched = watchedScreenshots().filter { (_, at) -> nowS - at <= REPLACED_WINDOW_S }
+    val watched = watchedScreenshots().filter { nowS - it.at <= REPLACED_WINDOW_S }
     DiskIo.executor.execute {
-        // Watched screenshots no longer in the photo library (unknown if it can't be asked).
-        val gone = runCatching { missing(resolver, watched.map { it.first }) }.getOrDefault(emptyList())
-        val found = ArrayList<Pair<Long, Long>>() // (id, time added in seconds), newest first
+        // How the watched screenshots are now: gone from the photo library, or changed (null: can't ask).
+        val now = runCatching { versions(resolver, watched.map { it.id }) }.getOrNull()
+        val gone = if (now == null) emptyList() else watched.filter { it.id !in now }.map { it.id }
+        val changed = if (now == null) emptyList() else watched.filter { w -> now[w.id].let { it != null && it != w.version } }
+        val found = ArrayList<Watched>() // newest first; at = time added, in seconds
         runCatching {
             resolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED),
+                arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED, *VERSION_COLUMNS),
                 "${MediaStore.Images.Media.BUCKET_DISPLAY_NAME} LIKE 'Screenshot%' AND " +
                     "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media._ID} > ?",
                 arrayOf(seenTime.toString(), seenId.toString()),
                 "${MediaStore.Images.Media._ID} DESC",
             )?.use { c ->
-                while (c.moveToNext() && found.size < SCREENSHOTS_AT_ONCE) found += c.getLong(0) to c.getLong(1)
+                while (c.moveToNext() && found.size < SCREENSHOTS_AT_ONCE) found += Watched(c.getLong(0), c.getLong(1), version(c, 2))
             }
         }
-        if (found.isEmpty() && gone.isEmpty()) return@execute
+        if (found.isEmpty() && gone.isEmpty() && changed.isEmpty()) return@execute
         main.post {
-            var keep = watched.filter { it.first !in gone }
-            if (gone.isNotEmpty()) {
-                var removed = false
-                for (id in gone) removed = clipboard.removeImage(screenshotSource(id)) || removed
-                if (removed && view?.panel == KeyboardView.Panel.CLIPBOARD) showClips()
-            }
+            var keep = watched.filter { it.id !in gone }.map { w -> now?.get(w.id)?.let { w.copy(version = it) } ?: w }
+            var shown = false
+            for (id in gone) shown = clipboard.removeImage(screenshotSource(id)) || shown
+            // Edited in place: the clipboard's copy is swapped for the edited picture, where it was.
+            for (w in changed) if (clipboard.hasImage(screenshotSource(w.id))) addPicture(screenshotUri(w.id), screenshotSource(w.id), replace = true)
+            if (shown && view?.panel == KeyboardView.Panel.CLIPBOARD) showClips()
             if (found.isNotEmpty()) {
-                val (newestId, newestTime) = found.first()
-                seenStore().edit { putString(SEEN, "$newestTime:$newestId") }
+                val newest = found.first()
+                seenStore().edit { putString(SEEN, "${newest.at}:${newest.id}") }
                 if (!skip && clipboardOn && screenshotsOn) {
                     // Oldest first, so the newest ends up on top of the panel.
-                    for ((id, _) in found.asReversed()) {
-                        val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                        addPicture(uri, screenshotSource(id))
-                    }
-                    keep = keep + found.asReversed().map { (id, _) -> id to nowS }
+                    for (w in found.asReversed()) addPicture(screenshotUri(w.id), screenshotSource(w.id))
+                    keep = keep + found.asReversed().map { it.copy(at = nowS) }
                 }
             }
             watchScreenshots(keep.takeLast(WATCHED_MAX))
@@ -115,31 +116,41 @@ internal fun ContinuumIME.captureScreenshots() {
     }
 }
 
-/** Which of the screenshots [ids] the photo library no longer has. */
-private fun missing(resolver: ContentResolver, ids: List<Long>): List<Long> {
-    if (ids.isEmpty()) return emptyList()
-    val present = HashSet<Long>()
+private fun screenshotUri(id: Long) = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+
+/** A screenshot put in the clipboard: its MediaStore [id], when (seconds), and its file's [version]. */
+private data class Watched(val id: Long, val at: Long, val version: String)
+
+/** What tells an edited picture from the one copied: when its file last changed, and its size. */
+private val VERSION_COLUMNS = arrayOf(MediaStore.Images.Media.DATE_MODIFIED, MediaStore.Images.Media.SIZE)
+
+private fun version(c: android.database.Cursor, from: Int) = "${c.getLong(from)}/${c.getLong(from + 1)}"
+
+/** The [version] of each of the screenshots [ids] still in the photo library (those gone are left out). */
+private fun versions(resolver: ContentResolver, ids: List<Long>): Map<Long, String> {
+    if (ids.isEmpty()) return emptyMap()
+    val out = HashMap<Long, String>()
     resolver.query(
         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-        arrayOf(MediaStore.Images.Media._ID),
+        arrayOf(MediaStore.Images.Media._ID, *VERSION_COLUMNS),
         "${MediaStore.Images.Media._ID} IN (${ids.joinToString(",") { "?" }})",
         ids.map { it.toString() }.toTypedArray(),
         null,
-    )?.use { c -> while (c.moveToNext()) present += c.getLong(0) } ?: return emptyList()
-    return ids.filter { it !in present }
+    )?.use { c -> while (c.moveToNext()) out[c.getLong(0)] = version(c, 1) } ?: error("no answer")
+    return out
 }
 
-/** Screenshots put in the clipboard lately: (MediaStore id, when, in seconds), oldest first. */
-private fun ContinuumIME.watchedScreenshots(): List<Pair<Long, Long>> =
+/** Screenshots put in the clipboard lately, oldest first ("id:time:version", the version blank if not known). */
+private fun ContinuumIME.watchedScreenshots(): List<Watched> =
     seenStore().getString(WATCHED, null).orEmpty().split(',').mapNotNull { entry ->
         val parts = entry.split(':')
         val id = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
         val at = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-        id to at
+        Watched(id, at, parts.getOrNull(2).orEmpty())
     }
 
-private fun ContinuumIME.watchScreenshots(list: List<Pair<Long, Long>>) =
-    seenStore().edit { putString(WATCHED, list.joinToString(",") { (id, at) -> "$id:$at" }) }
+private fun ContinuumIME.watchScreenshots(list: List<Watched>) =
+    seenStore().edit { putString(WATCHED, list.joinToString(",") { "${it.id}:${it.at}:${it.version}" }) }
 
 /** The newest screenshot already seen: its time added (seconds) and id; null before the first look. */
 private fun ContinuumIME.screenshotsSeen(): Pair<Long, Long>? {
@@ -163,5 +174,5 @@ private fun Context.seenStore() = getSharedPreferences("screenshots", Context.MO
 
 /** "time:id" of the newest screenshot already looked at (see [captureScreenshots]). */
 private const val SEEN = "seen"
-/** "id:time,…" of the screenshots put in the clipboard lately (see [REPLACED_WINDOW_S]). */
+/** "id:time:version,…" of the screenshots put in the clipboard lately (see [REPLACED_WINDOW_S]). */
 private const val WATCHED = "watched"

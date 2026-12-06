@@ -66,6 +66,27 @@ class ClipboardImagesTest {
         assertEquals(listOf(edited.name, null), history(file).clips().map { it.image?.name })
     }
 
+    @Test fun `a screenshot edited in place is swapped for the edited picture, in its spot`() {
+        val file = tmp.newFile()
+        val h = history(file)
+        val original = picture(h)
+        h.addImage(original, 20)
+        clock += 1
+        h.add("copied after")
+        val edited = picture(h)
+        h.replaceImage(edited, 20, 10, 20)
+        assertEquals("still under the later copy", listOf("copied after", null), h.clips().map { it.text })
+        assertEquals(edited, h.clips()[1].image)
+        assertEquals(10, h.clips()[1].width)
+        assertFalse("the old picture's file is gone", original.exists())
+        assertEquals(edited.name, history(file).clips()[1].image?.name)
+        // Gone meanwhile (deleted from the panel): it simply comes in at the top.
+        h.removeImage(20)
+        val again = picture(h)
+        h.replaceImage(again, 20)
+        assertEquals(again, h.clips()[0].image)
+    }
+
     @Test fun `removing a picture deletes its file`() {
         val h = history(tmp.newFile())
         val p = picture(h)
