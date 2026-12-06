@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keyboard heights and where it sits on the screen. -->
+<!-- Keyboard heights, where it sits on the screen, and how wide it is one-handed. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <PreferenceCategory app:title="@string/cat_height">
@@ -42,6 +42,13 @@
             app:summary="@string/pref_bottom_space_dp_summary"
             app:title="@string/pref_bottom_space_dp"
             app:updatesContinuously="true" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="hide_system_buttons"
+            app:summary="@string/pref_hide_system_buttons_summary"
+            app:title="@string/pref_hide_system_buttons" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_one_hand">
         <SeekBarPreference
             android:max="90"
             app:defaultValue="70"
@@ -52,10 +59,5 @@
             app:summary="@string/pref_dock_width_summary"
             app:title="@string/pref_dock_width"
             app:updatesContinuously="true" />
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="hide_system_buttons"
-            app:summary="@string/pref_hide_system_buttons_summary"
-            app:title="@string/pref_hide_system_buttons" />
     </PreferenceCategory>
 </PreferenceScreen>

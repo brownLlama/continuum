@@ -38,7 +38,6 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
             else -> when (SHIFT_MENU.getOrNull(shiftMenuChoice(k, p))) {
                 MENU_SETTINGS -> listener.onOpenSettings()
                 MENU_KEYBOARDS -> listener.onPickInputMethod()
-                MENU_ONE_HAND -> setDockFromView(nextDock())
             }
         }
         Kind.BACKSPACE -> {} // handled on touch down, with auto-repeat

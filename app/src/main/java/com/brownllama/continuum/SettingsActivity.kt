@@ -27,6 +27,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputLayout
@@ -128,6 +129,12 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
     private fun updateToolbar() {
         val depth = supportFragmentManager.backStackEntryCount
         toolbar.title = if (depth == 0) getString(R.string.app_name) else supportFragmentManager.getBackStackEntryAt(depth - 1).name
+        // The main page's title is a headline; a page's, a title beside its back arrow.
+        toolbar.setTitleTextAppearance(
+            this,
+            if (depth == 0) com.google.android.material.R.style.TextAppearance_Material3_HeadlineMedium
+            else com.google.android.material.R.style.TextAppearance_Material3_TitleLarge,
+        )
         if (depth == 0) toolbar.navigationIcon = null else toolbar.setNavigationIcon(R.drawable.ic_back)
     }
 
@@ -320,7 +327,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
         override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             super.onViewCreated(view, savedInstanceState)
-            setDivider(null) // sections are separated by their headings, not lines
+            setDivider(null) // sections are cards ([SettingsCards]), not lines
+            listView.addItemDecoration(SettingsCards { preferenceScreen })
+            listView.clipToPadding = false
+            listView.setPadding(0, 0, 0, (24 * resources.displayMetrics.density).toInt())
         }
 
         private val prefs get() = preferenceManager.sharedPreferences!!
@@ -420,11 +430,16 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 .show()
         }
 
-        /** Rows without an icon don't reserve space for one, so their titles line up with the edge. */
+        /**
+         * Rows without an icon don't reserve space for one, so their titles line up with the edge;
+         * icons take the accent colour.
+         */
         private fun alignTitles(group: PreferenceGroup) {
+            val accent = MaterialColors.getColor(requireContext(), androidx.appcompat.R.attr.colorPrimary, 0)
             for (i in 0 until group.preferenceCount) {
                 val p = group.getPreference(i)
-                if (p.icon == null) p.isIconSpaceReserved = false
+                val icon = p.icon
+                if (icon == null) p.isIconSpaceReserved = false else p.icon = icon.mutate().apply { setTint(accent) }
                 if (p is PreferenceGroup) alignTitles(p)
             }
         }

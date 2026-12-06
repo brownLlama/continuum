@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Settings rows use Material 3 switches instead of the preference library's default. -->
+    <!--
+      Settings rows use Material 3 switches instead of the preference library's default; section
+      headings are small accent-coloured titles over their cards (SettingsCards).
+    -->
     <style name="PreferenceTheme.Continuum" parent="PreferenceThemeOverlay">
         <item name="switchPreferenceCompatStyle">@style/Preference.Switch.Continuum</item>
+        <item name="preferenceCategoryTitleTextAppearance">@style/TextAppearance.Continuum.SectionTitle</item>
+    </style>
+
+    <style name="TextAppearance.Continuum.SectionTitle" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
     <style name="Preference.Switch.Continuum" parent="Preference.SwitchPreferenceCompat.Material">

@@ -283,7 +283,6 @@ internal fun KeyboardView.drawShiftMenu(c: Canvas, k: Key, p: Pointer) {
             when (SHIFT_MENU[i]) {
                 MENU_SETTINGS -> icons.sliders(c, cx, r.centerY(), s * 0.22f, color)
                 MENU_KEYBOARDS -> icons.keyboard(c, cx, r.centerY(), s * 0.22f, color)
-                MENU_ONE_HAND -> icons.oneHanded(c, cx, r.centerY(), s * 0.22f, color, nextDock())
             }
         }
     }

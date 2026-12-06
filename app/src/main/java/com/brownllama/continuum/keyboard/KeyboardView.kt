@@ -152,7 +152,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onClipRemove(index: Int)
         /** The clipboard panel's bin: delete every clip. */
         fun onClipClear()
-        /** The keyboard was moved to a side or back to full width (the lawn, the garden, shift's menu): remember it. */
+        /** The keyboard was moved to a side or back to full width (the sapling, the mushroom, the lawn, the forest): remember it. */
         fun onDockChange(dock: Dock)
     }
 
@@ -160,9 +160,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     /**
      * One-handed: the keyboard narrowed to [dockPercent] of the screen against the left or right edge,
-     * the rest a garden (the meadow carries on there, the tree stands in it; a tap on it brings the
-     * keyboard back to full width). Moved by holding the grass and dragging ([liftLawn]) or from
-     * shift's menu.
+     * the rest a dark forest (a double tap on it brings the keyboard back to full width). Moved by a
+     * double tap on the sapling or the mushroom in the grass ([Marker]), or by holding the grass and
+     * dragging ([liftLawn]).
      */
     enum class Dock { NONE, LEFT, RIGHT }
 
@@ -782,7 +782,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val kbLeft: Float
         get() = if (slide >= 1f) placeLeft else (slideFromLeft + (placeLeft - slideFromLeft) * slideEased).roundToInt().toFloat()
 
-    /** The view moved the keyboard (lawn, garden, shift's menu): takes effect now, and is remembered. */
+    /** The view moved the keyboard (sapling, mushroom, lawn, forest): takes effect now, and is remembered. */
     internal fun setDockFromView(d: Dock) {
         dock = d
         listener.onDockChange(d)
