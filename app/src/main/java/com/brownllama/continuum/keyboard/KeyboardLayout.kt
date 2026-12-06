@@ -53,7 +53,7 @@ internal fun KeyboardView.layoutKeys() {
     keys.clear()
     stripRect.setEmpty()
     letterRect.setEmpty()
-    val w = width.toFloat()
+    val w = kbWidth
     if (w <= 0f) return
     val top = barH
     // Buttons of the "Remove from suggestions?" question that covers the bar.

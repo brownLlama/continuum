@@ -24,7 +24,7 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
         Kind.LETTER -> when {
             p.longPressed && p.options != null -> listener.onText(p.options!![p.alt.coerceIn(0, p.options!!.lastIndex)].toString())
             p.longPressed && hint != null -> listener.onText(hint)
-            else -> listener.onLetterTap(Tap(p.downX / (width / 10f), (p.downY - barH) / fullRowH))
+            else -> listener.onLetterTap(Tap(p.downX / (kbWidth / 10f), (p.downY - barH) / fullRowH))
         }
         Kind.TEXT -> text(
             when {
@@ -38,6 +38,7 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
             else -> when (SHIFT_MENU.getOrNull(shiftMenuChoice(k, p))) {
                 MENU_SETTINGS -> listener.onOpenSettings()
                 MENU_KEYBOARDS -> listener.onPickInputMethod()
+                MENU_ONE_HAND -> setDockFromView(nextDock())
             }
         }
         Kind.BACKSPACE -> {} // handled on touch down, with auto-repeat

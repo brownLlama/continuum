@@ -51,27 +51,74 @@ internal fun KeyboardView.shadowOn() {
 
 internal fun KeyboardView.shadowOff() = fill.clearShadowLayer()
 
+/**
+ * Everything over the grass. The keyboard's own parts (bar, keys, panels, popups) are drawn from
+ * [KeyboardView.kbLeft], so a one-handed keyboard keeps to its side; the tree, the animals and the
+ * cursor mode's night belong to the meadow, which spans the whole screen.
+ */
 internal fun KeyboardView.drawContent(canvas: Canvas) {
+    drawDockFrame(canvas)
+    val x = kbLeft
+    canvas.translate(x, 0f)
+    val over = drawKeyboard(canvas)
+    canvas.translate(-x, 0f)
+    if (!over) return
+    if (!cursorMode) drawTree(canvas)
+    drawMarkers(canvas)
+    drawAnimal(canvas)
+    drawGrassFront(canvas)
+    canvas.translate(x, 0f)
+    drawPreviews(canvas)
+    drawLanguageHint(canvas)
+    drawZoom(canvas)
+    canvas.translate(-x, 0f)
+    drawCursorMode(canvas)
+    canvas.translate(x, 0f)
+    drawForgetDrag(canvas)
+    canvas.translate(-x, 0f)
+}
+
+/**
+ * A one-handed keyboard's surroundings: lifted ([liftLawn]), it floats on a soft shadow over the
+ * meadow; docked, the dark forest grows beside it ([drawForest]).
+ */
+internal fun KeyboardView.drawDockFrame(c: Canvas) {
+    if (!narrowed) return
+    if (lawnLeft >= 0f) {
+        fill.color = theme.background
+        shadowOn()
+        c.drawRect(kbLeft, 0f, kbLeft + kbWidth, keyboardHeight, fill)
+        shadowOff()
+        return
+    }
+    drawForest(c)
+}
+
+/**
+ * The keyboard itself, in its own coordinates (0 is its left edge). False for the emoji, GIF and
+ * clipboard panels, over which nothing else is drawn.
+ */
+private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
     val t = theme
     fill.color = barFill
-    canvas.drawRect(0f, 0f, width.toFloat(), barH, fill)
+    canvas.drawRect(0f, 0f, kbWidth, barH, fill)
     if (panel == Panel.EMOJI) {
         drawEmojiGrid(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
         for (k in keys) drawKey(canvas, k, false)
-        return
+        return false
     }
     if (panel == Panel.GIF) {
         drawGifGrid(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
         for (k in keys) drawKey(canvas, k, false)
-        return
+        return false
     }
     if (panel == Panel.CLIPBOARD) {
         drawClipboard(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
         for (k in keys) drawKey(canvas, k, false)
-        return
+        return false
     }
     if (gifSearching) {
         drawGifGrid(canvas)
@@ -86,14 +133,7 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     if (mode == Mode.MINI) {
         drawText(canvas, languageCode, slotCenter(25), letterRect.bottom - miniRowH * 0.12f, miniRowH * 0.3f, languageLabelColor(), regular)
     }
-    if (!cursorMode) drawTree(canvas)
-    drawAnimal(canvas)
-    drawGrassFront(canvas)
-    drawPreviews(canvas)
-    drawLanguageHint(canvas)
-    drawZoom(canvas)
-    drawCursorMode(canvas)
-    drawForgetDrag(canvas)
+    return true
 }
 
 internal fun KeyboardView.isPressed(k: Key) = pointers.values.any { it.key === k && !it.consumed }
@@ -235,7 +275,7 @@ internal fun KeyboardView.drawSuggestions(c: Canvas) {
 /** Covers the bar with: “word”  Remove from suggestions?  [Remove] [Cancel]. */
 internal fun KeyboardView.drawForgetConfirm(c: Canvas) {
     val t = theme
-    val w = width.toFloat()
+    val w = kbWidth
     fill.color = barFill
     c.drawRect(0f, 0f, w, barH, fill)
     val word = suggestions.getOrNull(confirmForget).orEmpty()

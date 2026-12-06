@@ -247,7 +247,13 @@ internal fun KeyboardView.fitGround(h: Int = grassHeight) {
 internal fun KeyboardView.fitTree(grassH: Int = grassHeight) {
     val base = treeBase()
     if (grassH <= 0 || base < grassTop + 2 * spritePx) return tree.fit(0f, 0f, 0f, 0f, 0)
-    tree.fit(width.toFloat(), base, barH + dpu(4f), dpu(TREE_RIGHT_GAP_DP), (dpu(TREE_HEIGHT_DP) / spritePx).roundToInt())
+    val rows = (dpu(TREE_HEIGHT_DP) / spritePx).roundToInt()
+    tree.fit(width.toFloat(), base, barH + dpu(4f), dpu(TREE_RIGHT_GAP_DP), rows)
+    // A one-handed keyboard keeps its tree, at its own right edge (sliding along with it); its
+    // empty side is all forest. While the lawn is lifted it stays put, not jumping about under the finger.
+    if (lawnLeft >= 0f || !tree.present) return
+    val right = kbLeft + kbWidth
+    if (right < width - 0.5f) tree.fit(right, base, barH + dpu(4f), dpu(TREE_RIGHT_GAP_DP), rows)
 }
 
 /** The bottom of the tree, and of the part of the grass a finger can pick it up from (keyboard coordinates). */

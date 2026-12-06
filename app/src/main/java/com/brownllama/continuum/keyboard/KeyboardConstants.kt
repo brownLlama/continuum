@@ -53,7 +53,11 @@ internal const val POP_MS = 110L
 /** Shift's hold menu, left to right. */
 internal const val MENU_SETTINGS = 0
 internal const val MENU_KEYBOARDS = 1
-internal val SHIFT_MENU = intArrayOf(MENU_SETTINGS, MENU_KEYBOARDS)
+/** One-handed: moves the keyboard to the next side (see [nextDock]). */
+internal const val MENU_ONE_HAND = 2
+/** How long the keyboard takes to slide to a side for one hand, or back to full width. */
+internal const val DOCK_SLIDE_MS = 260L
+internal val SHIFT_MENU = intArrayOf(MENU_SETTINGS, MENU_KEYBOARDS, MENU_ONE_HAND)
 /** The finger glow: fade in / out times, peak opacity (0..255) and reach to each side, in letters. */
 internal const val GLOW_IN_MS = 90L
 internal const val GLOW_OUT_MS = 260L

@@ -18,7 +18,7 @@ internal fun KeyboardView.restartZoomGerman() {
 internal fun KeyboardView.altPopup(k: Key, options: String = k.hint!!): Pair<Float, Float> {
     val n = options.length
     val cellW = max(k.rect.width(), dpu(40f))
-    val left = (k.rect.centerX() - n * cellW / 2).coerceIn(0f, width - n * cellW)
+    val left = (k.rect.centerX() - n * cellW / 2).coerceIn(0f, kbWidth - n * cellW)
     return left to cellW
 }
 

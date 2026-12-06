@@ -168,6 +168,28 @@ class KeyIcons(private val density: Float, fonts: KeyFonts) {
         c.drawLine(cx - s * 0.45f, cy + s * 0.4f, cx + s * 0.45f, cy + s * 0.4f, stroke)
     }
 
+    /**
+     * Shift's one-handed choice: the screen's outline with the keyboard as a block in it, where it
+     * goes next: against the left or right edge, or across the whole width.
+     */
+    fun oneHanded(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, to: KeyboardView.Dock) {
+        stroke.color = color
+        stroke.strokeWidth = iconStroke
+        tmp.set(cx - s * 1.1f, cy - s * 0.75f, cx + s * 1.1f, cy + s * 0.75f)
+        c.drawRoundRect(tmp, s * 0.2f, s * 0.2f, stroke)
+        fill.color = color
+        val inset = s * 0.3f
+        val l = cx - s * 1.1f + inset
+        val r = cx + s * 1.1f - inset
+        val block = (r - l) * 0.55f
+        when (to) {
+            KeyboardView.Dock.LEFT -> tmp.set(l, cy - s * 0.1f, l + block, cy + s * 0.45f)
+            KeyboardView.Dock.RIGHT -> tmp.set(r - block, cy - s * 0.1f, r, cy + s * 0.45f)
+            KeyboardView.Dock.NONE -> tmp.set(l, cy - s * 0.1f, r, cy + s * 0.45f)
+        }
+        c.drawRoundRect(tmp, s * 0.1f, s * 0.1f, fill)
+    }
+
     /** "GIF" in a rounded box: the emoji panel's GIF tab. */
     fun gifBadge(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
         stroke.color = color

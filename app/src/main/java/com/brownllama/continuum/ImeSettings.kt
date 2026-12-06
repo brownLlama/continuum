@@ -8,6 +8,7 @@ import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.AnimalFrequency
 import com.brownllama.continuum.keyboard.Cars
 import com.brownllama.continuum.keyboard.KeyLayout
+import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
@@ -139,6 +140,12 @@ internal fun ContinuumIME.applyPrefs() {
     v.fullScale = prefs.getInt(Prefs.FULL_HEIGHT, Prefs.FULL_HEIGHT_DEFAULT) / 100f
     v.barScale = prefs.getInt(Prefs.BAR_HEIGHT, Prefs.BAR_HEIGHT_DEFAULT) / 100f
     v.bottomSpaceDp = prefs.getInt(Prefs.BOTTOM_SPACE, Prefs.BOTTOM_SPACE_DEFAULT).coerceIn(0, 50).toFloat()
+    v.dockPercent = prefs.getInt(Prefs.DOCK_WIDTH, Prefs.DOCK_WIDTH_DEFAULT).coerceIn(50, 90)
+    v.dock = when (prefs.getString(Prefs.DOCK, null)) {
+        "left" -> KeyboardView.Dock.LEFT
+        "right" -> KeyboardView.Dock.RIGHT
+        else -> KeyboardView.Dock.NONE
+    }
     v.swipeMinDp = prefs.getInt(Prefs.SWIPE_MIN, Prefs.SWIPE_MIN_DEFAULT).toFloat()
     v.swipeLongDp = prefs.getInt(Prefs.SWIPE_LONG, Prefs.SWIPE_LONG_DEFAULT).toFloat()
     v.swipeSpeed = prefs.getInt(Prefs.SWIPE_SPEED, Prefs.SWIPE_SPEED_DEFAULT) / 100f

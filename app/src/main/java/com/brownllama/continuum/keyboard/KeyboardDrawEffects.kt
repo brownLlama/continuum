@@ -125,7 +125,7 @@ internal fun KeyboardView.drawPreviews(c: Canvas) {
         else if (k.kind == Kind.LETTER) upper(k.label) else k.label
         val w = max(k.face.width() * 1.25f, dpu(44f))
         val h = max(k.face.height() * 1.15f, dpu(48f))
-        val left = (k.face.centerX() - w / 2).coerceIn(0f, width - w)
+        val left = (k.face.centerX() - w / 2).coerceIn(0f, kbWidth - w)
         val bottom = k.face.top + k.face.height() * 0.15f
         val top = max(-overlayH, bottom - h)
         popIn(c, if (p.longPressed) p.longPressAt else p.downAt, k.face.centerX(), bottom) {
@@ -158,7 +158,7 @@ internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
     val mid = top + zoomSymH
     val groupL = slotLeft(z.start)
     val groupR = slotLeft(z.start + 5)
-    val left = ((groupL + groupR) / 2 - 2.5f * cellW).coerceIn(0f, width - 5 * cellW)
+    val left = ((groupL + groupR) / 2 - 2.5f * cellW).coerceIn(0f, kbWidth - 5 * cellW)
     val right = left + 5 * cellW
 
     // Funnel from the popup down to the magnified slots, then over their column of the row.
@@ -245,7 +245,7 @@ internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
 internal fun KeyboardView.shiftMenuRect(k: Key, out: RectF) {
     val s = max(dpu(48f), k.rect.height() * 1.1f)
     val w = s * SHIFT_MENU.size
-    val left = (k.rect.centerX() - s / 2).coerceIn(dpu(4f), width - w - dpu(4f))
+    val left = (k.rect.centerX() - s / 2).coerceIn(dpu(4f), kbWidth - w - dpu(4f))
     val top = max(-overlayH + dpu(2f), k.rect.top - s - dpu(6f))
     out.set(left, top, left + w, top + s)
 }
@@ -283,6 +283,7 @@ internal fun KeyboardView.drawShiftMenu(c: Canvas, k: Key, p: Pointer) {
             when (SHIFT_MENU[i]) {
                 MENU_SETTINGS -> icons.sliders(c, cx, r.centerY(), s * 0.22f, color)
                 MENU_KEYBOARDS -> icons.keyboard(c, cx, r.centerY(), s * 0.22f, color)
+                MENU_ONE_HAND -> icons.oneHanded(c, cx, r.centerY(), s * 0.22f, color, nextDock())
             }
         }
     }

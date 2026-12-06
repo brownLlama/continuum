@@ -141,6 +141,16 @@ English-only things (*don't* for *dont*, *thankyou* → *thank you*, *16th*, a c
 
 How sensitive swipes are (shortest swipe, flick speed, long swipe, straightness) is adjustable, with an explanation for each slider.
 
+### 🌲 One-handed
+
+For typing with one thumb, the keyboard can keep to one side, narrower:
+
+- **Double-tap the pine sapling** at the left of the grass and it moves to the left; **double-tap the mushroom** at the right and it moves to the right. It slides there in a moment.
+- The empty side becomes a **dark forest**. It's made from your theme's own colours, and the keyboard fades into it through mist. The trees grow lower and sparser towards the keyboard, and the forest is different each time. Something in there is watching: red eyes blink between the trunks now and then (tap once and they hide).
+- **Double-tap the forest** to bring the keyboard back to full width.
+- You can also **hold the grass** under the keys until the keyboard lifts and drag it to a side (let go in the middle for full width), or hold shift and slide onto its last icon.
+- The keyboard remembers its side. How wide it is: Settings → Size & position → *One-handed width* (50–90%).
+
 ### 🔄 Checking for updates
 
 Settings → **Check for updates** asks GitHub for the newest release. If it is newer than the installed version it shows the size, and **Download** opens the APK's link in your browser, which downloads it; open the file from there to install it over the current version (Android only accepts it if it is signed with the same key). **What's new** opens the release page. It only runs when you tap the row; nothing is checked in the background.
