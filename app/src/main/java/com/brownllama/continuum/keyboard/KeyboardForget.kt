@@ -80,7 +80,7 @@ private val KeyboardView.binW get() = BIN_SHUT[0].length * spritePx
 private val KeyboardView.binH get() = BIN_SHUT.size * spritePx
 
 /** The bin's middle, where a dragged word goes in: the middle of the keyboard, bar to bottom. */
-internal fun KeyboardView.trashX() = width / 2f
+internal fun KeyboardView.trashX() = kbWidth / 2f
 internal fun KeyboardView.trashY() = grassBottom / 2f
 
 /** Where the dragged word is (on its paper, above the finger, so the finger doesn't hide it). */
@@ -159,6 +159,9 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     val bottom = grassBottom
     val u = spritePx
 
+    // The sky and the forest span the whole screen, a one-handed keyboard's garden too (drawn from
+    // the screen's left edge; the bin and the word, below, keep to the keyboard).
+    c.translate(-kbLeft, 0f)
     // The night sky, over everything: bar, keys and grass.
     fill.shader = LinearGradient(0f, 0f, 0f, bottom, NIGHT_0, NIGHT_3, Shader.TileMode.CLAMP)
     fill.alpha = (250 * shown).toInt()
@@ -230,6 +233,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
         x0 += halfW * 1.3f + dpu(4f + 10f * GrassField.noise(i, 702))
         i++
     }
+    c.translate(kbLeft, 0f)
 
     // The bin in the middle: lid open, frost blue, with a word over it.
     val over = dragging != null && overTrash
@@ -247,7 +251,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     text.textSize = size
     val half = text.measureText(word) / 2 + dpu(10f) * (1f - inT * 0.8f)
     val noteH = size * 1.9f
-    val fromX = forgetX.coerceIn(half + dpu(4f), w - half - dpu(4f))
+    val fromX = forgetX.coerceIn(half + dpu(4f), kbWidth - half - dpu(4f))
     val fromY = noteY(forgetY).coerceIn(noteH / 2 + dpu(2f), bottom - noteH / 2)
     val x = fromX + (trashX() - fromX) * inT
     val y = fromY + (binTop + 4 * u - fromY) * inT

@@ -22,8 +22,10 @@ import kotlin.math.roundToInt
 internal fun KeyboardView.buildAccessNodes(): List<AccessNode> {
     val out = ArrayList<AccessNode>()
     val dy = overlayH + gifHeaderH
+    // The keyboard's parts are laid out from its own left edge (a one-handed keyboard keeps to a side).
+    val dx = kbLeft
     fun add(l: Float, t: Float, r: Float, b: Float, label: String, activate: () -> Unit) {
-        val bounds = Rect(l.roundToInt(), (t + dy).roundToInt(), r.roundToInt(), (b + dy).roundToInt())
+        val bounds = Rect((l + dx).roundToInt(), (t + dy).roundToInt(), (r + dx).roundToInt(), (b + dy).roundToInt())
         if (label.isNotBlank() && !bounds.isEmpty) out += AccessNode(bounds, label, activate)
     }
     fun add(r: RectF, label: String, activate: () -> Unit) = add(r.left, r.top, r.right, r.bottom, label, activate)
@@ -94,6 +96,22 @@ internal fun KeyboardView.buildAccessNodes(): List<AccessNode> {
         }
     }
     for (k in keys) addKey(k)
+    // The sapling and the mushroom: activating one moves the keyboard to its side.
+    for ((m, label) in listOf(sapling to R.string.acc_dock_left, mushroom to R.string.acc_dock_right)) {
+        if (!m.present) continue
+        val l = m.left - kbLeft - dpu(MARKER_SLACK_DP)
+        add(l, grassTop, l + m.cols * spritePx + 2 * dpu(MARKER_SLACK_DP), grassBottom, resources.getString(label)) {
+            setDockFromView(m.to)
+        }
+    }
+    // A one-handed keyboard's empty side, the forest: activating it brings the keyboard back to full width.
+    if (dock != KeyboardView.Dock.NONE) {
+        val gardenL = if (dock == KeyboardView.Dock.LEFT) kbWidth else -kbLeft
+        val gardenR = if (dock == KeyboardView.Dock.LEFT) width - kbLeft else 0f
+        add(gardenL, 0f, gardenR, keyboardHeight, resources.getString(R.string.acc_full_width)) {
+            setDockFromView(KeyboardView.Dock.NONE)
+        }
+    }
     return out
 }
 
@@ -143,7 +161,7 @@ internal fun KeyboardView.activateKey(k: Key) {
     when (k.kind) {
         Kind.BACKSPACE -> backspace()
         Kind.LETTER -> listener.onLetterTap(
-            Tap(k.face.centerX() / (width / 10f), (k.face.centerY() - barH) / fullRowH, exact = k.label[0] - 'a'),
+            Tap(k.face.centerX() / (kbWidth / 10f), (k.face.centerY() - barH) / fullRowH, exact = k.label[0] - 'a'),
         )
         else -> keyTap(k, Pointer(this, -1, k.face.centerX(), k.face.centerY(), Area.KEY, k))
     }

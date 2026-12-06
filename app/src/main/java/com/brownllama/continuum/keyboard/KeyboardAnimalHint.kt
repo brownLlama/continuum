@@ -79,7 +79,7 @@ internal fun KeyboardView.drawLanguageHint(c: Canvas) {
     val gap = dpu(12f)
     val w = pad * 2 + chipW * langs.size + gap + nameW + gap
     val h = chipH + pad * 2
-    val cx = width / 2f
+    val cx = kbWidth / 2f
     val cy = barH / 2f
     val left = cx - w / 2
     val top = cy - h / 2

@@ -31,6 +31,11 @@ object Prefs {
     /** Space between the keys and the bottom of the screen, in dp. */
     const val BOTTOM_SPACE = "bottom_space_dp"
     const val BOTTOM_SPACE_DEFAULT = 25
+    /** One-handed: which side the keyboard keeps to, "left", "right" or "none" (full width); not a setting. */
+    const val DOCK = "dock"
+    /** A one-handed keyboard's width, in percent of the screen (settings slider). */
+    const val DOCK_WIDTH = "dock_width"
+    const val DOCK_WIDTH_DEFAULT = 70
     /** Hide the system's keyboard-switch / hide-keyboard buttons under the keys (Android 16+). */
     const val HIDE_SYSTEM_BUTTONS = "hide_system_buttons"
     /** Now and then an animal walks across the keys (see keyboard/Animals.kt): whether, and which. */

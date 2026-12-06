@@ -23,6 +23,10 @@
             app:selectable="false"
             app:summary="@string/guide_shift_menu"
             app:title="@string/guide_shift_menu_title" />
+        <Preference
+            app:selectable="false"
+            app:summary="@string/guide_one_hand"
+            app:title="@string/guide_one_hand_title" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/guide_cat_1">
         <Preference

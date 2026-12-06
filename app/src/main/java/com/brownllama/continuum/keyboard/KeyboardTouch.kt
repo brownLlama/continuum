@@ -43,15 +43,16 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
         }
         MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
             pointers[e.getPointerId(i)]?.let { p ->
+                if (p === lawnPointer) return@let moveLawn(e.getX(i))
                 // Batched intermediate points make the path length (straightness) accurate.
-                for (h in 0 until e.historySize) move(p, e.getHistoricalX(i, h), e.getHistoricalY(i, h))
-                move(p, e.getX(i), e.getY(i))
+                for (h in 0 until e.historySize) move(p, localX(p, e.getHistoricalX(i, h)), e.getHistoricalY(i, h))
+                move(p, localX(p, e.getX(i)), e.getY(i))
             }
         }
         MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
             val i = e.actionIndex
             pointers[e.getPointerId(i)]?.let {
-                move(it, e.getX(i), e.getY(i))
+                if (it !== lawnPointer) move(it, localX(it, e.getX(i)), e.getY(i))
                 release(it)
             }
         }
@@ -61,6 +62,7 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
                 p.repeat?.let(timer::removeCallbacks)
                 if (p.area == Area.CURSOR) flushCursorMoves()
             }
+            lawnPointer?.let { dropLawn() }
             pointers.clear()
             zoom = null
             endForgetDrag()
@@ -85,10 +87,15 @@ internal fun KeyboardView.hitKey(list: List<Key>, x: Float, y: Float): Key? =
     list.firstOrNull { it.rect.contains(x, y) }
         ?: list.minByOrNull { hypot(it.rect.centerX() - x, it.rect.centerY() - y) }
 
-/** A finger landed: work out what it's on and start the long-press / backspace-repeat timers. */
-internal fun KeyboardView.down(id: Int, x: Float, y: Float) {
+/** [p]'s x for a screen x: as is for the meadow's fingers ([Area.scene]), else from the keyboard's left edge. */
+internal fun KeyboardView.localX(p: Pointer, screenX: Float) = if (p.area.scene) screenX else screenX - kbLeft
+
+/** A finger landed at [screenX], y: work out what it's on and start the long-press / backspace-repeat timers. */
+internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
     val letters = mode == Mode.MINI && panel == Panel.LETTERS
     if (y < -gifHeaderH) return // the transparent overlay above the keyboard
+    // The keyboard's own parts are found in its coordinates; the tree, the trackpad and the garden in the screen's.
+    val x = screenX - kbLeft
     if (confirmForget >= 0) {
         // Any touch answers the "Remove from suggestions?" question; only Remove removes.
         val slot = confirmForget
@@ -99,7 +106,9 @@ internal fun KeyboardView.down(id: Int, x: Float, y: Float) {
             return
         }
     }
-    val p = treeOrCursorPointer(id, x, y) ?: when {
+    val p = treeOrCursorPointer(id, screenX, y) ?: when {
+        // A one-handed keyboard's empty side, the forest: a double tap there brings the keyboard back to full width.
+        dock != KeyboardView.Dock.NONE && (x < 0f || x >= kbWidth) -> Pointer(this, id, screenX, y, Area.GARDEN, null)
         // The GIF search header: its keys, then the strip of GIFs.
         y < -gifStripH -> hitKey(headerKeys, x, y)?.let { Pointer(this, id, x, y, Area.KEY, it) }
         y < 0f -> Pointer(this, id, x, y, Area.GRID, null)
@@ -141,8 +150,8 @@ internal fun KeyboardView.down(id: Int, x: Float, y: Float) {
         }
         p.repeat = r
         timer.postDelayed(r, REPEAT_DELAY_MS)
-    } else if (p.area == Area.TREE || p.area == Area.CURSOR || p.caught) {
-        // The tree and the trackpad have no hold, nor a touch that stopped a gliding list.
+    } else if (p.area.scene || p.caught) {
+        // The tree, the trackpad and the garden have no hold, nor a touch that stopped a gliding list.
     } else if (p.area != Area.GRID || panel == Panel.CLIPBOARD) {
         // Clip cards can be held (to delete them); emoji and GIFs can't. A suggestion takes a longer
         // hold (to drag it to the trash can), so a slow tap on a word doesn't start that.
@@ -228,8 +237,9 @@ internal fun KeyboardView.onLongerPress(p: Pointer) {
 /** The hold timer ([holdMs]) fired while the finger is still down and hasn't moved. */
 internal fun KeyboardView.onLongPress(p: Pointer) {
     if (pointers[p.id] !== p || p.moved) return
+    if (canLiftLawn(p)) return liftLawn(p)
     when (p.area) {
-        Area.TREE, Area.CURSOR -> {}
+        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM -> {}
         Area.STRIP, Area.LETTERS -> startZoom(p)
         Area.GRID -> if (panel == Panel.CLIPBOARD) {
             clipAt(p.downX, p.downY)?.let {
@@ -278,7 +288,10 @@ internal fun KeyboardView.release(p: Pointer) {
     timer.removeCallbacks(p.longPress)
     p.repeat?.let(timer::removeCallbacks)
     if (p === forgetPointer) return forgetDrop()
+    if (p === lawnPointer) return dropLawn()
     if (p.area == Area.TREE) return treeTapped(p)
+    if (p.area == Area.GARDEN) return forestTapped(p)
+    if (p.area == Area.SAPLING || p.area == Area.MUSHROOM) return markerTapped(p)
     if (p.area == Area.CURSOR) {
         // Let go: the cursor stops where it is; the mode waits for the next slide (or times out).
         flushCursorMoves()
@@ -366,6 +379,9 @@ internal fun KeyboardView.gesture(dx: Float, dy: Float, fromBar: Boolean) {
 internal fun KeyboardView.treeOrCursorPointer(id: Int, x: Float, y: Float): Pointer? {
     if (gifSearching || panel.big) return null
     if (tree.hit(x, y, dpu(TREE_SLACK_DP), keyboardHeight, grassBottom)) return Pointer(this, id, x, y, Area.TREE, null)
+    if (!cursorMode) markerAt(x, y)?.let { m ->
+        return Pointer(this, id, x, y, if (m === sapling) Area.SAPLING else Area.MUSHROOM, null)
+    }
     if (cursorMode && y >= 0f) {
         val now = SystemClock.uptimeMillis()
         val p = Pointer(this, id, x, y, Area.CURSOR, null)
@@ -477,6 +493,6 @@ internal fun KeyboardView.tap(p: Pointer) {
             }
         }
         Area.KEY -> keyTap(p.key!!, p)
-        Area.TREE, Area.CURSOR -> {}
+        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM -> {}
     }
 }

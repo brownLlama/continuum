@@ -152,9 +152,19 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onClipRemove(index: Int)
         /** The clipboard panel's bin: delete every clip. */
         fun onClipClear()
+        /** The keyboard was moved to a side or back to full width (the lawn, the garden, shift's menu): remember it. */
+        fun onDockChange(dock: Dock)
     }
 
     enum class Shift { OFF, ON, LOCK }
+
+    /**
+     * One-handed: the keyboard narrowed to [dockPercent] of the screen against the left or right edge,
+     * the rest a garden (the meadow carries on there, the tree stands in it; a tap on it brings the
+     * keyboard back to full width). Moved by holding the grass and dragging ([liftLawn]) or from
+     * shift's menu.
+     */
+    enum class Dock { NONE, LEFT, RIGHT }
 
     /** What fills the keyboard below the bar. SYMBOLS / SYMBOLS2 are the two number pages. */
     enum class Panel {
@@ -262,6 +272,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
      */
     fun keyboardShown() {
         meadow.regrow()
+        // Opened again one-handed: a new forest beside it.
+        if (dock != Dock.NONE) forest.reseed()
         if (animalFrequency.gapMs == null) nextAnimalAt = 0L
         scheduleAnimal(randomBetween(animalFrequency.openMs))
     }
@@ -680,6 +692,102 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = relayout()
 
+    // ---- one-handed ------------------------------------------------------------------------------
+
+    /** Which side the keyboard keeps to (see [Dock]); set from the settings and by [setDockFromView]. */
+    var dock = Dock.NONE
+        set(value) {
+            if (field == value) return
+            startDockSlide()
+            dockFrom = field
+            field = value
+            // A new forest each time it grows.
+            if (value != Dock.NONE) forest.reseed()
+            relayout()
+        }
+
+    /** Where the keyboard was before [dock] last changed (the forest fading out goes there). */
+    internal var dockFrom = Dock.NONE
+
+    /**
+     * The slide from one place to another ([startDockSlide]): how far along it is, 0 to 1 (1: not
+     * sliding), and where and when it started. [kbLeft] and [kbWidth] follow it, eased.
+     */
+    internal var slide = 1f
+    private var slideFromLeft = 0f
+    private var slideFromWidth = 0f
+    private var slideAt = 0L
+
+    /**
+     * The keyboard is to move: it slides there from where it is drawn now (even mid-slide), over
+     * [DOCK_SLIDE_MS]; at once when animations are off.
+     */
+    internal fun startDockSlide() {
+        if (!animating || width == 0) {
+            slide = 1f
+            return
+        }
+        slideFromLeft = kbLeft
+        slideFromWidth = kbWidth
+        slideAt = SystemClock.uptimeMillis()
+        slide = 0f
+        invalidate()
+    }
+
+    /** A frame of the slide: how far along it is now, and the keys laid out there. */
+    private fun stepDockSlide() {
+        if (slide >= 1f) return
+        slide = ((SystemClock.uptimeMillis() - slideAt) / DOCK_SLIDE_MS.toFloat()).coerceIn(0f, 1f)
+        relayout()
+        if (slide < 1f) postInvalidateOnAnimation()
+    }
+
+    /** [slide], eased in and out. */
+    internal val slideEased get() = slide * slide * (3f - 2f * slide)
+
+    /** How wide a docked keyboard is, in percent of the screen. */
+    var dockPercent = 70
+        set(value) {
+            if (field == value) return
+            field = value
+            if (dock != Dock.NONE) relayout()
+        }
+
+    /** While the lawn is lifted ([liftLawn]): the keyboard's left edge, following the finger; else -1. */
+    internal var lawnLeft = -1f
+    /** The finger dragging the lawn, and where on the keyboard it holds it (px from its left edge). */
+    internal var lawnPointer: Pointer? = null
+    internal var lawnGrip = 0f
+
+    /** The keyboard is narrower than the screen: docked, or lifted and being dragged. */
+    internal val narrowed get() = dock != Dock.NONE || lawnLeft >= 0f
+
+    /** A docked keyboard's width: [dockPercent] of the screen. */
+    internal val dockedWidth get() = (width * dockPercent / 100f).roundToInt().toFloat()
+
+    /** Where [dock] (or the lifted lawn) puts the keys: their width and left edge. */
+    private val placeWidth get() = if (!narrowed) width.toFloat() else dockedWidth
+    private val placeLeft
+        get() = when {
+            lawnLeft >= 0f -> lawnLeft
+            dock == Dock.RIGHT -> width - placeWidth
+            else -> 0f
+        }
+
+    /** The keys' width: the screen's, or [dockPercent] of it when [narrowed]; in between while sliding. */
+    internal val kbWidth: Float
+        get() = if (slide >= 1f) placeWidth else (slideFromWidth + (placeWidth - slideFromWidth) * slideEased).roundToInt().toFloat()
+
+    /** The keys' left edge on the screen: everything but the meadow is drawn and touched from here. */
+    internal val kbLeft: Float
+        get() = if (slide >= 1f) placeLeft else (slideFromLeft + (placeLeft - slideFromLeft) * slideEased).roundToInt().toFloat()
+
+    /** The view moved the keyboard (lawn, garden, shift's menu): takes effect now, and is remembered. */
+    internal fun setDockFromView(d: Dock) {
+        dock = d
+        listener.onDockChange(d)
+    }
+
     // Mini mode slots: slot i holds the i-th letter of KeyLayout.miniOrder and the i-th strip symbol.
     internal val slotW get() = letterRect.width() / 26f
 
@@ -758,6 +866,14 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val animal = Animal(spritePx).also { it.meadow = meadow }
     /** The tree at the right of the grass: tapped twice it turns the cursor mode on and off ([treeTapped]). */
     internal val tree = Tree(spritePx)
+    /** One-handed: the pine sapling (left) and the mushroom (right) in the grass, and the forest beside a docked keyboard. */
+    internal val sapling = Marker.sapling()
+    internal val mushroom = Marker.mushroom()
+    internal val forest = Forest()
+    internal val forestRect = RectF()
+    internal var lastMarkerTapped: Marker? = null
+    internal var lastMarkerTapAt = 0L
+    internal var lastForestTapAt = 0L
     /** The cursor mode: the keys are a trackpad, a finger sliding anywhere moves the cursor ([cursorMove]). */
     internal var cursorMode = false
         private set
@@ -1006,6 +1122,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
      */
     override fun dispatchDraw(canvas: Canvas) {
         lastDrawAt = SystemClock.uptimeMillis()
+        stepDockSlide()
         val header = gifHeaderH
         canvas.translate(0f, overlayH + header)
         fill.color = theme.background

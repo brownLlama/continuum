@@ -42,6 +42,16 @@
             app:summary="@string/pref_bottom_space_dp_summary"
             app:title="@string/pref_bottom_space_dp"
             app:updatesContinuously="true" />
+        <SeekBarPreference
+            android:max="90"
+            app:defaultValue="70"
+            app:key="dock_width"
+            app:min="50"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:summary="@string/pref_dock_width_summary"
+            app:title="@string/pref_dock_width"
+            app:updatesContinuously="true" />
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="hide_system_buttons"

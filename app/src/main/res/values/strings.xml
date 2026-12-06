@@ -98,6 +98,8 @@
     <string name="pref_full_height">Full keyboard (%)</string>
     <string name="pref_bar_height">Suggestion bar (%)</string>
     <string name="cat_position">Position</string>
+    <string name="pref_dock_width">One-handed width (%)</string>
+    <string name="pref_dock_width_summary">To type with one thumb, double-tap the pine sapling at the left of the grass, or the mushroom at the right: the keyboard moves to that side and a dark forest grows beside it (something in there is watching). Double-tap the forest for full width again. Holding the grass until the keyboard lifts and dragging it, or shift\'s menu, moves it too. This is how wide the keyboard is then.</string>
     <string name="pref_bottom_space_dp">Space below keyboard (dp)</string>
     <string name="pref_bottom_space_dp_summary">Pixel grass grows from the bottom of the screen up to the keys, with a few flowers in it; the visiting animals walk through it and stop to eat the flowers. A tree stands at the right, a little see-through over the keys (touches on its leaves go to the keys). Double-tap its trunk, or the grass below and beside it, to turn the cursor mode on: night falls, and sliding anywhere moves the cursor (sideways for characters, up or down for lines) while fireflies swarm round your finger. Double-tap there again to stop (it also stops by itself after a few seconds). A higher value is taller grass (and lifts the keys); 0 is no grass and no tree. The keys never overlap Android\'s navigation bar or gesture handle.</string>
     <string name="pref_hide_system_buttons">Hide system buttons</string>
@@ -194,6 +196,8 @@
     <string name="guide_shift">Tap shift for one capital, tap it twice quickly for caps lock. Auto-capitalisation (Typing) capitalises the start of each sentence.</string>
     <string name="guide_shift_menu_title">Settings and other keyboards</string>
     <string name="guide_shift_menu">Hold shift (it shows ⋯) and slide onto the sliders icon to open these settings, or onto the keyboard icon to switch to another keyboard. In the full keyboard, holding the space bar also switches keyboards.</string>
+    <string name="guide_one_hand_title">One-handed</string>
+    <string name="guide_one_hand">For typing with one thumb: double-tap the pine sapling at the left of the grass and the keyboard moves to the left, narrower; double-tap the mushroom at the right and it moves to the right. A dark forest grows on the empty side, where red eyes blink now and then (tap it once and they hide). Double-tap the forest to bring the keyboard back to full width. You can also hold the grass until the keyboard lifts and drag it to a side (let go in the middle for full width), or hold shift and slide onto the last icon: right, then left, then full width. How wide it is: Settings → Size &amp; position → One-handed width.</string>
     <string name="guide_cat_1">Fixing words</string>
     <string name="guide_bar_title">Suggestion bar</string>
     <string name="guide_bar">Tap a word to use it. Drag the bar sideways for more. Hold a word for a moment and drag it into the bin that appears to remove it from suggestions for good; let go anywhere else to keep it. When a word has an emoji, it appears right after the word; tapping it replaces the word.</string>
@@ -271,6 +275,9 @@
     <string name="acc_caps_lock">Caps lock, on</string>
     <string name="acc_delete">Delete</string>
     <string name="acc_space">Space</string>
+    <string name="acc_full_width">Keyboard back to full width</string>
+    <string name="acc_dock_left">Keyboard to the left, for one hand</string>
+    <string name="acc_dock_right">Keyboard to the right, for one hand</string>
     <string name="acc_enter">Enter</string>
     <string name="acc_search">Search</string>
     <string name="acc_send">Send</string>

@@ -40,8 +40,16 @@ internal class Key(
 
 // ---- touch ----------------------------------------------------------------------------
 
-/** Where a finger landed: on a [Key], mini mode's strip or letter row, or the emoji / GIF grid. */
-internal enum class Area { KEY, STRIP, LETTERS, GRID, TREE, CURSOR }
+/**
+ * Where a finger landed: on a [Key], mini mode's strip or letter row, the emoji / GIF grid, the tree,
+ * the cursor mode's trackpad, a one-handed keyboard's empty side (the forest), or the sapling or
+ * mushroom that move the keyboard there. The last five are the meadow's: their fingers are in screen coordinates ([scene]), the others in the keyboard's.
+ */
+internal enum class Area(val scene: Boolean = false) {
+    KEY, STRIP, LETTERS, GRID, TREE(scene = true), CURSOR(scene = true), GARDEN(scene = true),
+    /** The one-handed markers in the grass (see [Marker]). */
+    SAPLING(scene = true), MUSHROOM(scene = true),
+}
 
 /** One finger on the keyboard, from down to up. */
 internal class Pointer(private val view: KeyboardView, val id: Int, val downX: Float, val downY: Float, val area: Area, val key: Key?) {

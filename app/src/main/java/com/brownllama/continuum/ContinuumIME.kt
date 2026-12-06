@@ -599,6 +599,9 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     override fun onClipClear() = handleClipClear()
 
+    override fun onDockChange(dock: KeyboardView.Dock) =
+        prefs.edit { putString(Prefs.DOCK, dock.name.lowercase()) }
+
     override fun onPickInputMethod() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
     }
