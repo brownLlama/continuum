@@ -39,14 +39,7 @@ import kotlin.math.roundToInt
  */
 internal fun ContinuumIME.captureClip(fresh: Boolean = false) {
     if (!clipboardOn) return
-    val clip = runCatching { getSystemService(ClipboardManager::class.java)?.primaryClip }.getOrNull() ?: return
-    if (clip.description?.extras?.getBoolean(EXTRA_IS_SENSITIVE) == true) return
-    val item = clip.takeIf { it.itemCount > 0 }?.getItemAt(0) ?: return
-    val time = clip.description?.timestamp ?: 0L
-    val image = clipImage(clip.description, item)
-    val text = if (image == null) item.text?.toString() ?: return else null
-    // A picture is known by its address and when it was copied: apps reuse one address for every picture they copy.
-    val hash = if (image != null) "$time|$image".hashCode() else text.hashCode()
+    val (time, hash, text, image) = systemClip() ?: return
     if (privateField) {
         if (fresh) clipboard.skip(time, hash)
         return
@@ -58,6 +51,28 @@ internal fun ContinuumIME.captureClip(fresh: Boolean = false) {
         image != null -> addPicture(image, hash)
     }
 }
+
+/** What is on the system clipboard now: when it was copied, its [hash], and its text or picture. */
+private data class SystemClip(val time: Long, val hash: Int, val text: String?, val image: Uri?)
+
+/** The system clipboard's clip (null: none, or one marked sensitive, which is never looked at). */
+private fun ContinuumIME.systemClip(): SystemClip? {
+    val clip = runCatching { getSystemService(ClipboardManager::class.java)?.primaryClip }.getOrNull() ?: return null
+    if (clip.description?.extras?.getBoolean(EXTRA_IS_SENSITIVE) == true) return null
+    val item = clip.takeIf { it.itemCount > 0 }?.getItemAt(0) ?: return null
+    val time = clip.description?.timestamp ?: 0L
+    val image = clipImage(clip.description, item)
+    val text = if (image == null) item.text?.toString() ?: return null else null
+    // A picture is known by its address and when it was copied: apps reuse one address for every picture they copy.
+    val hash = if (image != null) "$time|$image".hashCode() else text.hashCode()
+    return SystemClip(time, hash, text, image)
+}
+
+/**
+ * Deleted from the history, the clip still on the system clipboard stays out: otherwise the next
+ * look at the clipboard (opening the keyboard) would bring it straight back. Copied again, it comes in.
+ */
+private fun ContinuumIME.keepOut(clip: SystemClip) = clipboard.skip(clip.time, clip.hash)
 
 /**
  * The picture a clip holds: a content address from another app, of an image type. Null for
@@ -76,8 +91,8 @@ private fun ContinuumIME.clipImage(description: ClipDescription?, item: ClipData
  * top; [source] tells pictures apart, so none is added twice. Android lets the keyboard read
  * another app's copied picture only for a while, and the panel needs it later.
  */
-internal fun ContinuumIME.addPicture(uri: Uri, source: Int) {
-    if (source in copyingImages || clipboard.hasImage(source)) return
+internal fun ContinuumIME.addPicture(uri: Uri, source: Int, replace: Boolean = false) {
+    if (source in copyingImages || (!replace && clipboard.hasImage(source))) return
     copyingImages += source
     val dir = clipboard.imageDir
     val resolver = contentResolver
@@ -91,7 +106,8 @@ internal fun ContinuumIME.addPicture(uri: Uri, source: Int) {
                 saved.file.delete()
                 return@post
             }
-            clipboard.addImage(saved.file, source, saved.width, saved.height)
+            if (replace) clipboard.replaceImage(saved.file, source, saved.width, saved.height)
+            else clipboard.addImage(saved.file, source, saved.width, saved.height)
             if (view?.panel == KeyboardView.Panel.CLIPBOARD) showClips()
         }
     }
@@ -258,11 +274,23 @@ private fun ContinuumIME.shareImage(uri: Uri, mime: String) {
 }
 
 internal fun ContinuumIME.handleClipRemove(index: Int) {
-    if (clipboardBlocked() == 0) clipboard.remove(index)
+    if (clipboardBlocked() == 0) {
+        val gone = clipboard.clips().getOrNull(index)
+        val current = systemClip()
+        if (gone != null && current != null &&
+            (if (gone.image != null) gone.source == current.hash else gone.text == current.text?.take(ClipboardHistory.MAX_LENGTH))
+        ) {
+            keepOut(current)
+        }
+        clipboard.remove(index)
+    }
     showClips()
 }
 
 internal fun ContinuumIME.handleClipClear() {
-    if (clipboardBlocked() == 0) clipboard.clear()
+    if (clipboardBlocked() == 0) {
+        systemClip()?.let { keepOut(it) }
+        clipboard.clear()
+    }
     showClips()
 }

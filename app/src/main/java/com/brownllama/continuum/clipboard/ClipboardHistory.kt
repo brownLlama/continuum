@@ -27,8 +27,11 @@ class ClipboardHistory(
     val imageDir: File = File(file.absoluteFile.parentFile, IMAGE_DIR),
 ) {
 
-    /** One copy: its [text], or a picture ([image], a file in [imageDir], [width] × [height] pixels; 0 × 0 if not known). */
-    class Clip(val text: String?, val image: File?, val width: Int = 0, val height: Int = 0)
+    /**
+     * One copy: its [text], or a picture ([image], a file in [imageDir], [width] × [height] pixels;
+     * 0 × 0 if not known) copied from the clip [source] identifies (see [addImage]).
+     */
+    class Clip(val text: String?, val image: File?, val width: Int = 0, val height: Int = 0, val source: Int = 0)
 
     /** [image]: the picture's file name in [imageDir] (then [text] is null); [source]: which clip it came from. */
     private class Item(
@@ -94,7 +97,7 @@ class ClipboardHistory(
     fun clips(): List<Clip> {
         loading.await()
         if (prune()) save()
-        return items.map { Clip(it.text, it.image?.let { name -> File(imageDir, name) }, it.width, it.height) }
+        return items.map { Clip(it.text, it.image?.let { name -> File(imageDir, name) }, it.width, it.height, it.source) }
     }
 
     /** Adds [text] at the top (or moves it there). Blank text is ignored. */
@@ -128,6 +131,20 @@ class ClipboardHistory(
         }
         items.add(0, Item(null, now(), image.name, source, width, height))
         prune()
+        save()
+    }
+
+    /**
+     * The picture of the clip [source] identifies changed (a screenshot edited in place): [image]
+     * takes the old one's place, keeping its spot in the list. Added at the top if it is gone.
+     */
+    fun replaceImage(image: File, source: Int, width: Int = 0, height: Int = 0) {
+        loading.await()
+        val i = items.indexOfFirst { it.image != null && it.source == source }
+        if (i < 0) return addImage(image, source, width, height)
+        val old = items[i]
+        items[i] = Item(null, old.time, image.name, source, width, height)
+        forget(listOf(old))
         save()
     }
 

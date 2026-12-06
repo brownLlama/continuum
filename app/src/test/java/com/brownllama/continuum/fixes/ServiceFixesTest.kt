@@ -82,8 +82,10 @@ class ServiceFixesTest {
 
     @Test fun copyMadeWhileKeyboardWasNotRunningIsPickedUp() {
         val k0 = Keyboard()
-        k0.copy("early", 3L) // captured by this service's listener; clear so the next check means something
-        k0.ime.onClipClear()
+        // Captured by this service's listener; emptied behind its back (not the panel's Clear, which
+        // keeps the clip on the clipboard out), so the next check means something.
+        k0.copy("early", 3L)
+        k0.ime.clipboard.clear()
         k0.focus()
         assertEquals(listOf("early"), k0.ime.clipTexts)
     }
