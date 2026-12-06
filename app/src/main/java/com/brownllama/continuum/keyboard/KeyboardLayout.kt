@@ -154,8 +154,8 @@ internal fun KeyboardView.layoutFullNumbers(w: Float, top: Float, rows: List<Lis
             keys += when {
                 s == Layouts.MORE -> Key(Kind.MORE, rect, if (panel == Panel.SYMBOLS) "}\\<" else "123", style = Style.FILLED)
                 s == Layouts.BACKSPACE -> Key(Kind.BACKSPACE, rect)
-                s.length == 1 && s[0].isDigit() -> Key(Kind.TEXT, rect, s, style = Style.FILLED)
-                else -> Key(Kind.TEXT, rect, s)
+                s.length == 1 && s[0].isDigit() -> Key(Kind.TEXT, rect, s, style = Style.FILLED, row = r)
+                else -> Key(Kind.TEXT, rect, s, row = r)
             }
         }
     }

@@ -34,6 +34,8 @@ internal enum class Style { PLAIN, STRIP, BIG, FILLED }
 internal class Key(
     val kind: Kind, val rect: RectF, val label: String = "", val hint: String? = null,
     val value: Int = 0, val style: Style = Style.PLAIN, val face: RectF = rect,
+    /** Row of a symbol page's key (0 top … 2 bottom), for its colour; -1 elsewhere (letters go by their layout row). */
+    val row: Int = -1,
 )
 
 // ---- touch ----------------------------------------------------------------------------

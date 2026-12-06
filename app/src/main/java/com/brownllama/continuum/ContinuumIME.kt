@@ -41,6 +41,7 @@ import com.brownllama.continuum.prediction.TouchModel
 import com.brownllama.continuum.prediction.UserModel
 import com.brownllama.continuum.stats.TypingStats
 import com.brownllama.continuum.theme.AppThemes
+import com.brownllama.continuum.theme.KeyboardTheme
 import java.io.File
 import java.util.EnumMap
 import java.util.concurrent.Executors
@@ -128,6 +129,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** The bar shows a deleted word and its alternatives ([showDeletedWord]). */
     internal var deletedShown = false
     internal lateinit var appThemes: AppThemes
+    /** The "Random" theme's palette while the keyboard is open (see [applyTheme]). */
+    internal var randomTheme: KeyboardTheme? = null
+    /** The keyboard was hidden since [randomTheme] was picked: the next opening picks another. */
+    internal var newRandomTheme = true
     internal var currentPackage: String? = null
     /** Word-list loads under way (main thread); [ensureDictionary] reads it again only when none is. */
     internal var dictLoads = 0
@@ -645,16 +650,21 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     // ---- window ---------------------------------------------------------------------------
 
-    /** Re-applies the system-buttons setting, which only takes effect on a visible window. */
+    /** Re-applies the system-buttons setting, which only takes effect on a visible window, and a new random theme. */
     override fun onWindowShown() {
         super.onWindowShown()
+        if (newRandomTheme) applyTheme() // shown again without a new field ([onStartInputView] does it otherwise)
         showSystemButtons(!prefs.getBoolean(Prefs.HIDE_SYSTEM_BUTTONS, true))
         view?.keyboardShown()
     }
 
-    /** The keyboard went away: stop the animals, and give back the memory of the GIFs it was showing. */
+    /**
+     * The keyboard went away: stop the animals, give back the memory of the GIFs it was showing, and
+     * let the "Random" theme pick a new palette next time.
+     */
     override fun onWindowHidden() {
         super.onWindowHidden()
+        newRandomTheme = true
         view?.keyboardHidden()
         view?.releaseGifs(force = true)
         gifs.release()

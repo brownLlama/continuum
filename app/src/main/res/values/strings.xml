@@ -378,6 +378,7 @@
     </string-array>
     <string-array name="theme_names">
         <item>Chameleon (each app\'s colour)</item>
+        <item>Random (new each time it opens)</item>
         <item>Dark</item>
         <item>Light</item>
         <item>Nord</item>
@@ -392,6 +393,7 @@
     </string-array>
     <string-array name="theme_values">
         <item>chameleon</item>
+        <item>random</item>
         <item>dark</item>
         <item>light</item>
         <item>nord</item>

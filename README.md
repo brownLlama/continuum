@@ -169,6 +169,7 @@ The app deliberately does not download or install anything itself: that needs An
 </p>
 
 - **Chameleon** (the default): the keyboard takes on the colour of the app you're typing in, picked from the app's icon, so WhatsApp gets a green keyboard and Instagram a pink one. No two apps share a colour.
+- **Random:** a new dark palette each time the keyboard opens, one of 100 after colour combinations in Sanzo Wada's *A Dictionary of Color Combinations*. The background is always a dark, muted tint; the top and bottom rows share one colour, the middle row and the numbers another, and the suggestions, shift and backspace a third. It stays the same while you move between fields.
 - Or a fixed theme: **Dark, Light, Nord, Nord Light, Dracula, Gruvbox, Solarized Dark, Solarized Light, Catppuccin, Tokyo Night, One Dark**.
 - The home-row letters (A S D F …) are tinted so you can find your place at a glance.
 

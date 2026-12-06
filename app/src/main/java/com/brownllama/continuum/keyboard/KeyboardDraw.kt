@@ -119,9 +119,9 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
     }
     when (k.kind) {
         Kind.LETTER -> {
-            val color = if (layout.row(k.label[0]) == 1) t.homeRow else t.text
+            val color = t.rowColor(layout.row(k.label[0]))
             drawText(c, upper(k.label), cx, cy, r.height() * 0.46f, color, regular)
-            k.hint?.let { drawHint(c, r, it) }
+            k.hint?.let { drawHint(c, r, it, hintColorFor(it, keyRow(k))) }
         }
         Kind.TEXT -> drawTextKey(c, k)
         Kind.SHIFT -> {
@@ -188,19 +188,19 @@ internal fun KeyboardView.drawTextKey(c: Canvas, k: Key) {
     when {
         isIconSlot(k.label) -> drawSlotIcon(c, k.label, cx, cy, r.height() * 0.3f, if (k.style == Style.STRIP) t.dim else t.text)
         k.style == Style.STRIP -> drawText(c, k.label, cx, cy, r.height() * 0.66f, stripColor, regular)
-        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, r.height() * 0.48f, t.text, regular)
+        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, r.height() * 0.48f, charColor(k.label, k.row), regular)
         k.label == "," || k.label == "." -> drawText(c, k.label, cx, cy, r.height() * 0.5f, t.text, medium)
-        else -> drawText(c, k.label, cx, cy, r.height() * 0.4f, t.text, regular)
+        else -> drawText(c, k.label, cx, cy, r.height() * 0.4f, charColor(k.label, k.row), regular)
     }
-    k.hint?.let { drawHint(c, r, it) }
+    k.hint?.let { drawHint(c, r, it, hintColorFor(it, k.row)) }
 }
 
 /** Small long-press hint in the key's top-right corner. */
-internal fun KeyboardView.drawHint(c: Canvas, r: RectF, hint: String) {
+internal fun KeyboardView.drawHint(c: Canvas, r: RectF, hint: String, color: Int) {
     val x = r.right - r.width() * (if (hint.length > 1) 0.3f else 0.26f)
     val y = r.top + r.height() * 0.28f
-    if (hint == Layouts.EMOJI_SLOT) icons.smiley(c, x, y + r.height() * 0.03f, r.height() * 0.1f, hintColor)
-    else drawText(c, hint, x, y, r.height() * 0.19f, hintColor, regular)
+    if (hint == Layouts.EMOJI_SLOT) icons.smiley(c, x, y + r.height() * 0.03f, r.height() * 0.1f, color)
+    else drawText(c, hint, x, y, r.height() * 0.19f, color, regular)
 }
 
 /** The scrollable suggestion strip: hairlines between words, a fade where more words continue. */
@@ -290,7 +290,7 @@ internal fun KeyboardView.drawSuggestion(c: Canvas, s: String, highlighted: Bool
         fill.color = softFill
         c.drawRoundRect(tmp, ph / 2, ph / 2, fill)
     }
-    val color = if (highlighted || highlightSlot < 0) t.text else ColorUtils.blendARGB(t.text, t.background, 0.35f)
+    val color = if (highlighted || highlightSlot < 0) t.suggestion else ColorUtils.blendARGB(t.suggestion, t.background, 0.35f)
     drawText(c, s, r.centerX(), r.centerY(), size, color, regular)
 }
 
