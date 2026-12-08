@@ -8,15 +8,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Shader
 
-/**
- * The paints of the cursor mode's night, which treats the tree as a lamp beside the road: its apples
- * glow ([halo], a warm haze round the crown), and the grass and the animal are only lit where the lamp
- * reaches. They are drawn into a layer that is slightly darkened ([layer]), warmed near the tree
- * ([tint]) and then cut away with [mask]. The light reaches all the way to the far end of the keyboard
- * and dims slowly with distance: bright at the tree, a little less a hand's width away, fading
- * gradually, and gone just at the end. The gradients are rebuilt only when the tree moves or the
- * keyboard changes size (they are immutable shaders).
- */
+/** The paints of the cursor mode's night, which treats the tree as a lamp beside the road. */
 internal class NightLight {
     /** The layer the lit grass and animal are drawn into: a touch darker and cooler than by day. */
     val layer = Paint().apply { colorFilter = LightingColorFilter(0xFFC4CCC4.toInt(), 0) }
@@ -31,10 +23,7 @@ internal class NightLight {
         private set
     private var key = 0L
 
-    /**
-     * The lamp's light, for a tree whose crown is at ([cx], [crownY]) and foot at ([cx], [baseY]), in a
-     * keyboard [width] px wide: the light reaches the far end; the warm haze round the crown reaches [hazeReach] px.
-     */
+    /** Fits the lamp's light to the tree at [cx]. */
     fun fit(cx: Float, baseY: Float, crownY: Float, width: Float, hazeReach: Float) {
         val far = maxOf(cx, width - cx).coerceAtLeast(1f)
         val k = java.lang.Float.floatToIntBits(cx).toLong() * 31 + java.lang.Float.floatToIntBits(baseY) * 17L +

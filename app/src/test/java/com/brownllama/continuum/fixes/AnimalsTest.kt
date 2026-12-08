@@ -14,10 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/**
- * The visiting animals: their sprites are well formed (a bad one would take the keyboard down the
- * first time it appears), they line up with the settings list, and a visit draws and ends.
- */
+/** The visiting animals: their sprites are well formed. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AnimalsTest {
@@ -29,8 +26,7 @@ class AnimalsTest {
                 assertEquals("$what height", s.height, f.size)
                 for ((y, row) in f.withIndex()) {
                     assertEquals("$what row $y width", Species.W, row.length)
-                    // Only colours the species has, '.' and the outline; nothing in the first or last column
-                    // but an outline (a sprite there would be clipped, with no outline outside it).
+                    // Only colours the species has, '.' and the outline.
                     for ((x, ch) in row.withIndex()) {
                         if (ch == '.' || ch == '#') continue
                         runCatching { s.color(ch) }.getOrNull() ?: throw AssertionError("$what: no colour for '$ch' at $x,$y")

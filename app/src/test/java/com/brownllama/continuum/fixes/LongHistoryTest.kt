@@ -13,15 +13,7 @@ import java.io.File
 import java.util.Random
 import kotlin.math.exp
 
-/**
- * The user model after a long history, not just the first few words: what a long-time user has
- * typed must not crowd out every word they haven't (the decoder weighs their words by share, not by
- * raw count), their own words are still learned, and a word typed once still comes back.
- *
- * The histories are written as UserModel's own file: [n] words drawn from the dictionary's own
- * frequencies (a user who types the way the word list expects, so an ideal user model changes
- * nothing), optionally with personal words mixed in.
- */
+/** The user model after a long history, not just the first few words. */
 class LongHistoryTest {
     private val layout = KeyLayout.QWERTZ
     private val today = 20_000
@@ -90,8 +82,7 @@ class LongHistoryTest {
             u.learn(null, w)
             if (best(Decoder(DICT, u), w, t) == w) back++
         }
-        // With raw counts this fell with history (77% with none, 64% after 20,000 words); by share
-        // and with a recent word counted as at least a common one, about 70%.
+        // With raw counts this fell with history (77% with none, 64% after 20,000 words).
         assertTrue("$back of ${NEW_WORDS.size}", back >= NEW_WORDS.size * 65 / 100)
         for ((word, typo) in listOf("coat" to "caot", "brains" to "bdains", "hello" to "hwllo", "about" to "abuot")) {
             val u = userWith(background)

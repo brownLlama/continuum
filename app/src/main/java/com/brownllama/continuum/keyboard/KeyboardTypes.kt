@@ -25,12 +25,7 @@ internal enum class Kind {
 /** How a TEXT key is drawn. */
 internal enum class Style { PLAIN, STRIP, BIG, FILLED }
 
-/**
- * One touchable key. [hint] is shown small in the corner and typed on long-press; several
- * characters (",!?") open a popup to pick one. [value] is the group index for [Kind.EMOJI_TAB].
- * [face] is where the key is drawn; it's smaller than [rect] for keys whose touch area is
- * stretched to the keyboard's edge (full mode's first and last home-row letters).
- */
+/** One touchable key. */
 internal class Key(
     val kind: Kind, val rect: RectF, val label: String = "", val hint: String? = null,
     val value: Int = 0, val style: Style = Style.PLAIN, val face: RectF = rect,
@@ -40,11 +35,7 @@ internal class Key(
 
 // ---- touch ----------------------------------------------------------------------------
 
-/**
- * Where a finger landed: on a [Key], mini mode's strip or letter row, the emoji / GIF grid, the tree,
- * the cursor mode's trackpad, a one-handed keyboard's empty side (the forest), or the sapling or
- * mushroom that move the keyboard there. The last five are the meadow's: their fingers are in screen coordinates ([scene]), the others in the keyboard's.
- */
+/** Where a finger landed: on a [Key], mini mode's strip or letter row. */
 internal enum class Area(val scene: Boolean = false) {
     KEY, STRIP, LETTERS, GRID, TREE(scene = true), CURSOR(scene = true), GARDEN(scene = true),
     /** The one-handed markers in the grass (see [Marker]). */
@@ -94,26 +85,16 @@ internal class Pointer(private val view: KeyboardView, val id: Int, val downX: F
         (area != Area.KEY || key?.kind == Kind.LETTER || key?.kind == Kind.TEXT)
 }
 
-/**
- * The soft light column under a finger on mini mode's row: it fades in on touch, follows the
- * finger and fades out after the finger lifts ([releasedAt]), see [drawGlows].
- */
+/** The soft light column under a finger on mini mode's row. */
 internal class Glow(val pointer: Pointer) {
     var x = pointer.x
     var releasedAt = 0L
 }
 
-/**
- * Mini zoom: five slots from [start] magnified; [row] 0 = symbols, 1 = letters. In number mode
- * ([numbers]) row 1 is the digit row instead, magnified around [digit].
- */
+/** Mini zoom: five slots from [start] magnified; [row] 0 = symbols, 1 = letters. */
 internal class Zoom(var start: Int, var slot: Int, var row: Int, val numbers: Boolean, var digit: Int = 0) {
     val openedAt = SystemClock.uptimeMillis()
-    /**
-     * Rested on a letter that has a German form ("ß" for s): it's offered in the symbol cell above
-     * that letter ([germanSlot]); sliding up onto it and lifting types it. Lifting on the letter
-     * still types the letter.
-     */
+    /** Rested on a letter that has a German form ("ß" for s). */
     var german: String? = null
     var germanSlot = -1
 }

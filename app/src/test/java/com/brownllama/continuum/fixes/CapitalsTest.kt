@@ -10,10 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/**
- * Capitals come only from shift: a word typed without it is lowercase, wherever it is and however
- * it was spelled before, except "I" and its contractions. Either way it is one word.
- */
+/** Capitals come only from shift: a word typed without it is lowercase. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class CapitalsTest {
@@ -68,8 +65,7 @@ class CapitalsTest {
             assertEquals(mode, "YouTube ", k.typed("on ", "youtube"))
         }
         assertEquals("eBay ", keyboard("full").typed("on ", "ebay"))
-        // A new word the user typed that way (shift on its inner capital) is spelled so from then
-        // on, in both modes.
+        // A new word the user typed that way (shift on its inner capital) is spelled so from then on, in both modes.
         val k = keyboard("full")
         k.focus(text = "ok ")
         k.type("brown"); k.ime.onShift(); k.type("llama"); k.space()

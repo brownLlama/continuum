@@ -18,11 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.roundToInt
 
-/**
- * Pixel grass grows from the bottom of the keyboard's window (the bottom of the screen) up to the
- * keys, through the space under them (0–50 dp, 25 by default, the middle): a higher value is taller grass, 0 is
- * none. The visiting animals walk on it. It only decorates: a tap on it still reaches the keys.
- */
+/** Pixel grass fills the space under the keys, from the bottom of the screen up. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class SpaceBelowTest {

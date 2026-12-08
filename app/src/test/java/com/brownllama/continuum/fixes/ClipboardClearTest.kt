@@ -6,7 +6,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Deleted clips stay deleted, though the last one is still on the system clipboard. */
+/** A cleared history stays cleared, though the last clip is still on the system clipboard. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ClipboardClearTest {
@@ -42,23 +42,5 @@ class ClipboardClearTest {
         assertEquals(listOf("last"), k.ime.clipTexts)
         k.copy("new", 4L)
         assertEquals(listOf("new", "last"), k.ime.clipTexts)
-    }
-
-    @Test fun `the card of the clip still on the clipboard, deleted, stays deleted`() {
-        val k = keyboard()
-        k.copy("older", 1L)
-        k.copy("current", 2L)
-        k.ime.onClipRemove(0)
-        reopen(k)
-        assertEquals(listOf("older"), k.ime.clipTexts)
-    }
-
-    @Test fun `deleting an older card leaves the current clip alone`() {
-        val k = keyboard()
-        k.copy("older", 1L)
-        k.copy("current", 2L)
-        k.ime.onClipRemove(1)
-        reopen(k)
-        assertEquals(listOf("current"), k.ime.clipTexts)
     }
 }

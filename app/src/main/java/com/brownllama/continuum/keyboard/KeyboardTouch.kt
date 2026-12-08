@@ -12,11 +12,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Swipe or tap? A swipe is a fairly straight stroke that is either quick and at least
- * [swipeMinDp] long, or long at any speed ([swipeLongDp]). A tap that lands and rolls or
- * drags a little is slow and short, and a wobbly path is a sloppy tap, not a swipe.
- */
+/** Swipe or tap? */
 internal fun KeyboardView.isSwipe(p: Pointer): Boolean {
     val distPx = hypot(p.x - p.downX, p.y - p.downY)
     val dist = distPx / density
@@ -43,7 +39,6 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
         }
         MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) {
             pointers[e.getPointerId(i)]?.let { p ->
-                if (p === lawnPointer) return@let moveLawn(e.getX(i))
                 // Batched intermediate points make the path length (straightness) accurate.
                 for (h in 0 until e.historySize) move(p, localX(p, e.getHistoricalX(i, h)), e.getHistoricalY(i, h))
                 move(p, localX(p, e.getX(i)), e.getY(i))
@@ -52,7 +47,7 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
         MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
             val i = e.actionIndex
             pointers[e.getPointerId(i)]?.let {
-                if (it !== lawnPointer) move(it, localX(it, e.getX(i)), e.getY(i))
+                move(it, localX(it, e.getX(i)), e.getY(i))
                 release(it)
             }
         }
@@ -62,7 +57,6 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
                 p.repeat?.let(timer::removeCallbacks)
                 if (p.area == Area.CURSOR) flushCursorMoves()
             }
-            lawnPointer?.let { dropLawn() }
             pointers.clear()
             zoom = null
             endForgetDrag()
@@ -71,10 +65,7 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
     }
 }
 
-/**
- * How fast [p] was moving when it lifted (px/s, across when [sideways], else down), from every
- * point of the last moments; 0 below the system's fling threshold, so a scroll that has stopped stays put.
- */
+/** How fast [p] was moving when it lifted (px/s, across when [sideways], else down), from every point of the last moments. */
 internal fun KeyboardView.flingSpeed(p: Pointer, sideways: Boolean): Int {
     val config = ViewConfiguration.get(context)
     velocity.computeCurrentVelocity(1000, config.scaledMaximumFlingVelocity.toFloat())
@@ -122,8 +113,7 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
         else -> hitKey(keys, x, y)?.let { Pointer(this, id, x, y, Area.KEY, it) }
     } ?: return
     pointers[id] = p
-    // A finger landing on a list that is still gliding stops it right there, as in any Android
-    // list; that touch is no tap and no hold (it may go on to drag the list).
+    // A finger landing on a list that is still gliding stops it right there, as in any Android list.
     val gliding = when {
         p.area == Area.GRID && !gridScroller.isFinished -> gridScroller
         p.key?.kind == Kind.SUGGESTION && !scroller.isFinished -> scroller
@@ -152,9 +142,8 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
         timer.postDelayed(r, REPEAT_DELAY_MS)
     } else if (p.area.scene || p.caught) {
         // The tree, the trackpad and the garden have no hold, nor a touch that stopped a gliding list.
-    } else if (p.area != Area.GRID || panel == Panel.CLIPBOARD) {
-        // Clip cards can be held (to delete them); emoji and GIFs can't. A suggestion takes a longer
-        // hold (to drag it to the trash can), so a slow tap on a word doesn't start that.
+    } else if (p.area != Area.GRID) {
+        // A suggestion takes a longer hold (to drag it to the bin), so a slow tap on a word doesn't start that.
         timer.postDelayed(p.longPress, if (p.key?.kind == Kind.SUGGESTION) FORGET_HOLD_MS else holdMs)
     }
     invalidate()
@@ -173,8 +162,7 @@ internal fun KeyboardView.move(p: Pointer, x: Float, y: Float) {
     }
     if (p.area == Area.CURSOR) return cursorMove(p, x, y)
     if (p.area == Area.GRID) {
-        // The emoji / GIF grid scrolls vertically (the search header's strip sideways); any real
-        // movement means it's not a tap.
+        // The emoji / GIF grid scrolls vertically (the search header's strip sideways); any real movement means it's not a tap.
         val sideways = gifSearching
         val d = if (sideways) x - p.downX else y - p.downY
         if (!p.moved && hypot(x - p.downX, y - p.downY) > slop) p.moved = true
@@ -219,10 +207,7 @@ internal fun KeyboardView.move(p: Pointer, x: Float, y: Float) {
     invalidate()
 }
 
-/**
- * Still holding a letter after its long press: its German form ("ß" for s) joins the popup after
- * the hint ("#"). The hint stays selected; slide onto the German letter to pick it.
- */
+/** Still holding a letter after its long press: its German form ("ß" for s) joins the popup after the hint ("#"). */
 internal fun KeyboardView.onLongerPress(p: Pointer) {
     val k = p.key ?: return
     if (pointers[p.id] !== p || !p.longPressed || p.consumed || p.options != null) return
@@ -237,16 +222,9 @@ internal fun KeyboardView.onLongerPress(p: Pointer) {
 /** The hold timer ([holdMs]) fired while the finger is still down and hasn't moved. */
 internal fun KeyboardView.onLongPress(p: Pointer) {
     if (pointers[p.id] !== p || p.moved) return
-    if (canLiftLawn(p)) return liftLawn(p)
     when (p.area) {
-        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM -> {}
+        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM, Area.GRID -> {}
         Area.STRIP, Area.LETTERS -> startZoom(p)
-        Area.GRID -> if (panel == Panel.CLIPBOARD) {
-            clipAt(p.downX, p.downY)?.let {
-                p.consumed = true
-                listener.onClipRemove(it)
-            }
-        }
         Area.KEY -> when (p.key!!.kind) {
             Kind.SPACE -> {
                 p.consumed = true
@@ -288,7 +266,6 @@ internal fun KeyboardView.release(p: Pointer) {
     timer.removeCallbacks(p.longPress)
     p.repeat?.let(timer::removeCallbacks)
     if (p === forgetPointer) return forgetDrop()
-    if (p === lawnPointer) return dropLawn()
     if (p.area == Area.TREE) return treeTapped(p)
     if (p.area == Area.GARDEN) return forestTapped(p)
     if (p.area == Area.SAPLING || p.area == Area.MUSHROOM) return markerTapped(p)
@@ -346,15 +323,7 @@ internal fun KeyboardView.release(p: Pointer) {
     accessibility.changed()
 }
 
-/**
- * Swipe shortcuts.
- * Horizontal (not from the bar): left deletes a word, right types a space.
- * Straight up: mini → full mode. Straight down: text ↔ numbers, except a swipe down that
- * starts on the suggestion bar in full mode, which goes back to mini mode.
- * Up and left: the other language (English ↔ German), in a wide sector (about 30° to 68° above
- * flat, [LANGUAGE_MIN_SLOPE]..[LANGUAGE_MAX_SLOPE] across per up), so a natural thumb swipe lands in it:
- * flatter is the delete-word swipe, steeper the full keyboard. Up and right: enter.
- */
+/** Swipe shortcuts. */
 internal fun KeyboardView.gesture(dx: Float, dy: Float, fromBar: Boolean) {
     val ax = abs(dx)
     val ay = abs(dy)
@@ -370,12 +339,7 @@ internal fun KeyboardView.gesture(dx: Float, dy: Float, fromBar: Boolean) {
     }
 }
 
-/**
- * Where a finger lands decides what it is: on the bottom of the tree (in the grass, where there are no
- * keys, and down to the bottom of the screen, a generous place to double-tap) it is a tap on the tree, counted for a double tap ([treeTapped]); anywhere else, in the cursor
- * mode, it is a finger on the trackpad ([cursorMove]); otherwise null, and it is a key's as usual. The
- * leafy part of the tree over the keys is only to look at: touches there go to the keys under it.
- */
+/** Where a finger lands decides what it is. */
 internal fun KeyboardView.treeOrCursorPointer(id: Int, x: Float, y: Float): Pointer? {
     if (gifSearching || panel.big) return null
     if (tree.hit(x, y, dpu(TREE_SLACK_DP), keyboardHeight, grassBottom)) return Pointer(this, id, x, y, Area.TREE, null)
@@ -401,8 +365,7 @@ internal fun KeyboardView.treeOrCursorPointer(id: Int, x: Float, y: Float): Poin
             endSelection(collapse = true)
         }
         timer.removeCallbacks(chooseTick)
-        // Taps in a row, close together: the second selects the word, the third everything. The second
-        // tap can also slide, to stretch the selection.
+        // Taps in a row, close together: the second selects the word, the third everything.
         val chained = lastTapUpAt != 0L && now - lastTapUpAt <= DOUBLE_TAP_MS &&
             hypot(x - lastTapX, y - lastTapY) <= dpu(56f)
         tapCount = if (chained) tapCount + 1 else 1
@@ -419,7 +382,7 @@ internal fun KeyboardView.treeOrCursorPointer(id: Int, x: Float, y: Float): Poin
     return null
 }
 
-/** A finger left the tree: a quick tap that did not move counts; the second within [DOUBLE_TAP_MS] turns the cursor mode on or off. */
+/** A finger left the tree: a quick tap that did not move counts. */
 internal fun KeyboardView.treeTapped(p: Pointer) {
     val now = SystemClock.uptimeMillis()
     if (p.moved || now - p.downAt > TAP_MAX_MS) return
@@ -434,16 +397,11 @@ internal fun KeyboardView.treeTapped(p: Pointer) {
     }
 }
 
-/**
- * A finger slid on the keys in the cursor mode: the cursor moves with it, one character for each
- * [CURSOR_STRIDE_DP] sideways and one line for each [CURSOR_LINE_DP] up or down. The steps are
- * collected and sent once a frame, so a fast slide asks the editor for one move, not many.
- */
+/** A finger slid on the keys in the cursor mode. */
 internal fun KeyboardView.cursorMove(p: Pointer, x: Float, y: Float) {
     cursorFingerX = x
     cursorFingerY = y
-    // A tap wobbles a little: nothing moves until the finger has really gone somewhere (then the cursor
-    // catches up with all of the way from where it landed).
+    // A tap wobbles a little: nothing moves until the finger has really gone somewhere.
     if (!p.moved && hypot(x - p.downX, y - p.downY) > slop) p.moved = true
     if (!p.moved || p.button != 0) return
     val stride = dpu(CURSOR_STRIDE_DP)

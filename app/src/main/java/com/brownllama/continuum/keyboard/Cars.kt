@@ -4,21 +4,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * The cars an animal drives across the keys in now and then ([Animal]): open-top cars built round
- * the animal sitting in them, so each fits its driver (Schibu's long neck and all). [W] wide, the
- * animal [BACK] columns from the car's back, facing right like the sprites.
- *
- * Only the animal's head (Schibu: and neck) shows over the door. The body rises to just under its chin, with a bonnet sloping down to the
- * nose, a windscreen leaning back in front of its face, a steering wheel and a side mirror, door
- * lines and a handle, wheel arches over big tyres with rims, headlight, tail light and bumpers.
- * Each [Style] adds its own: the jeep a roll bar and an upright windscreen, the classic a chrome
- * strip and whitewall tyres, the buggy a low body, a roll cage, a stripe and a number.
- *
- * Colours ([PROPS]): 0, 1, 2 the paint (light, main, dark), each drive's own ([paintsFor]);
- * 3 headlight, 4 tyres, arches and steering wheel, 5 rims, 6 tail light, 7 white, 8 chrome,
- * 9 glass, x the roll bar.
- */
+/** The cars an animal drives across the keys in now and then ([Animal]). */
 internal object Cars {
     const val W = 34
     const val BACK = 4
@@ -39,7 +25,7 @@ internal object Cars {
         '7' to 0xFFF4F4F0.toInt(), '8' to 0xFFD9DDE3.toInt(), '9' to 0xFF5FA8D8.toInt(), 'x' to 0xFF55555C.toInt(),
     )
 
-    /** The paints: light, main, dark. Red, blue, yellow, green, pink, orange, purple, white, teal. */
+    /** The paints: light, main, dark. */
     val PAINTS = listOf(
         intArrayOf(0xFFF57B84.toInt(), 0xFFE23B47.toInt(), 0xFFA8222E.toInt()),
         intArrayOf(0xFF86AEF0.toInt(), 0xFF3D7BE0.toInt(), 0xFF2552A6.toInt()),
@@ -77,11 +63,7 @@ internal object Cars {
     private val WHITEWALL_TURN = listOf(".4444.", "447744", "455774", "477554", "447744", ".4444.")
     private val NUMBER = listOf(".77.", "7747", "7747", ".77.")
 
-    /**
-     * [body] (the sprite's rows without legs; its head from column [headFrom], rows up to
-     * [headTo]) sitting in a car of [style], its wheels as drawn or, [turned], a quarter turn on.
-     * Not outlined; [LIFT] rows taller than the standing sprite before its outline.
-     */
+    /** [body] sitting in a car of [style]. */
     fun build(body: List<String>, headFrom: Int, headTo: Int, style: Style, turned: Boolean): List<String> {
         val standing = body.size + 3
         val h = standing + LIFT
@@ -97,13 +79,11 @@ internal object Cars {
         for (c in maxOf(headFrom, front - 1)..front) for (r in 0..headTo) {
             if (body[r][c] != '.' && r >= mouthRow) { mouthRow = r; mouthCol = c }
         }
-        // The top of the doors: the same height above the ground for every animal (under the chin of
-        // all but Schibu, whose long neck rises out of the car).
+        // The top of the doors: the same height above the ground for every animal.
         var belt = standing - 8
         if (style == Style.BUGGY) belt += 2
         val shift = BACK - SEAT
-        // Only its head shows (and the chest under it, down to the door): the rest of it is down in the
-        // seat. The back of the head is rounded: cut further in towards its top and bottom than its middle.
+        // Only its head shows (and the chest under it, down to the door): the rest of it is down in the seat.
         val headRows = (0..headTo).filter { r -> (headFrom until body[r].length).any { body[r][it] != '.' } }
         val mid = (headRows.first() + headRows.last()) / 2.0
         val half = maxOf(1.0, (headRows.last() - headRows.first()) / 2.0)
@@ -115,8 +95,7 @@ internal object Cars {
             } else headFrom
             for ((c, ch) in row.withIndex()) if (ch != '.' && c >= edge) g[r][c + shift] = ch
         }
-        // The windscreen: a dark frame and blue glass, leaning back (upright on the jeep), and a pixel
-        // clear of the face in every row, so the outline runs between them and the two read apart.
+        // The windscreen: a dark frame and blue glass.
         val high = if (style == Style.BUGGY) 3 else 4
         fun lean(i: Int) = if (style == Style.JEEP) 0 else 1 - (i + 1) / 2
         fun faceFront(r: Int): Int {

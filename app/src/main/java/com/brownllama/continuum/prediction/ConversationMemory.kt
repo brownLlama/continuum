@@ -2,16 +2,7 @@ package com.brownllama.continuum.prediction
 
 import kotlin.math.exp
 
-/**
- * What the current conversation is about: the words typed lately in each app (and in the text
- * already in its field), so that a topic's words (a name, "dentist", "Friday") come easily while
- * it lasts. Words count less with every word typed after them ([WORD_HALF_LIFE]) and with time
- * ([TIME_HALF_LIFE_MS]), so an old topic fades and the next takes over.
- *
- * Kept in memory only, never written anywhere: it is gone when the keyboard service stops. The
- * IME feeds it only from fields it may learn from (not passwords, numbers or incognito fields).
- * [now] is the clock in ms, replaceable for tests.
- */
+/** What the current conversation is about. */
 class ConversationMemory(private val now: () -> Long = { System.currentTimeMillis() }) {
     /** One app's recent words: key → weight, and the sum of the weights. */
     class Recent internal constructor() {
@@ -53,10 +44,7 @@ class ConversationMemory(private val now: () -> Long = { System.currentTimeMilli
         r.total = (r.total - minOf(w, 1f)).coerceAtLeast(0f)
     }
 
-    /**
-     * The field in [pkg] already holds these words (an email being answered, a note): each counts
-     * at least [FIELD_WEIGHT], however often the field is opened again.
-     */
+    /** The field in [pkg] already holds these words (an email being answered, a note). */
     fun seen(pkg: String?, keys: Collection<String>) {
         if (keys.isEmpty()) return
         val r = apps.getOrPut(pkg ?: return) { Recent() }

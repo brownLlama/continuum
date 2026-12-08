@@ -26,17 +26,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Saves what is on the system clipboard to the history: its text, or the picture it holds.
- * Skipped when the copying app marked it sensitive (passwords, one-time codes; Android 13+
- * password managers do) and while a password, number or incognito field has focus
- * ([privateField]). Of clips that are links to other apps' content, only pictures are opened
- * (see [clipImage]); anything else is never read.
- *
- * A clip stays on the system clipboard long after it was copied, and this is called again
- * later (a new field, the panel opening). So a clip copied in a private field ([fresh]: the
- * clipboard just changed) is set aside for good ([ClipboardHistory.skip]), not just for now.
- */
+/** Saves what is on the system clipboard to the history: its text, or the picture it holds. */
 internal fun ContinuumIME.captureClip(fresh: Boolean = false) {
     if (!clipboardOn) return
     val (time, hash, text, image) = systemClip() ?: return
@@ -68,16 +58,10 @@ private fun ContinuumIME.systemClip(): SystemClip? {
     return SystemClip(time, hash, text, image)
 }
 
-/**
- * Deleted from the history, the clip still on the system clipboard stays out: otherwise the next
- * look at the clipboard (opening the keyboard) would bring it straight back. Copied again, it comes in.
- */
+/** Deleted from the history, the clip still on the system clipboard stays out. */
 private fun ContinuumIME.keepOut(clip: SystemClip) = clipboard.skip(clip.time, clip.hash)
 
-/**
- * The picture a clip holds: a content address from another app, of an image type. Null for
- * anything else, which is never opened (and for our own files, which are already ours).
- */
+/** The picture a clip holds: a content address from another app, of an image type. */
 private fun ContinuumIME.clipImage(description: ClipDescription?, item: ClipData.Item): Uri? {
     val uri = item.uri ?: return null
     if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority == packageName + GifFeed.AUTHORITY_SUFFIX) return null
@@ -86,11 +70,7 @@ private fun ContinuumIME.clipImage(description: ClipDescription?, item: ClipData
     return uri.takeIf { isImage }
 }
 
-/**
- * Copies the picture at [uri] into the history's folder, in the background, and adds it to the
- * top; [source] tells pictures apart, so none is added twice. Android lets the keyboard read
- * another app's copied picture only for a while, and the panel needs it later.
- */
+/** Copies the picture at [uri] into the history's folder, in the background, and adds it to the top. */
 internal fun ContinuumIME.addPicture(uri: Uri, source: Int, replace: Boolean = false) {
     if (source in copyingImages || (!replace && clipboard.hasImage(source))) return
     copyingImages += source
@@ -116,10 +96,7 @@ internal fun ContinuumIME.addPicture(uri: Uri, source: Int, replace: Boolean = f
 /** A copied picture saved by [saveImage], and its size in pixels. */
 private class SavedImage(val file: File, val width: Int, val height: Int)
 
-/**
- * The picture at [uri] saved in [dir] under its own type's extension; null if it can't be read,
- * is larger than [ClipboardHistory.MAX_IMAGE_BYTES], or isn't a picture Android can show.
- */
+/** The picture at [uri] saved in [dir] under its own type's extension. */
 private fun saveImage(resolver: ContentResolver, uri: Uri, dir: File): SavedImage? {
     dir.mkdirs()
     val tmp = File.createTempFile("clip", ".tmp", dir)
@@ -160,10 +137,7 @@ internal fun ContinuumIME.clipboardBlocked(): Int = when {
     else -> 0
 }
 
-/**
- * Hands the panel its cards: the texts at once, the pictures' thumbnails as they're decoded (in
- * the background; kept in [clipThumbs] for the next time).
- */
+/** Hands the panel its cards: the texts at once. */
 internal fun ContinuumIME.showClips() {
     val v = view ?: return
     val blocked = clipboardBlocked()
@@ -192,10 +166,7 @@ internal fun ContinuumIME.showClips() {
     }
 }
 
-/**
- * [file] at the size its card shows it: [w] wide, or narrower for a picture taller than [maxH]
- * (the tallest card). Smaller pictures aren't enlarged here; the card scales them up.
- */
+/** [file] at the size its card shows it: [w] wide, or narrower for a picture taller than [maxH] (the tallest card). */
 private fun thumbnail(file: File, w: Int, maxH: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, bounds)
@@ -239,11 +210,7 @@ internal fun ContinuumIME.handleClipPicked(index: Int) {
     view?.leavePicker()
 }
 
-/**
- * Pastes a kept picture the way apps take images from a keyboard: a content address (our
- * FileProvider) through [InputConnection.commitContent], when the field takes its type. Apps
- * that take no pictures there get Android's share sheet, so it can still be sent from there.
- */
+/** Pastes a kept picture the way apps take images from a keyboard. */
 private fun ContinuumIME.pasteImage(image: File) {
     val mime = ClipboardHistory.mimeOf(image)
     val uri = runCatching { FileProvider.getUriForFile(this, packageName + GifFeed.AUTHORITY_SUFFIX, image) }.getOrNull()
@@ -271,20 +238,6 @@ private fun ContinuumIME.shareImage(uri: Uri, mime: String) {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     val ok = runCatching { startActivity(chooser) }.isSuccess
     Toast.makeText(this, if (ok) R.string.clip_image_shared else R.string.clip_image_failed, Toast.LENGTH_SHORT).show()
-}
-
-internal fun ContinuumIME.handleClipRemove(index: Int) {
-    if (clipboardBlocked() == 0) {
-        val gone = clipboard.clips().getOrNull(index)
-        val current = systemClip()
-        if (gone != null && current != null &&
-            (if (gone.image != null) gone.source == current.hash else gone.text == current.text?.take(ClipboardHistory.MAX_LENGTH))
-        ) {
-            keepOut(current)
-        }
-        clipboard.remove(index)
-    }
-    showClips()
 }
 
 internal fun ContinuumIME.handleClipClear() {

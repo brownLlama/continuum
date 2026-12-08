@@ -50,8 +50,7 @@ internal fun KeyboardView.updateZoom(p: Pointer) {
     val row = if (p.y < letterRect.top) 0 else 1
     val digit = digitAt(p.x)
     if (slot != z.slot || row != z.row || z.numbers && row == 1 && digit != z.digit) {
-        // Sliding up from the letter to its offered German form keeps the offer; moving to
-        // another letter takes it back (and that letter may offer its own after a rest).
+        // Sliding up from the letter to its offered German form keeps the offer.
         if (slot != z.germanSlot) z.german = null
         z.slot = slot
         z.row = row

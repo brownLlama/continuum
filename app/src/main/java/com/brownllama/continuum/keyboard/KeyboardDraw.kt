@@ -51,11 +51,7 @@ internal fun KeyboardView.shadowOn() {
 
 internal fun KeyboardView.shadowOff() = fill.clearShadowLayer()
 
-/**
- * Everything over the grass. The keyboard's own parts (bar, keys, panels, popups) are drawn from
- * [KeyboardView.kbLeft], so a one-handed keyboard keeps to its side; the tree, the animals and the
- * cursor mode's night belong to the meadow, which spans the whole screen.
- */
+/** Everything over the grass. */
 internal fun KeyboardView.drawContent(canvas: Canvas) {
     drawDockFrame(canvas)
     val x = kbLeft
@@ -78,26 +74,12 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     canvas.translate(-x, 0f)
 }
 
-/**
- * A one-handed keyboard's surroundings: lifted ([liftLawn]), it floats on a soft shadow over the
- * meadow; docked, the dark forest grows beside it ([drawForest]).
- */
+/** A one-handed keyboard's surroundings: the dark forest beside it ([drawForest]). */
 internal fun KeyboardView.drawDockFrame(c: Canvas) {
-    if (!narrowed) return
-    if (lawnLeft >= 0f) {
-        fill.color = theme.background
-        shadowOn()
-        c.drawRect(kbLeft, 0f, kbLeft + kbWidth, keyboardHeight, fill)
-        shadowOff()
-        return
-    }
-    drawForest(c)
+    if (narrowed) drawForest(c)
 }
 
-/**
- * The keyboard itself, in its own coordinates (0 is its left edge). False for the emoji, GIF and
- * clipboard panels, over which nothing else is drawn.
- */
+/** The keyboard itself, in its own coordinates (0 is its left edge). */
 private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
     val t = theme
     fill.color = barFill
@@ -272,7 +254,7 @@ internal fun KeyboardView.drawSuggestions(c: Canvas) {
     }
 }
 
-/** Covers the bar with: “word”  Remove from suggestions?  [Remove] [Cancel]. */
+/** Covers the bar with: “word” Remove from suggestions? */
 internal fun KeyboardView.drawForgetConfirm(c: Canvas) {
     val t = theme
     val w = kbWidth

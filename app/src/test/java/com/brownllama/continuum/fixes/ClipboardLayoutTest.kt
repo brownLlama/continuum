@@ -92,7 +92,7 @@ class ClipboardLayoutTest {
         assertFalse(k.view.clipCards.isEmpty())
     }
 
-    /** A finger dragged up the cards from [y0] by [dy], [steps] moves [stepMs] apart, then held still for [restMs] before it lifts. */
+    /** A finger dragged up the cards from [y0] by [dy]. */
     private fun drag(k: Keyboard, y0: Float, dy: Float, steps: Int, stepMs: Long, restMs: Long = 0) {
         val x = k.view.width * 0.25f
         val t = android.os.SystemClock.uptimeMillis()

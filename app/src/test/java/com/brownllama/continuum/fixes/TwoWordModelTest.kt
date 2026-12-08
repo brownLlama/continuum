@@ -15,11 +15,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Random
 
-/**
- * The built-in next-word model after two words (assets/next_words3*.tsv, see TripleModel): read
- * and kept right, it sharpens the one-word model where it knows the two words and changes nothing
- * elsewhere, and the everyday sentences come out right more often with it.
- */
+/** The built-in next-word model after two words (assets/next_words3*.tsv, see TripleModel). */
 class TwoWordModelTest {
     private val layout = KeyLayout.named("qwertz")
     private fun decoder(d: Dictionary) = Decoder(d, UserModel(File.createTempFile("user", ".tsv").also { it.delete() }))

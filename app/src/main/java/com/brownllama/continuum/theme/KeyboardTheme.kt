@@ -5,12 +5,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
 import kotlin.random.Random
 
-/**
- * Colour sets for the keyboard: the fixed [PRESETS], or one built from an app's colour by [fromColor].
- * [accent] colours the shift-on state and zoom highlights, and icons too when [accentIcons].
- * [homeRow] colours the middle letter row (A S D F …) in both modes. [keyFill] backs the keypad
- * keys and the soft pills (suggestion, space bar, active tab) on dark keyboards.
- */
+/** Colour sets for the keyboard: the fixed [PRESETS], or one built from an app's colour by [fromColor]. */
 data class KeyboardTheme(
     val background: Int,
     val text: Int,
@@ -33,10 +28,7 @@ data class KeyboardTheme(
     val bottomRow: Int = text,
     /** The words in the suggestion bar. */
     val suggestion: Int = text,
-    /**
-     * Digits on keys (number mode, the number page, long-press hints, popups; the mini strip stays grey). Set only
-     * by the colourful themes ([combo]): then symbols and popups take their row's colour, and shift and backspace the suggestions'.
-     */
+    /** Digits on keys (number mode, the number page, long-press hints, popups; the mini strip stays grey). */
     val numberRow: Int? = null,
 ) {
     val isLight: Boolean get() = ColorUtils.calculateLuminance(background) > 0.5
@@ -51,10 +43,7 @@ data class KeyboardTheme(
     companion object {
         private fun c(hex: String) = hex.toColorInt()
 
-        /**
-         * The home-row letter colour: [color]'s hue as a soft pastel, light enough to stand out on a
-         * dark keyboard without glaring. White or grey colours have no hue to tint and stay as they are.
-         */
+        /** The home-row letter colour: [color]'s hue as a soft pastel. */
         fun soft(color: Int): Int {
             val hsl = FloatArray(3)
             ColorUtils.colorToHSL(color, hsl)
@@ -62,11 +51,7 @@ data class KeyboardTheme(
             return ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1].coerceIn(0.45f, 0.6f), 0.74f))
         }
 
-        /*
-         * Nord palette (nordtheme.com): Polar Night nord0–3 #2E3440 #3B4252 #434C5E #4C566A,
-         * Snow Storm nord4–6 #D8DEE9 #E5E9F0 #ECEFF4, Frost nord7–10 #8FBCBB #88C0D0 #81A1C1 #5E81AC.
-         * The keyboard for apps without a colour of their own.
-         */
+        /* Nord palette (nordtheme.com): Polar Night nord0–3 #2E3440 #3B4252 #434C5E #4C566A, Snow Storm nord4–6 #D8DEE9 #E5E9F0 #ECEFF4, Frost nord7–10 #8FBCBB #88C0D0 #81A1C1 #5E81AC. */
         val NORD_DARK = KeyboardTheme(
             background = c("#3B4252"), text = c("#ECEFF4"), dim = c("#7B88A1"),
             accent = c("#88C0D0"), onAccent = c("#2E3440"), keyPressed = c("#434C5E"),
@@ -97,8 +82,7 @@ data class KeyboardTheme(
             keyFill = c("#FFFFFF"), homeRow = c("#2F6FDB"),
         )
 
-        // The palettes below follow each theme's published colours (draculatheme.com, gruvbox,
-        // ethanschoonover.com/solarized, catppuccin.com Mocha, Tokyo Night, Atom One Dark).
+        // The palettes below follow each theme's published colours.
         val DRACULA = KeyboardTheme(
             background = c("#282A36"), text = c("#F8F8F2"), dim = c("#8B93BD"),
             accent = c("#BD93F9"), onAccent = c("#282A36"), keyPressed = c("#44475A"),
@@ -148,11 +132,7 @@ data class KeyboardTheme(
             keyFill = c("#2F343F"), homeRow = c("#E5C07B"),
         )
 
-        /**
-         * The fixed themes of Appearance → Theme, by preference value (the `theme_values` array).
-         * "chameleon", the default, isn't here: it takes each app's colour ([AppThemes]); nor is
-         * "random", a [WADA] palette picked anew each time the keyboard opens.
-         */
+        /** The fixed themes of Appearance → Theme, by preference value (the `theme_values` array). */
         val PRESETS: Map<String, KeyboardTheme> by lazy {
             mapOf(
                 "dark" to DARK, "light" to LIGHT, "nord" to NORD_DARK, "nord_light" to NORD_LIGHT,
@@ -162,11 +142,7 @@ data class KeyboardTheme(
             )
         }
 
-        /**
-         * A calm, dark palette built around one brand colour, so each app's keyboard is recognisably
-         * its own without being loud: the background takes the brand's hue, muted and dark; letters are
-         * a soft off-white; the accent and the home row are gentle pastels of the same hue.
-         */
+        /** A calm dark palette built around one brand colour. */
         fun fromColor(brand: Int): KeyboardTheme {
             val hsl = FloatArray(3)
             ColorUtils.colorToHSL(brand, hsl)
@@ -188,14 +164,7 @@ data class KeyboardTheme(
         /** Keeps even the most saturated brand colours from tinting the keyboard too strongly. */
         private const val MAX_BACKGROUND_SATURATION = 0.38f
 
-        /**
-         * A dark keyboard from a three-colour combination, kept to three letter colours so it stays
-         * calm: the [accent] (shift, zoom, icons, the top and bottom letter rows), the [homeRow] (the
-         * middle letters and every number), and for the suggestions a light version of the
-         * [background]'s own colour, turned round the colour wheel if it looks too like the other two.
-         * The background is kept a dark, muted tint, easy on the eyes however bright the book's colour.
-         * Letters off the rows (space, "," "." …) are an off-white with a trace of the background's hue.
-         */
+        /** A dark keyboard from a three-colour combination, kept to three letter colours so it stays calm. */
         fun combo(background: String, accent: String, homeRow: String): KeyboardTheme {
             val hsl = FloatArray(3)
             ColorUtils.colorToHSL(c(background), hsl)
@@ -259,12 +228,7 @@ data class KeyboardTheme(
             return c
         }
 
-        /**
-         * The "Random" theme's palettes: dark keyboards after combinations in Sanzo Wada's
-         * *A Dictionary of Color Combinations* (1933–34). Each names the book's colours it is drawn
-         * from (background · accent · home row); the shades are tuned so the background stays dark
-         * and the accent and home-row letters read clearly on it, rather than copied exactly.
-         */
+        /** The "Random" theme's palettes, after Sanzo Wada's colour combinations. */
         val WADA: List<KeyboardTheme> by lazy {
             listOf(
                 combo("#1C2B3A", "#E8A798", "#E6D47A"), // Prussian Blue · Hermosa Pink · Sulphur Yellow

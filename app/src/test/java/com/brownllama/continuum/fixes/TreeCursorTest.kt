@@ -22,11 +22,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/**
- * The tree in the grass is the switch of the cursor mode: tapped twice on its bottom it turns the mode
- * on, and the keys become a trackpad; tapped twice again (or after a while, or on leaving) it turns off.
- * Its leaves over the keys only show.
- */
+/** The tree in the grass is the switch of the cursor mode. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TreeCursorTest {

@@ -15,10 +15,7 @@ object Prefs {
     const val THEME_CHAMELEON = "chameleon"
     /** A different dark palette (KeyboardTheme.WADA) each time the keyboard opens. */
     const val THEME_RANDOM = "random"
-    /*
-     * Slider defaults sit in the middle of their slider's range (res/xml/prefs_*.xml), so there's
-     * as much room to go up as down. SettingsDefaultsTest checks that the two stay in step.
-     */
+    /* Slider defaults sit in the middle of their slider's range (res/xml/prefs_*.xml), so there's as much room to go up as down. */
 
     /** Keyboard heights in percent of the base size, per mode (settings sliders). */
     const val MINI_HEIGHT = "mini_height"
@@ -47,10 +44,7 @@ object Prefs {
     /** Species keys (Species.key); every one by default. */
     const val ANIMAL_KINDS = "animal_kinds"
 
-    /**
-     * Older versions saved other animals' names ([Species.picked]): saves the ones that took their
-     * place, so the settings list shows them ticked and the keyboard keeps showing the same choice.
-     */
+    /** Older versions saved other animals' names ([Species.picked]). */
     fun migrateAnimals(prefs: SharedPreferences) {
         val saved = prefs.getStringSet(ANIMAL_KINDS, null) ?: return
         if (saved.all { Species.named(it) != null }) return
@@ -67,7 +61,7 @@ object Prefs {
     const val AUTOCAPS = "autocaps"
     const val AUTOCAPS_DEFAULT = false
 
-    /** Swipe detection sliders (see KeyboardView.isSwipe). Speed is in hundredths of dp/ms. */
+    /** Swipe detection sliders (see KeyboardView.isSwipe). */
     const val SWIPE_MIN = "swipe_min_dp"
     const val SWIPE_MIN_DEFAULT = 25
     const val SWIPE_LONG = "swipe_long_dp"
@@ -84,12 +78,7 @@ object Prefs {
     const val VIBRATE_DEFAULT = true
     const val VIBRATE_STRENGTH = "vibrate_strength"
     const val VIBRATE_STRENGTH_DEFAULT = 55
-    /**
-     * Every setting "Reset to defaults" (main menu) clears, so the code's defaults apply again.
-     * Not the KLIPY key, the text shortcuts, the learned words or the remembered mode. "haptics" and "previews" were
-     * switches once (now always off / always on), and "llama" became [ANIMALS]; they are cleared so old values
-     * don't linger.
-     */
+    /** Every setting "Reset to defaults" (main menu) clears, so the code's defaults apply again. */
     val RESETTABLE = listOf(
         THEME, LAYOUT, MINI_HEIGHT, FULL_HEIGHT, BAR_HEIGHT, BOTTOM_SPACE, HIDE_SYSTEM_BUTTONS,
         LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, ANIMAL_ACTS, ANIMAL_CARS, HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,

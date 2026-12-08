@@ -9,13 +9,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import kotlin.math.sqrt
 
-/**
- * Picks the keyboard theme for the app being typed into: a calm, dark palette built from the app's
- * own brand colour (an app without one gets a colour derived from its package name). No two apps
- * share a colour: an app whose keyboard would look too close to one already given out is nudged to
- * the nearest free shade, and that choice is saved ([STORE] preferences) so each app keeps its
- * colour as new apps are installed. Nord Dark is used only when there's no app to go by.
- */
+/** Picks the keyboard theme for the app being typed into. */
 class AppThemes(private val context: Context) {
 
     private val store = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
@@ -97,10 +91,7 @@ class AppThemes(private val context: Context) {
         private const val STORE = "app_colors_v2"
         private val LOCK = Any()
 
-        /**
-         * Keyboards closer than this (see [distance]) count as the same colour. Calm dark palettes leave
-         * little room, and about 6 still looks different side by side while fitting ~100 apps.
-         */
+        /** Keyboards closer than this (see [distance]) count as the same colour. */
         private const val MIN_DISTANCE = 6.0
         /** Greyer brand colours than this have no hue worth keeping; the app gets [fallbackColor]. */
         private const val MIN_BRAND_SATURATION = 0.12f
@@ -113,16 +104,10 @@ class AppThemes(private val context: Context) {
             return ColorUtils.HSLToColor(floatArrayOf(hue, 0.55f, 0.45f))
         }
 
-        /**
-         * What a keyboard looks like at a glance: its background and its home-row letters, both in
-         * CIE Lab (where distance follows how different colours look).
-         */
+        /** What a keyboard looks like at a glance. */
         fun signature(theme: KeyboardTheme): DoubleArray = lab(theme.background) + lab(theme.homeRow)
 
-        /**
-         * How different two keyboards look. The background counts fully; the home-row letters, which
-         * are small but bright and carry most of the hue, count half.
-         */
+        /** How different two keyboards look. */
         fun distance(a: DoubleArray, b: DoubleArray): Double {
             var sum = 0.0
             for (i in 0 until 3) sum += (a[i] - b[i]) * (a[i] - b[i])
@@ -130,11 +115,7 @@ class AppThemes(private val context: Context) {
             return sqrt(sum)
         }
 
-        /**
-         * [brand] if its keyboard is at least [MIN_DISTANCE] from every [taken] one (see [signature]),
-         * else the closest shade (hue, lightness and saturation shifted) that is. When the colour
-         * space is full, the shade farthest from its nearest neighbour.
-         */
+        /** [brand] if its keyboard is at least [MIN_DISTANCE] from every [taken] one. */
         fun distinct(brand: Int, taken: List<DoubleArray>): Int {
             val hsl = FloatArray(3)
             ColorUtils.colorToHSL(brand, hsl)
@@ -152,15 +133,14 @@ class AppThemes(private val context: Context) {
             for (c in candidates) {
                 val look = signature(KeyboardTheme.fromColor(c))
                 val nearest = taken.minOfOrNull { distance(it, look) } ?: Double.MAX_VALUE
-                // Free shades are ranked by how little they move from the brand colour; while
-                // none is free, by how far they get from the nearest taken one.
+                // Free shades are ranked by how little they move from the brand colour.
                 val score = if (nearest >= MIN_DISTANCE) 1000.0 - distance(origin, look) else nearest
                 if (score > bestScore) { bestScore = score; best = c }
             }
             return best
         }
 
-        /** Shifts tried on a brand colour. fromColor compresses lightness, so its steps are wide. */
+        /** Shifts tried on a brand colour. */
         private val HUE_STEPS = listOf(0f) + (1..8).flatMap { listOf(-6f * it, 6f * it) }
         private val LIGHT_STEPS = listOf(0f, -0.15f, 0.15f, -0.3f, 0.3f, -0.45f, 0.45f)
         private val SAT_STEPS = listOf(0f, -0.25f, 0.25f, -0.5f)

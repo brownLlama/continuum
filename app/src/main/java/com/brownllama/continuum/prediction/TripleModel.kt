@@ -5,16 +5,7 @@ import java.io.DataOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 
-/**
- * The next-word model after two words in a row ("on my" → "way", "good night" → "sleep"): for each
- * pair of words it has a row for, the words likelier after both than after the last alone, by how
- * much (ln of the ratio), and how much likelier or less likely all the others are (the row's
- * backoff). It sharpens the one-word model ([Dictionary.context]); where it has no row, that model
- * is used as it is. Words are entries of the dictionary it was read for; the start of a sentence
- * is entry -1 ("<s> i": after a sentence that begins with "I").
- *
- * Read from `next_words3.tsv` (see [read]); [Dictionary.load] keeps a binary copy like its own.
- */
+/** The next-word model after two words in a row ("on my" → "way", "good night" → "sleep"). */
 class TripleModel private constructor(
     /** The rows' two words, packed by [pack], ascending. */
     private val rows: LongArray,
@@ -64,11 +55,7 @@ class TripleModel private constructor(
 
         private fun pack(first: Int, second: Int): Long = ((first + 1).toLong() shl 32) or second.toLong()
 
-        /**
-         * Reads `w1 w2<TAB>backoff<TAB>w3 ratio w3 ratio …` rows (keys; "<s>" as w1 for the start of a
-         * sentence; "#" lines are comments) for [dict]'s entries. Rows or followers with words it
-         * doesn't have are left out.
-         */
+        /** Reads `w1 w2<TAB>backoff<TAB>w3 ratio w3 ratio …` rows. */
         fun read(input: InputStream, dict: Dictionary): TripleModel {
             class Row(val key: Long, val backoff: Float, val followers: IntArray, val ratios: ByteArray)
             val out = ArrayList<Row>()

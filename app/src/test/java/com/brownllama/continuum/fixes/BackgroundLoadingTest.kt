@@ -13,10 +13,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * The learned words and the emoji counts read in the background behave exactly as when read at
- * once: whatever is asked first waits for the file, and nothing learned meanwhile is lost.
- */
+/** The learned words and the emoji counts read in the background behave exactly as when read at once. */
 class BackgroundLoadingTest {
     @get:Rule val tmp = TemporaryFolder()
 

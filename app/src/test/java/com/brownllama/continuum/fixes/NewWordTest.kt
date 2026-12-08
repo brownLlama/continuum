@@ -16,11 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/**
- * A new word (one the word list lacks) typed once comes back as the default when the taps fit it
- * far better than any real word, in either mode, while a typo kept once doesn't take over the
- * word it was a typo of.
- */
+/** A new word typed once comes back as the default when the taps fit it far better. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class NewWordTest {

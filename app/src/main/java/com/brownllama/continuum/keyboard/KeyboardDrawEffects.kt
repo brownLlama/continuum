@@ -13,11 +13,7 @@ import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Light under touches on mini mode's row ("designed for big fingers"), as a smooth column:
- * brightest over the finger, falling off over about two letters to
- * each side, across the symbol strip and the letters.
- */
+/** Light under touches on mini mode's row ("designed for big fingers"), as a smooth column. */
 internal fun KeyboardView.drawGlows(c: Canvas) {
     if (glows.isEmpty()) return
     val now = SystemClock.uptimeMillis()
@@ -48,10 +44,7 @@ internal fun KeyboardView.drawGlows(c: Canvas) {
     if (glows.isNotEmpty() && animating) postInvalidateOnAnimation()
 }
 
-/**
- * The glow's bell curve in the theme's text colour, centred on x = 0 (drawn translated to each
- * finger; the paint's alpha fades it). Built once per colour and width rather than every frame.
- */
+/** The glow's bell curve in the theme's text colour. */
 internal fun KeyboardView.glowShader(half: Float): Shader {
     val color = theme.text
     glowCache?.takeIf { glowColor == color && glowHalf == half }?.let { return it }
@@ -141,10 +134,7 @@ internal fun KeyboardView.drawPreviews(c: Canvas) {
     }
 }
 
-/**
- * The zoom: a popup above the keyboard (symbols over big letters) joined to the five
- * magnified slots by a funnel, with a light beam from the chosen letter down to the finger.
- */
+/** The zoom: a popup above the keyboard (symbols over big letters) joined to the five magnified slots by a funnel. */
 internal fun KeyboardView.drawZoom(c: Canvas) {
     val z = zoom ?: return
     popIn(c, z.openedAt, slotCenter(z.slot), letterRect.top) { drawZoomPopup(c, z) }
@@ -238,10 +228,7 @@ internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
     }
 }
 
-/**
- * Shift's hold menu: [settings | switch keyboard], one square cell each, above the key (for the
- * bar's shift, in the space over the keyboard). The first cell sits over shift itself.
- */
+/** Shift's hold menu: [settings | switch keyboard]. */
 internal fun KeyboardView.shiftMenuRect(k: Key, out: RectF) {
     val s = max(dpu(48f), k.rect.height() * 1.1f)
     val w = s * SHIFT_MENU.size

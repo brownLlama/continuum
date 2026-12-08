@@ -40,15 +40,7 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 
-/**
- * The app's launcher screen. On top: a setup card (only until Continuum is the current keyboard)
- * and a field to try the keyboard. Below: a short menu (res/xml/prefs_root.xml) whose rows open
- * one page each (Appearance, Size & position, Typing, Gestures, Text shortcuts, GIFs, Typing
- * statistics, Guide) and
- * Reset to defaults.
- *
- * The keyboard service reads the same SharedPreferences and updates live as they change.
- */
+/** The app's launcher screen. */
 class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     private lateinit var toolbar: MaterialToolbar
@@ -82,10 +74,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
     /** Where it is noted that photo access was asked for once (shared with the keyboard's screenshot mark). */
     private fun screenshotsStore() = getSharedPreferences("screenshots", MODE_PRIVATE)
 
-    /**
-     * "Screenshots in clipboard" is on by default but needs photo access, which only an app screen
-     * can ask for: the first time the app opens with it on, it explains why and asks.
-     */
+    /** "Screenshots in clipboard" is on by default but needs photo access, which only an app screen can ask for. */
     private fun offerScreenshots() {
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
         if (!prefs.getBoolean(Prefs.CLIPBOARD, Prefs.CLIPBOARD_DEFAULT) ||
@@ -100,10 +89,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             .show()
     }
 
-    /**
-     * Asks Android for photo access. Once it was refused for good (Android stops asking), the app's
-     * system page opens instead, where it can still be given.
-     */
+    /** Asks Android for photo access. */
     fun askForScreenshots() {
         val refusedForGood = screenshotsStore().getBoolean(ASKED, false) &&
             !shouldShowRequestPermissionRationale(SCREENSHOT_PERMISSION)
@@ -361,10 +347,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             findPreference<Preference>("shortcut_add")?.isVisible = used.length < Prefs.SHORTCUT_KEYS.length
         }
 
-        /**
-         * Adds a shortcut ([current] null) or edits the one saved for [current]. Save is enabled once
-         * the key is free (or [current]) and the text isn't empty; changing the key moves the shortcut.
-         */
+        /** Adds a shortcut ([current] null) or edits the one saved for [current]. */
         private fun editShortcut(current: Char?) {
             val view = layoutInflater.inflate(R.layout.dialog_shortcut, null)
             val keyLayout = view.findViewById<TextInputLayout>(R.id.key_layout)
@@ -430,10 +413,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 .show()
         }
 
-        /**
-         * Rows without an icon don't reserve space for one, so their titles line up with the edge;
-         * icons take the accent colour.
-         */
+        /** Rows without an icon don't reserve space for one, so their titles line up with the edge. */
         private fun alignTitles(group: PreferenceGroup) {
             val accent = MaterialColors.getColor(requireContext(), androidx.appcompat.R.attr.colorPrimary, 0)
             for (i in 0 until group.preferenceCount) {

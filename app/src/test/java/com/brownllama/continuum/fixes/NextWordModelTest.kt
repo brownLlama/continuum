@@ -13,11 +13,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Random
 
-/**
- * The next-word model (assets/next_words.tsv) as the app loads it: the file is sound, it settles
- * taps that fit two words the way the word before suggests, typing everyday sentences gets better
- * with it, and without a previous word nothing changes.
- */
+/** The next-word model (assets/next_words.tsv) as the app loads it. */
 class NextWordModelTest {
     private val layout = KeyLayout.QWERTZ
     private fun decoder(d: Dictionary = WITH) = Decoder(d, UserModel(File.createTempFile("user", ".tsv").also { it.delete() }))
@@ -38,8 +34,7 @@ class NextWordModelTest {
                 assertTrue("$prev $next", lift > 0f && lift < 16f)
             }
         }
-        // Contractions Google keeps whole ("don't") or splits ("I 'm") are both there, and the
-        // French "dont il" is not.
+        // Contractions Google keeps whole ("don't") or splits ("I 'm") are both there, and the French "dont il" is not.
         assertTrue(rows.getValue("dont").next.any { it.first == "know" })
         assertTrue(rows.getValue("im").next.any { it.first == "going" })
         assertFalse(rows.getValue("dont").next.any { it.first == "il" })

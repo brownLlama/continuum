@@ -11,20 +11,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * The keyboard service going by the text before the cursor, and typing two words for taps that
- * missed the space between them.
- */
+/** The keyboard service going by the text before the cursor, and typing two words for taps that missed the space between them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class TypingContextTest {
     private val full = mapOf(Prefs.MODE to "full", Prefs.AUTOCORRECT to true, Prefs.LAYOUT to "qwerty")
 
-    /**
-     * Types "purple giraffe" twice, so "giraffe" is what the user types after "purple". (Real words:
-     * full mode types them as tapped. A used word may show further along the bar anywhere, so the
-     * tests look at the bar's first word.)
-     */
+    /** Types "purple giraffe" twice, so "giraffe" is what the user types after "purple". */
     private fun teachPair(k: Keyboard) {
         k.focus()
         repeat(2) {

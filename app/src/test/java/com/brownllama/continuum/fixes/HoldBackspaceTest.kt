@@ -34,8 +34,7 @@ class HoldBackspaceTest {
 
     private fun wordsLeft(k: Keyboard) = k.text.split(' ').count { it.isNotEmpty() }
 
-    // A tap's one letter goes to the app as a key event, which the test's field doesn't see; what
-    // is checked here is that it deletes no word, then or later.
+    // A tap's one letter goes to the app as a key event, which the test's field doesn't see.
     @Test fun `a tap deletes no whole word`() {
         val k = keyboard()
         backspaceEvent(k, MotionEvent.ACTION_DOWN)

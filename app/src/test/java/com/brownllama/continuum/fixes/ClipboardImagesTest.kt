@@ -92,7 +92,7 @@ class ClipboardImagesTest {
         val p = picture(h)
         h.addImage(p, 1)
         h.add("text")
-        h.remove(1)
+        assertTrue(h.removeImage(1))
         assertEquals(listOf("text"), h.clips().map { it.text })
         assertFalse(p.exists())
     }

@@ -17,10 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/**
- * English and German: each has its own word list and its own learned words (what is typed in one is
- * never learned in, or offered by, the other), and a swipe up and left switches between them.
- */
+/** English and German: each has its own word list and its own learned words. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class LanguageTest {

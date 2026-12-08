@@ -8,10 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * Backspace inside a word takes the last letter off the word as it is shown, and space keeps
- * what is left: "themes" becomes "theme", not whatever else the remaining taps could be ("their").
- */
+/** Backspace inside a word takes the last letter off the word as it is shown, and space keeps what is left. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class BackspaceInWordTest {

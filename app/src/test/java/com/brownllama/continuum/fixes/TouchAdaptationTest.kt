@@ -13,11 +13,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Random
 
-/**
- * The decoder with a touch model, on the app's own word list and simulated typists: a typist whose
- * taps land off the key centres is read better once the model has learned from their kept words,
- * and one whose taps don't is read no worse.
- */
+/** The decoder with a touch model, on the app's own word list and simulated typists. */
 class TouchAdaptationTest {
     private val layout = KeyLayout.QWERTZ
 

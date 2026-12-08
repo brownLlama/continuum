@@ -22,20 +22,11 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 import kotlin.random.Random
 
-/**
- * The flowers in the grass and the animals that eat them: flowers grow inside the grass and apart,
- * an animal on the grass stops with its mouth on each flower it reaches, lowers its head and eats it
- * bite by bite, then walks on; eaten flowers grow back elsewhere. Some stretches of grass stand in
- * front of a passing animal.
- */
+/** The flowers in the grass and the animals that eat them. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class MeadowTest {
-    /**
-     * A canvas to draw a visit on. Robolectric's canvas keeps a record of everything drawn on it, so
-     * each visit gets its own, and visits step 50 ms at a time (as in AnimalsTest): a whole test on one
-     * canvas in 20 ms steps drew over three million rectangles and ran out of memory.
-     */
+    /** A canvas to draw a visit on. */
     private fun canvas() = Canvas(Bitmap.createBitmap(1080, 400, Bitmap.Config.ARGB_8888))
 
     /** Grass 180 × 15 pixels, the animals' feet 3 up: a phone's default grass. */

@@ -7,7 +7,7 @@ import com.brownllama.continuum.Loading
 import java.io.File
 import java.util.concurrent.Executor
 
-/** One tab of the emoji panel. [id] picks the tab icon (see KeyIcons.emojiTab). */
+/** One tab of the emoji panel. */
 class EmojiGroup(val id: String, val emoji: List<String>)
 
 object Emoji {
@@ -22,10 +22,7 @@ object Emoji {
 
     @Volatile private var cached: List<EmojiGroup>? = null
 
-    /**
-     * The groups from `assets/emoji.tsv` (built by tools/make_emoji_asset.py from Unicode's
-     * emoji-test.txt), minus emoji the phone's font can't draw. Loaded once per process.
-     */
+    /** The groups from `assets/emoji.tsv` (built by tools/make_emoji_asset.py from Unicode's emoji-test.txt). */
     fun groups(context: Context): List<EmojiGroup> = cached ?: synchronized(this) {
         cached ?: load(context).also { cached = it }
     }
@@ -45,11 +42,7 @@ object Emoji {
     }
 }
 
-/**
- * How often each emoji was picked from the panel, for the "frequently used" tab. With an [io]
- * executor the file is read and written in the background (the keyboard passes one); without it,
- * at once.
- */
+/** How often each emoji was picked from the panel, for the "frequently used" tab. */
 class EmojiHistory(private val file: File, private val io: Executor? = null) {
     private val counts = LinkedHashMap<String, Int>()
 

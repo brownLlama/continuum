@@ -8,11 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * The words the user starts messages with are learned there ("ok", which books write "okay", so
- * the next-word model reads those taps as "I'm"): once fixed a couple of times it is typed, and
- * offered as a prediction in an empty field.
- */
+/** The words the user starts messages with are learned there. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class StartWordsTest {

@@ -21,11 +21,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/**
- * Runs the GIF panel for the IME: fetches pages from KLIPY, downloads and decodes previews into
- * the view's tiles, and downloads the file to send. Network work happens on a small thread pool;
- * results are applied on the main thread, and answers to an older search are dropped.
- */
+/** Runs the GIF panel for the IME. */
 class GifFeed(private val context: Context, private val prefs: SharedPreferences) {
     var view: KeyboardView? = null
     /** Up to three downloads at once; idle threads end after a while, so nothing runs between searches. */
@@ -50,12 +46,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         pruneCache()
     }
 
-    /**
-     * Keeps the cache small: previews and sent GIFs are only needed for a while. Files older than
-     * [CACHE_MS] go; if what is left is still over [MAX_CACHE_BYTES], the oldest of it goes too,
-     * except files touched in the last [RECENT_MS] (one may be on its way to an app right now).
-     * Runs when the keyboard starts and, at most every [PRUNE_EVERY_MS], when the GIFs are let go.
-     */
+    /** Keeps the cache small: previews and sent GIFs are only needed for a while. */
     private fun pruneCache() {
         prunedAt = System.currentTimeMillis()
         background { prune(dir, System.currentTimeMillis()) }
@@ -72,10 +63,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         return KlipyClient(key, customer, Locale.getDefault().country.lowercase())
     }
 
-    /**
-     * Starts a new search; an empty [q] shows trending GIFs. A [live] search (while typing) is skipped
-     * if the query hasn't changed, and keeps the GIFs shown until the new ones arrive.
-     */
+    /** Starts a new search; an empty [q] shows trending GIFs. */
     fun search(q: String, live: Boolean = false) {
         if (live && q.trim() == query) return
         val keepShown = live && gifs.isNotEmpty()
@@ -152,10 +140,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
 
     private fun safe(slug: String) = slug.replace(UNSAFE, "_").take(80).ifEmpty { "gif" }
 
-    /**
-     * An animated drawable (Android 9+), or the first frame on older versions. Oversized images are
-     * decoded at a reduced size, so a huge or malformed file can't exhaust the keyboard's memory.
-     */
+    /** An animated drawable (Android 9+), or the first frame on older versions. */
     private fun decode(file: File): Drawable? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val source = ImageDecoder.createSource(file)
@@ -178,10 +163,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         return sample
     }
 
-    /**
-     * Forgets the loaded GIFs (the view drops their images too), to give memory back. The next time
-     * the panel opens it searches again; previews are still cached on disk for a day.
-     */
+    /** Forgets the loaded GIFs (the view drops their images too), to give memory back. */
     fun release() {
         generation++
         loading = false

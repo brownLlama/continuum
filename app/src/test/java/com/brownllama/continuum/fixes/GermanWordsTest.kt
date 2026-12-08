@@ -12,10 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/**
- * A word with German letters ("münchen", typed with the held-key ü) is learned under its base
- * letters, so mini mode, which has no ü, types it from the taps of "munchen", spelled as typed.
- */
+/** A word with German letters ("münchen", typed with the held-key ü) is learned under its base letters. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class GermanWordsTest {

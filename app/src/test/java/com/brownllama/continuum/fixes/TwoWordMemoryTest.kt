@@ -14,10 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
-/**
- * What the user typed after two words in a row ("go home" → "now", "at home" → "today"): learned,
- * predicted, taken back with the word, kept in the file, and forgotten with it.
- */
+/** What the user typed after two words in a row ("go home" → "now", "at home" → "today"). */
 @RunWith(RobolectricTestRunner::class)
 class TwoWordMemoryTest {
     private fun file() = File.createTempFile("user", ".tsv").also { it.delete() }

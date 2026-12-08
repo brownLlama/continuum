@@ -17,10 +17,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * The clipboard panel: its title in the bar, then the cards (see [layoutClipCards]): the text, or
- * the whole picture, the one under a resting finger highlighted. A hint shows while it's empty.
- */
+/** The clipboard panel: its title in the bar, then the cards (see [layoutClipCards]). */
 internal fun KeyboardView.drawClipboard(c: Canvas) {
     val t = theme
     text.textAlign = Paint.Align.LEFT
@@ -63,10 +60,7 @@ internal fun KeyboardView.drawClipboard(c: Canvas) {
     }
 }
 
-/**
- * A copied picture on its card ([tmp]), whole: the card has its shape, so it fills it inside a thin
- * edge (which shows the card's highlight); one taller than a card may be is shown smaller, centred.
- */
+/** A copied picture on its card ([tmp]), whole. */
 private fun KeyboardView.drawClipImage(c: Canvas, image: Bitmap, radius: Float) {
     val edge = dpu(3f)
     tmp.inset(edge, edge)
@@ -112,10 +106,7 @@ internal fun KeyboardView.drawEmojiGrid(c: Canvas) = c.withClip(emojiRect) {
     }
 }
 
-/**
- * The GIF grid: rounded tiles in [GIF_COLUMNS] columns (one sideways row while searching), each
- * GIF scaled to fill its tile. Only visible GIFs animate. Without tiles, [gifMessage] is shown instead.
- */
+/** The GIF grid: rounded tiles in [GIF_COLUMNS] columns (one sideways row while searching), each GIF scaled to fill its tile. */
 internal fun KeyboardView.drawGifGrid(c: Canvas) = c.withClip(gifRect) {
     val t = theme
     if (gifTiles.isEmpty()) {

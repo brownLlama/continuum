@@ -6,20 +6,10 @@ import android.view.accessibility.AccessibilityManager
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 
-/**
- * One thing on the keyboard a screen reader can land on: where it is (view pixels), what it is
- * called, and what activating it (a double tap in TalkBack) does.
- */
+/** One thing on the keyboard a screen reader can land on. */
 internal class AccessNode(val bounds: Rect, val label: String, val activate: () -> Unit)
 
-/**
- * Lets screen readers (TalkBack) see [KeyboardView], which draws everything itself and so has no
- * child views to describe: each key, suggestion and grid cell is offered as a virtual view with a
- * name and a click.
- *
- * The view lists what it shows now through [nodes]; the list is read again after [changed].
- * Nothing here runs unless an accessibility service is on.
- */
+/** Lets screen readers (TalkBack) see [KeyboardView], which draws everything itself and so has no child views to describe. */
 internal class KeyboardAccessibility(
     private val view: KeyboardView,
     private val nodes: () -> List<AccessNode>,

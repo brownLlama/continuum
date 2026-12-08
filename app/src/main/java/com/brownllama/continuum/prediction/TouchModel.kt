@@ -8,48 +8,10 @@ import java.util.Locale
 import java.util.concurrent.Executor
 import kotlin.math.sqrt
 
-/**
- * Where this user's taps land: for each letter, how far from its key's centre they usually are.
- * The decoder ([Decoder.touch]) then expects each letter where the user actually puts it.
- *
- * It learns from words the user kept ([learn]): every tap of such a word was meant for its letter.
- * Words whose taps don't fit their letters (a typo that was corrected, a slip) are left out whole,
- * so a correction can't teach that a letter is somewhere it isn't. It also learns from letters
- * the user fixed ([learnTap]): a tap deleted and typed again was meant for the letter typed in
- * its place. Those matter most when the learned offsets have gone wrong (a big change of grip):
- * words are then rarely read right, and without the fixes it would hardly learn anything new.
- * A tap counts if it fits where its letter is expected now or the key's centre, so a model that
- * went wrong can still find its way back. An offset is learned in two
- * parts: where taps land on the whole (one thumb's reach, landing low), from every tap, and each
- * letter's own difference from that, which needs [PRIOR_LETTER] taps of the letter before it
- * counts half. Only the latest taps count ([MAX_ALL_N], [MAX_LETTER_N]), so it follows a change of
- * grip, and offsets stay within [MAX_OFFSET], so a few odd taps can't move a letter far.
- *
- * How widely taps scatter is not learned: measured on simulated typists, a spread learned from a
- * precise typist kept a sloppier one (typing while walking, someone else) worse off than the
- * default for hundreds of words, because only words that were read right are learned from.
- *
- * Mini mode also learns how high each keyboard row's taps land ([Shape.rowY]): the letters are
- * drawn staggered by row, and a user who aims at them says with each tap which row it was for
- * (Q, A and Y share a slot column and differ only in height). The rows start at the overall
- * average height and only move apart as the user's taps show they do ([PRIOR_ROW] taps of a row
- * before its own average counts half), so a user who taps the middle of the row whatever the
- * letter gets no difference between the rows, and the height changes nothing for them. Measured on
- * simulated typists (noise 0.8 slots): one aiming with a scatter of 0.6 rows went from 95.0% to
- * 96.9% of words right, 1.0 rows to 95.8%; one not aiming stayed at 95.0%.
- *
- * Kept separately per layout and mode (a mini-mode slot and a full-mode key are different
- * things), in [file]: app-private, excluded from backups. With [io], the file is read and
- * written in the background. Internally offsets are in units of the decoder's default spread
- * ([Decoder.sigmaX]), so the same bounds apply to both modes; [Shape] gives them in slots or keys.
- */
+/** Where this user's taps land: for each letter, how far from its key's centre they usually are. */
 class TouchModel(private val file: File, private val io: Executor? = null) {
 
-    /**
-     * How far each letter's taps land from its key's centre, by letter code: across ([dx]) and down
-     * ([dy], full mode). Mini mode: [rowY] is where each keyboard row's taps land in height (in rows
-     * of the stagger, see [Tap.y]), with [rowSpread] their scatter; null until enough is known.
-     */
+    /** How far each letter's taps land from its key's centre, by letter code: across ([dx]) and down ([dy], full mode). */
     class Shape(val dx: FloatArray, val dy: FloatArray, val rowY: FloatArray? = null, val rowSpread: Float = 1f)
 
     /** A running mean of where taps landed, over about the latest [n] of them. */
@@ -103,14 +65,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         return g.shape ?: build(g, mode).also { g.shape = it }
     }
 
-    /**
-     * The user kept the word with letters-only [key], typed with [taps] on [layout] in [mode].
-     * Each tap counts for its letter, unless it was picked exactly (zoom, a screen reader), which
-     * says nothing about where the finger lands. Returns whether the word was used: not when it
-     * has fewer than [MIN_TAPS] such taps, its letters don't match the taps one for one (a
-     * completion, a correction that added or dropped a letter), or any tap lies further than
-     * [OUTLIER] default spreads from where its letter is expected.
-     */
+    /** The user kept the word with letters-only [key], typed with [taps] on [layout] in [mode]. */
     fun learn(layout: KeyLayout, mode: Mode, taps: List<Tap>, key: String): Boolean {
         loading.await()
         if (taps.size != key.length || key.any { it !in 'a'..'z' }) return false
@@ -132,11 +87,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         return true
     }
 
-    /**
-     * The user deleted [tap] and typed [letter] in its place: it was meant for [letter]. Returns
-     * whether it was used: not if it was picked exactly, or lies too far from [letter] (deleting
-     * and typing something else, rather than fixing one letter).
-     */
+    /** The user deleted [tap] and typed [letter] in its place: it was meant for [letter]. */
     fun learnTap(layout: KeyLayout, mode: Mode, tap: Tap, letter: Char): Boolean {
         loading.await()
         if (tap.exact >= 0 || letter !in 'a'..'z') return false
@@ -154,10 +105,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         if (tap.y.isFinite()) group.rows[layout.rowOf[c]].add(tap.y)
     }
 
-    /**
-     * Where [tap] landed from letter [c]'s key centre, in default spreads, into [out]; false if it
-     * is further than [OUTLIER] both from there and from where the letter is expected [now].
-     */
+    /** Where [tap] landed from letter [c]'s key centre, in default spreads, into [out]. */
     private fun residual(layout: KeyLayout, mode: Mode, tap: Tap, c: Int, now: Shape?, out: FloatArray): Boolean {
         val sx = Decoder.sigmaX(mode)
         val sy = Decoder.sigmaY(mode)
@@ -239,11 +187,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         }
     }
 
-    /**
-     * The learned offsets as the decoder uses them: where taps land on the whole, weighed by how
-     * many taps that rests on, plus each letter's own difference from it, weighed by the
-     * letter's taps, within [MAX_OFFSET].
-     */
+    /** The learned offsets as the decoder uses them. */
     private fun build(g: Group, mode: Mode): Shape {
         val sx = Decoder.sigmaX(mode)
         val sy = Decoder.sigmaY(mode)
@@ -276,29 +220,17 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
     companion object {
         /** Words with fewer taps that say where a finger landed aren't used. */
         const val MIN_TAPS = 2
-        /**
-         * A tap further than this many default spreads from its letter (from where it is expected
-         * now and from the key's centre) means the word doesn't fit its taps.
-         */
+        /** A tap further than this many default spreads from its letter. */
         const val OUTLIER = 2.2f
         /** Taps in all before the shared offset counts half; only about the latest [MAX_ALL_N] count. */
         const val PRIOR_ALL = 20f
         const val MAX_ALL_N = 200f
-        /**
-         * Taps of a letter before its own difference from the shared offset counts half; only about
-         * the latest [MAX_LETTER_N] count. Tuned on simulated typists: a weaker prior (12) made
-         * offsets noisy enough to cost a typist who hits the centres a point.
-         */
+        /** Taps of a letter before its own difference from the shared offset counts half. */
         const val PRIOR_LETTER = 30f
         const val MAX_LETTER_N = 60f
         /** How far a letter may move, in default spreads (about one slot in mini mode, 0.4 keys in full). */
         const val MAX_OFFSET = 0.75f
-        /**
-         * Mini mode heights: taps of a row before its own average height counts half, about how many
-         * latest taps count, and how many taps in all before heights are used. The scatter of the
-         * taps that were learned from (words read right) is widened by [ROW_SPREAD_FACTOR], as those
-         * are the taps that fit best, and is never taken below [MIN_ROW_SPREAD] rows.
-         */
+        /** Mini mode heights: taps of a row before its own average height counts half. */
         const val PRIOR_ROW = 40f
         const val MAX_ROW_N = 400f
         const val MIN_ROW_TAPS = 10f

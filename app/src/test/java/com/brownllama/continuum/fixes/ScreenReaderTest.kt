@@ -23,10 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/**
- * What the keyboard offers a screen reader (its named, clickable nodes) in each mode and panel,
- * and that every mode and panel still draws.
- */
+/** What the keyboard offers a screen reader. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ScreenReaderTest {

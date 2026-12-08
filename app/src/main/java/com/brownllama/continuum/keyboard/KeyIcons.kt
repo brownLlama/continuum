@@ -8,11 +8,7 @@ import android.graphics.Typeface
 import android.view.inputmethod.EditorInfo
 import kotlin.math.max
 
-/**
- * The keyboard's line icons (shift, ⌫, enter, the emoji tabs, ☺ …), drawn as paths so they take
- * the theme's colours and scale with the keys. Each is centred on (cx, cy) and sized by [s], about
- * half its width. [KeyboardView] decides where they go and in which colour.
- */
+/** The keyboard's line icons (shift, ⌫, enter, the emoji tabs, ☺ …). */
 class KeyIcons(private val density: Float, fonts: KeyFonts) {
 
     private val regular = fonts.regular

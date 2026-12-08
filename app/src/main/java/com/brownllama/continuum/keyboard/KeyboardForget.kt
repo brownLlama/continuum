@@ -30,7 +30,7 @@ private const val AURORA_EDGE = 0xFFC2E6A6.toInt()
 /** The pines against the sky: darker than the night. */
 private const val PINES = 0xFF1C2028.toInt()
 
-/** The bin, in the animals' pixel art: lid shut, and lid flipped open (with a word over it). Outlined like them. */
+/** The bin, in the animals' pixel art: lid shut, and lid flipped open (with a word over it). */
 private val BIN_BODY = listOf(
     "..glgdglgd..",
     "..glgdglgd..",
@@ -57,12 +57,7 @@ private val BIN_OVER_COLORS = mapOf(
     'g' to FROST_3, 'l' to FROST_1, 'd' to FROST_2, '#' to PINES,
 )
 
-/**
- * A suggestion was held ([FORGET_HOLD_MS]): night falls over the keyboard with the northern lights
- * over a pine forest, a bin stands in its middle, and [word] follows finger [p]. Let go with it over the bin and
- * it is removed for good ([forgetDrop]); anywhere else and nothing happens, so a tap can never
- * remove a word.
- */
+/** A suggestion was held ([FORGET_HOLD_MS]). */
 internal fun KeyboardView.startForgetDrag(p: Pointer, word: String) {
     forgetWord = word
     forgetPointer = p
@@ -136,13 +131,7 @@ private fun KeyboardView.drawArt(c: Canvas, art: List<String>, colors: Map<Char,
     }
 }
 
-/**
- * While a word is dragged, over the whole keyboard, bar and all, quiet and in Nord's colours: the
- * night sky with a few stars, one soft band of northern lights drifting slowly across it, a pine
- * forest dark along the bottom, and the bin in the middle (lid open and frost blue with the word
- * over it). The word rides on a scrap of paper above the finger. Dropped in, the paper shrinks into
- * the bin, the lid shuts, and the night lifts.
- */
+/** While a word is dragged, over the whole keyboard, bar and all, quiet and in Nord's colours. */
 internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     val now = SystemClock.uptimeMillis()
     val dragging = forgetWord
@@ -159,8 +148,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     val bottom = grassBottom
     val u = spritePx
 
-    // The sky and the forest span the whole screen, a one-handed keyboard's garden too (drawn from
-    // the screen's left edge; the bin and the word, below, keep to the keyboard).
+    // The sky and the forest span the whole screen.
     c.translate(-kbLeft, 0f)
     // The night sky, over everything: bar, keys and grass.
     fill.shader = LinearGradient(0f, 0f, 0f, bottom, NIGHT_0, NIGHT_3, Shader.TileMode.CLAMP)
@@ -180,8 +168,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
         intArrayOf(0x00000000, ColorUtils.setAlphaComponent(AURORA_GREEN, (34 * shown).toInt()), 0x00000000), null, Shader.TileMode.CLAMP)
     c.drawRect(0f, haze - bottom * 0.4f, w, haze + bottom * 0.12f, fill)
     fill.shader = null
-    // The northern lights: a curtain folding gently across the sky. Its lower edge is bright green;
-    // thin rays rise from it, fading up through frost into a faint violet; the rays brighten and dim slowly.
+    // The northern lights: a curtain folding gently across the sky.
     val t = now / 1000.0
     val cols = (w / u).toInt() + 1
     val steps = 12
