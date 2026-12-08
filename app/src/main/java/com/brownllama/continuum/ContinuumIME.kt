@@ -199,6 +199,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var capsAllowed = true
     /** The field takes an email address (full mode then has "@" in place of ","). */
     internal var emailField = false
+    /** Web address or email field: the empty bar offers [URL_BAR] / [EMAIL_BAR] (see [showPredictions]). */
+    internal var addressBar: List<String> = emptyList()
+    /** The bar shows [addressBar]. */
+    internal var addressBarShown = false
 
     // ---- the word being typed -------------------------------------------------------------
 
@@ -453,6 +457,11 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         val password = isPassword(info)
         val address = cls == InputType.TYPE_CLASS_TEXT && variation in ADDRESS_VARIATIONS
         emailField = cls == InputType.TYPE_CLASS_TEXT && variation in EMAIL_VARIATIONS
+        addressBar = when {
+            emailField -> EMAIL_BAR
+            address -> URL_BAR
+            else -> emptyList()
+        }
         val numeric = isNumeric(info)
 
         predict = !(password || numeric)

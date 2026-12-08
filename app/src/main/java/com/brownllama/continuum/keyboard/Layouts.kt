@@ -75,7 +75,7 @@ object Layouts {
      */
     val MINI_STRIP = listOf(
         CLIPBOARD_SLOT, "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "'", "-", ":", "\"", "(",
-        ")", "@", "/", "#", "&", "_", ";", "|", "∞", EMOJI_SLOT,
+        ")", "@", "/", "#", "&", "_", ";", "€", "∞", EMOJI_SLOT,
     )
     const val EMOJI_SLOT = "☺"
     /** Drawn as a clipboard icon (see KeyIcons.clipboard). */
@@ -83,11 +83,11 @@ object Layouts {
 
     /**
      * Mini number mode: symbol strip (one per slot, clipboard first, emoji last, most used first)
-     * over a row of big digits. It has only symbols the letters' [MINI_STRIP] doesn't, so the two
-     * together hold them all.
+     * over a row of big digits. Besides "€" (money goes with numbers) it has only symbols the
+     * letters' [MINI_STRIP] doesn't, so the two together hold them all.
      */
     val MINI_NUMBER_STRIP = listOf(
-        CLIPBOARD_SLOT, "€", "%", "*", "+", "=", "$", "°", "…", "•", "×", "÷", "½", "<", ">",
+        CLIPBOARD_SLOT, "€", "%", "*", "+", "=", "$", "°", "|", "•", "×", "÷", "½", "<", ">",
         "[", "]", "≈", "≠", "~", "{", "}", "^", "\\", "`", EMOJI_SLOT,
     )
     /** Mini number mode's big keys: the digits, then what numbers need: decimals (3.50, 3,50) and times (14:30). */
