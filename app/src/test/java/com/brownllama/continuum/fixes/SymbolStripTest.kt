@@ -22,8 +22,8 @@ class SymbolStripTest {
         for (s in strips) for (p in listOf(".", ",", "?", "!")) assertTrue("$p left out", p !in s)
     }
 
-    @Test fun `number mode's strip only has symbols the letters' strip doesn't`() {
-        val shared = Layouts.MINI_NUMBER_STRIP.drop(1).dropLast(1).filter { it in Layouts.MINI_STRIP }
+    @Test fun `number mode's strip only has symbols the letters' strip doesn't, but for the euro`() {
+        val shared = Layouts.MINI_NUMBER_STRIP.drop(1).dropLast(1).filter { it in Layouts.MINI_STRIP && it != "€" }
         assertTrue("both strips have $shared", shared.isEmpty())
         assertTrue(Layouts.MINI_NUMBER_STRIP.none { it.length == 1 && it[0].isDigit() })
     }

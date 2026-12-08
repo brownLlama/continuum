@@ -86,7 +86,8 @@ All 26 letters in **one staggered row** (QWERTZ by default: `Q A Y W S X …`, o
 
 - **Zoom for exact letters.** Hold on the row to magnify five letters, slide to the one you want and lift. Slide up instead to pick a number or symbol.
 - **Space types the best guess.** The middle of the suggestion bar is the word space will type; the others are one tap away.
-- **Double space** types a full stop, and the bar then offers `/ : ! ? , .` to swap it for, all in view. So the symbol strip leaves them out and holds the digits and the most used symbols instead (`' - : " ( ) @ / # & _ ; | ∞`); swipe down for number mode, with the rest of the symbols over big keys for `1`–`0 . , :`.
+- **Double space** types a full stop, and the bar then offers `/ : ! ? , .` to swap it for, all in view. So the symbol strip leaves them out and holds the digits and the most used symbols instead (`' - : " ( ) @ / # & _ ; € ∞`); swipe down for number mode, with the rest of the symbols over big keys for `1`–`0 . , :`.
+- **Web addresses and emails:** in a browser's address bar the empty bar offers `https://  .com  www.  .de  .org …`, and in an email field `.com  @gmail.com  @outlook.com …`. An ending joins the word before it: `google` + space + `.com` types `google.com`.
 - **Capitals:** tap shift once for a capital, twice for caps lock. Auto-capitalisation is optional.
 - A soft glow follows your finger along the row, so you can see where you're tapping.
 

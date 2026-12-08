@@ -289,6 +289,7 @@ internal fun ContinuumIME.handleSpace() {
 internal fun ContinuumIME.showPunctuationBar(replacePeriod: Boolean) {
     punctuationBar = true
     deletedShown = false
+    addressBarShown = false
     predictionsShown = false
     this.replacePeriod = replacePeriod
     slots = PUNCTUATION_BAR
@@ -352,6 +353,18 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
         autoSpace = true
         updateAutoShift()
         showPunctuationBar(replacePeriod = false)
+        return
+    }
+    if (addressBarShown && taps.isEmpty()) {
+        // "google " + ".com" → "google.com": an ending joins the word before, dropping the space after it.
+        ic.beginBatchEdit()
+        if (word[0] in ".@" && ic.getTextBeforeCursor(1, 0) == " ") ic.deleteSurroundingText(1, 0)
+        ic.commitText(word, 1)
+        ic.endBatchEdit()
+        autoSpace = false
+        lastCommit = null
+        prevWord = null
+        showPredictions()
         return
     }
     if (taps.isNotEmpty()) {

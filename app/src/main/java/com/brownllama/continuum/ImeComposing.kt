@@ -321,6 +321,7 @@ internal fun ContinuumIME.showDeletedWord() {
     if (list == null || !predict) return showPredictions()
     punctuationBar = false
     predictionsShown = false
+    addressBarShown = false
     deletedShown = true
     slots = pad(list.take(MAX_SUGGESTIONS))
     view?.setSuggestions(slots, -1)
@@ -332,8 +333,15 @@ internal fun ContinuumIME.showPredictions() {
     deletedShown = false
     if (taps.isNotEmpty()) return
     predictionsShown = false
+    addressBarShown = false
     if (predict) refreshContext()
     val v = view ?: return
+    if (predict && addressBar.isNotEmpty() && queryEditor == null) {
+        addressBarShown = true
+        slots = addressBar
+        v.setSuggestions(slots, -1)
+        return
+    }
     val d = decoder
     d?.recent = recentWords()
     if (!predict || d == null) {

@@ -44,6 +44,10 @@ internal val TEXT_SPEAK = mapOf(
 internal const val GERMAN_LETTERS = "äöüÄÖÜß"
 /** Shown after a double-space period, "." (last, nearest the right thumb) highlighted; all six fit, no scrolling. */
 internal val PUNCTUATION_BAR = listOf("/", ":", "!", "?", ",", ".")
+/** The empty bar in a web address field (a browser's address bar), the most used in the middle. */
+internal val URL_BAR = listOf("https://", ".com", "www.", ".de", ".org", ".net", ".io", "@gmail.com")
+/** The empty bar in an email address field. */
+internal val EMAIL_BAR = listOf(".com", "@gmail.com", "@outlook.com", "@icloud.com", "@yahoo.com", "@gmx.de", "@web.de", ".de")
 
 internal val PASSWORD_VARIATIONS = setOf(
     InputType.TYPE_TEXT_VARIATION_PASSWORD,
