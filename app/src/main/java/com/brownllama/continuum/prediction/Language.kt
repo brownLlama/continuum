@@ -1,10 +1,6 @@
 package com.brownllama.continuum.prediction
 
-/**
- * A language the keyboard types in. Each has its own word list, next-word model and learned words
- * (what is typed in one never shows up in the other), and the things that belong to English
- * spelling only ([english]) are off for the others.
- */
+/** A language the keyboard types in. */
 enum class Language(
     /** The saved setting ([Prefs.LANGUAGE]). */
     val code: String,
@@ -19,10 +15,7 @@ enum class Language(
     val emojiAsset: String?,
     /** The file the user's learned words of this language are kept in. */
     val userFile: String,
-    /**
-     * English things: contractions ("don't" for "dont"), two words written as one ("thankyou"),
-     * number endings ("16th") and spellings ("some1"), and a capital "I".
-     */
+    /** English things: contractions ("don't" for "dont"). */
     val english: Boolean,
     /** What the bar offers at the start of a sentence and after a word, when nothing better is known. */
     val startWords: List<String>,

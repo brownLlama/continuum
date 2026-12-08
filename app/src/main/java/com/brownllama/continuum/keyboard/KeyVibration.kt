@@ -6,13 +6,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-/**
- * A short tick on each key press (settings "Vibrate on keys" and its strength).
- *
- * Each tick is a single pulse of [TICK_MS] ms or less, about what a phone spends on one touch
- * feedback, so the battery cost is negligible. Phones that can set the motor's strength get it
- * from [strength]; the others get a shorter or longer pulse instead. Nothing runs between taps.
- */
+/** A short tick on each key press (settings "Vibrate on keys" and its strength). */
 class KeyVibration(context: Context) {
     private val vibrator: Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

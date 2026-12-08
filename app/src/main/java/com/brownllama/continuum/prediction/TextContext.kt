@@ -1,29 +1,14 @@
 package com.brownllama.continuum.prediction
 
-/**
- * Works out the previous word from the text before the cursor, so predictions and the decoder go
- * by what is actually there (after the cursor was moved, a word deleted, or in a field that
- * already had text) rather than by what was typed last.
- */
+/** Works out the previous word from the text before the cursor. */
 object TextContext {
     /** How many characters before the cursor are looked at: room for a long word and what follows it. */
     const val WINDOW = 48
 
-    /**
-     * The key of the word the next word follows, or null if it starts afresh: at the start of the
-     * text or a line, after a sentence end, or after something that isn't a plain word (a number,
-     * an emoji, a word with letters outside a-z and the German ä ö ü ß, which has no usable key).
-     *
-     * Spaces, commas, brackets, quotes and dashes between the two words are looked past:
-     * in "hello, (wor" the word before "wor" is still "hello".
-     */
+    /** The key of the word the next word follows, or null if it starts afresh. */
     fun previousWord(before: CharSequence): String? = word(before, before.length).key
 
-    /**
-     * The previous word ([previousWord]) and the one before it: [UserModel.START] when the previous
-     * word begins the sentence, null when that can't be told (a number or emoji before it, or
-     * text cut off by [WINDOW]).
-     */
+    /** The previous word ([previousWord]) and the one before it. */
     fun previousWords(before: CharSequence): Pair<String?, String?> {
         val last = word(before, before.length)
         val prev = last.key ?: return null to null

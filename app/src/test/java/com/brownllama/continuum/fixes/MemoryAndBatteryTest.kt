@@ -16,10 +16,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Duration
 
-/**
- * Less memory and fewer disk writes: the word list goes while the app is cached and comes back
- * with the next field, and words learned in a burst are written once.
- */
+/** Less memory and fewer disk writes. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class MemoryAndBatteryTest {

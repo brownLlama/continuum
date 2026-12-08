@@ -1,4 +1,4 @@
-// Selecting text in the cursor mode: double tap, double tap and slide, triple tap; then copy or cut by choosing a glass jar for the fireflies.
+// Selecting text in the cursor mode.
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
@@ -8,7 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/** Where selecting has got to: [SELECTING] while fingers are making the selection, [CHOOSING] once it is made and two jars wait for the fireflies. */
+/** Where selecting has got to: [SELECTING] while fingers are making the selection. */
 internal enum class Selection { NONE, SELECTING, CHOOSING }
 
 /** Selecting has begun (a double or triple tap selected something): the fireflies turn amber. */
@@ -28,10 +28,7 @@ internal fun KeyboardView.scheduleChoosing() {
     timer.postDelayed(chooseTick, CHOOSE_DELAY_MS)
 }
 
-/**
- * The selection is made: two jars appear, copy on the left and cut on the right of where the finger last was (near
- * the thumb, and inside the screen, well apart), their lids open, and the fireflies hover between them.
- */
+/** The selection is made: two jars appear, copy on the left and cut on the right of where the finger last was. */
 internal fun KeyboardView.startChoosing() {
     if (selection != Selection.SELECTING || pointers.values.any { it.area == Area.CURSOR }) return
     val fx = if (cursorFingerX >= 0f) cursorFingerX else width / 2f
@@ -64,7 +61,7 @@ internal fun KeyboardView.buttonAt(x: Float, y: Float): Int {
     }
 }
 
-/** Selecting is over without an action (a tap elsewhere, or the mode ended): the swarm is one again; the selection is dropped if [collapse]. */
+/** Selecting is over without an action (a tap elsewhere, or the mode ended). */
 internal fun KeyboardView.endSelection(collapse: Boolean) {
     tapCount = 0
     lastTapUpAt = 0L
@@ -76,11 +73,7 @@ internal fun KeyboardView.endSelection(collapse: Boolean) {
     invalidate()
 }
 
-/**
- * A jar was tapped: the selection is copied or cut, and the fireflies stream into that jar one after another
- * (the other jar stays until they are in). Then the lid clicks shut ([JAR_SHUT_MS]) with a flash and a tick, the
- * other jar fades away, the chosen jar glows a moment and fades, and the cursor mode ends ([JAR_TOTAL_MS]).
- */
+/** A jar was tapped: the selection is copied or cut. */
 internal fun KeyboardView.performSelectionButton(cut: Boolean) {
     listener.onSelectionAction(cut)
     val now = SystemClock.uptimeMillis()
@@ -123,13 +116,7 @@ internal fun KeyboardView.dropJars() {
 /** The top of the jars, which are centred on the height the finger lifted at. */
 internal fun KeyboardView.jarTop() = spotY - JAR_ROWS * spritePx / 2f
 
-/**
- * The two choices are glass jars, each with its name on a paper sticker stuck to the glass: copy on the left (pale blue
- * glass), cut on the right (red-orange). Their lids hover open, bobbing a little, while the fireflies wait between
- * them. When one is chosen the fireflies pour into it first and light it up from inside; once they are in, the lid
- * drops and clicks shut (a flash of sparks) and the other jar disappears; then the chosen one fades too. (The
- * fireflies themselves are drawn by [Fireflies].)
- */
+/** The two choices are glass jars, each with its name on a paper sticker stuck to the glass. */
 internal fun KeyboardView.drawJars(c: Canvas) {
     val choosing = selection == Selection.CHOOSING
     if (!choosing && jarChosen == 0) return
@@ -169,7 +156,7 @@ internal fun KeyboardView.drawJars(c: Canvas) {
     if (animating && !choosing && jarChosen != 0) postInvalidateOnAnimation()
 }
 
-/** One jar with its lid [lift] px up, its glass lit by [glow] (0..1), [sparks] (0..1, 0: none) flying off the lid, all at [alpha]. */
+/** One jar with its lid [lift] px up, its glass lit by [glow]. */
 private fun KeyboardView.drawJar(c: Canvas, cx: Float, top: Float, cut: Boolean, label: String, lift: Float, glow: Float, sparks: Float, alpha: Int) {
     val u = spritePx
     val left = cx - JAR_W * u / 2f
@@ -226,10 +213,7 @@ private fun KeyboardView.drawJar(c: Canvas, cx: Float, top: Float, cut: Boolean,
     drawText(c, label, cx, stickerTop + (STICKER_H - 1) * u / 2f, dpu(11f), ColorUtils.setAlphaComponent(TAG_INK, alpha), medium)
 }
 
-/**
- * The jar, [JAR_W] sprite pixels wide and [JAR_ROWS] high: the lid (rows 0-2: 'L' light, 'l' dark), then the neck
- * and the glass ('#' its edge, 'g' inside, 'h' a highlight down its left).
- */
+/** The jar, [JAR_W] sprite pixels wide and [JAR_ROWS] high. */
 private val JAR: Array<String> = run {
     val w = JAR_W
     fun centred(core: String) = core.padStart((w + core.length) / 2, '.').padEnd(w, '.')

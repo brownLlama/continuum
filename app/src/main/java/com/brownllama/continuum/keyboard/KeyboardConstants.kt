@@ -18,9 +18,8 @@ internal const val CLIP_COLUMNS = 2
 internal const val CLIP_PREVIEW_CHARS = 300
 /** What a card lays out of a long copy, at most (more never fits on one card). */
 internal const val CLIP_CARD_CHARS = 3000
-/** The clipboard panel is this much taller than the other panels ... */
+/** The clipboard panel is this much taller than the other panels, up to a share of the screen. */
 internal const val CLIP_PANEL_SCALE = 1.5f
-/** ... as long as it takes no more than this share of the screen's height. */
 internal const val CLIP_PANEL_MAX_SCREEN = 0.45f
 /** The shortest a clip card gets (a one-word clip, a thin strip of a picture). */
 internal const val CLIP_MIN_CARD_DP = 48f
@@ -74,10 +73,7 @@ internal const val MODE_FADE_MS = 260L
 internal const val MODE_SLIDE_DP = 10f
 /** Letters with a German form, offered when a held letter is held a little longer. */
 internal val GERMAN = mapOf('a' to "ä", 'o' to "ö", 'u' to "ü", 's' to "ß")
-/**
- * How long to keep holding (after the zoom or the hint popup is up) before the German letter
- * is offered: long enough to slide on to a number or symbol first without it getting in the way.
- */
+/** How long to keep holding (after the zoom or the hint popup is up) before the German letter is offered. */
 internal const val GERMAN_WAIT_MS = 700L
 /** How long a suggestion is held before it can be dragged to the trash can (a normal Android long press). */
 internal const val FORGET_HOLD_MS = 500L
@@ -87,12 +83,7 @@ internal const val BIN_REACH_DP = 56f
 internal const val FORGET_GONE_MS = 650L
 /** How far above the finger the dragged word floats, so the finger doesn't hide it. */
 internal const val FORGET_LIFT_DP = 40f
-/**
- * Holding backspace: after [REPEAT_DELAY_MS] it deletes a whole word, then the next one
- * [DELETE_WORD_FIRST_MS] later, each gap [DELETE_WORD_SPEEDUP] of the one before, down to
- * [DELETE_WORD_MIN_MS]: slow enough at first to stop after a word or two, fast enough to clear a
- * paragraph in a few seconds.
- */
+/** Holding backspace: whole words go, each a little faster than the last. */
 internal const val REPEAT_DELAY_MS = 400L
 internal const val DELETE_WORD_FIRST_MS = 250f
 internal const val DELETE_WORD_SPEEDUP = 0.8f
@@ -123,21 +114,16 @@ internal const val CURSOR_VEIL_ALPHA = 232
 internal const val STARS = 20
 /** The night redraws about this often (ms): 30 frames a second. */
 internal const val FIREFLY_FRAME_MS = 33L
-/** At night the tree is a lamp: the warm haze round its apples reaches this far (dp) (its light on the grass reaches the far end of the keyboard), and the lit grass and animal are drawn this far (dp) up over the keys (for the animal's head). */
+/** At night the tree is a lamp: the warm haze round its apples reaches this far. */
 internal const val NIGHT_HAZE_REACH_DP = 190f
 internal const val NIGHT_GLOW_RISE_DP = 60f
 /** The copy and cut choices appear this long (ms) after the last finger lifts, a touch longer than a double tap's window. */
 internal const val CHOOSE_DELAY_MS = 450L
-/** They sit this far (dp) either side of where the finger lifted, at least this far (dp) from the screen's edges, and a finger within this radius (dp) chooses one. */
+/** They sit this far (dp) either side of where the finger lifted. */
 internal const val SPOT_GAP_DP = 80f
 internal const val SPOT_EDGE_DP = 56f
 internal const val SPOT_TOUCH_DP = 44f
-/**
- * The jars: [JAR_W] sprite pixels wide and [JAR_ROWS] high, with the name on a paper sticker ([STICKER_W] by [STICKER_H], its top left
- * at column [STICKER_COL], row [STICKER_ROW]) stuck on the glass. When one is chosen the lid stays open for
- * [JAR_LID_MS] while the fireflies pour in, clicks shut at [JAR_SHUT_MS] (when the other jar starts to fade, for
- * [JAR_OTHER_FADE_MS]), the chosen jar fades from [JAR_FADE_MS], and at [JAR_TOTAL_MS] the cursor mode ends (all ms).
- */
+/** The jars: [JAR_W] sprite pixels wide and [JAR_ROWS] high. */
 internal const val JAR_W = 18
 internal const val JAR_ROWS = 22
 internal const val STICKER_W = 14

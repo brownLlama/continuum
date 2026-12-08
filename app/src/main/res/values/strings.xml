@@ -105,7 +105,7 @@
     <string name="cat_position">Position</string>
     <string name="cat_one_hand">One-handed</string>
     <string name="pref_dock_width">One-handed width (%)</string>
-    <string name="pref_dock_width_summary">To type with one thumb, double-tap the pine sapling at the left of the grass, or the mushroom at the right: the keyboard moves to that side and a dark forest grows beside it (something in there is watching). Double-tap the forest for full width again. Holding the grass until the keyboard lifts and dragging it moves it too. This is how wide the keyboard is then.</string>
+    <string name="pref_dock_width_summary">To type with one thumb, double-tap the pine sapling at the left of the grass, or the mushroom at the right: the keyboard moves to that side and a dark forest grows beside it (something in there is watching). Double-tap the forest for full width again. This is how wide the keyboard is then.</string>
     <string name="pref_bottom_space_dp">Space below keyboard (dp)</string>
     <string name="pref_bottom_space_dp_summary">Pixel grass grows from the bottom of the screen up to the keys, with a few flowers in it; the visiting animals walk through it and stop to eat the flowers. A tree stands at the right, a little see-through over the keys (touches on its leaves go to the keys). Double-tap its trunk, or the grass below and beside it, to turn the cursor mode on: night falls, and sliding anywhere moves the cursor (sideways for characters, up or down for lines) while fireflies swarm round your finger. Double-tap there again to stop (it also stops by itself after a few seconds). A higher value is taller grass (and lifts the keys); 0 is no grass and no tree. The keys never overlap Android\'s navigation bar or gesture handle.</string>
     <string name="pref_hide_system_buttons">Hide system buttons</string>
@@ -204,7 +204,7 @@
     <string name="guide_shift_menu_title">Settings and other keyboards</string>
     <string name="guide_shift_menu">Hold shift (it shows ⋯) and slide onto the sliders icon to open these settings, or onto the keyboard icon to switch to another keyboard. In the full keyboard, holding the space bar also switches keyboards.</string>
     <string name="guide_one_hand_title">One-handed</string>
-    <string name="guide_one_hand">For typing with one thumb: double-tap the pine sapling at the left of the grass and the keyboard moves to the left, narrower; double-tap the mushroom at the right and it moves to the right. A dark forest grows on the empty side, where red eyes blink now and then (tap it once and they hide). Double-tap the forest to bring the keyboard back to full width. You can also hold the grass until the keyboard lifts and drag it to a side (let go in the middle for full width). How wide it is: Settings → Size &amp; position → One-handed width.</string>
+    <string name="guide_one_hand">For typing with one thumb: double-tap the pine sapling at the left of the grass and the keyboard moves to the left, narrower; double-tap the mushroom at the right and it moves to the right. A dark forest grows on the empty side, where red eyes blink now and then (tap it once and they hide). Double-tap the forest to bring the keyboard back to full width. How wide it is: Settings → Size &amp; position → One-handed width.</string>
     <string name="guide_cat_1">Fixing words</string>
     <string name="guide_bar_title">Suggestion bar</string>
     <string name="guide_bar">Tap a word to use it. Drag the bar sideways for more. Hold a word for a moment and drag it into the bin that appears to remove it from suggestions for good; let go anywhere else to keep it. When a word has an emoji, it appears right after the word; tapping it replaces the word.</string>
@@ -234,7 +234,7 @@
     <string name="guide_emoji_title">Emoji</string>
     <string name="guide_emoji">In mini mode, hold the row, slide up and onto ☺. In the full keyboard, hold the comma. Tabs at the top jump between groups; your most used emoji come first.</string>
     <string name="guide_clipboard_title">Clipboard</string>
-    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it, hold to delete it, or tap the bin to clear all. Copied pictures show up too, and so does each new screenshot (Typing → Clipboard → Screenshots in clipboard; it needs access to photos, looks only at the Screenshots folder and can be turned off); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
+    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it, or tap the bin to clear all. Copied pictures show up too, and so does each new screenshot (Typing → Clipboard → Screenshots in clipboard; it needs access to photos, looks only at the Screenshots folder and can be turned off); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
     <string name="guide_gif_title">GIFs</string>
     <string name="guide_gif">In the emoji panel, tap GIF. Tap the search field to type, enter to search, then tap a GIF to send it. Apps that don\'t take GIFs get the link instead. Needs a free KLIPY key (Settings → GIFs), where you can also hide the GIF tab.</string>
     <string name="guide_cat_5">Learning and privacy</string>
@@ -259,7 +259,7 @@
     <string name="gif_none">No GIFs found</string>
     <string name="gif_error">Couldn\'t reach KLIPY. Check your connection.</string>
     <string name="clip_title">Clipboard</string>
-    <string name="clip_empty">Copied text, pictures and screenshots show up here. Hold a clip to delete it.</string>
+    <string name="clip_empty">Copied text, pictures and screenshots show up here.</string>
     <string name="clip_image_label">Copied picture</string>
     <string name="clip_image_failed">Couldn\'t paste that picture</string>
     <string name="clip_image_share_title">Send picture</string>

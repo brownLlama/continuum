@@ -6,15 +6,7 @@ import android.graphics.Paint
 import kotlin.math.abs
 import kotlin.random.Random
 
-/**
- * A pixel flower in the grass, on the same grid as the grass and the animals: its stem stands in
- * column [col] (from the left), its head is four petals round a centre, [row] pixels above the
- * ground, with a leaf on the stem ([leafLeft] or right). [kind] picks its colours.
- *
- * While an animal eats it, [bites] counts up: 1, the top petal and the one facing the animal ([from])
- * go; 2, the other petals; 3, the centre and the top of the stem. Then it is [gone] until the
- * meadow grows again ([Meadow.regrow]).
- */
+/** A pixel flower in the grass, on the same grid as the grass and the animals. */
 internal class Flower(val col: Int, val row: Int, val kind: Int, val leafLeft: Boolean) {
     var bites = 0
     var gone = false
@@ -27,21 +19,14 @@ internal class Flower(val col: Int, val row: Int, val kind: Int, val leafLeft: B
     }
 }
 
-/**
- * The flowers in the grass. They grow in random places, a few per screen width and well apart
- * ([fit]), their heads in the grass a few pixels above the animals' feet, where a grazing animal's
- * mouth reaches. Eaten ones grow back somewhere else the next time the keyboard opens ([regrow]).
- */
+/** The flowers in the grass. */
 internal class Meadow(private val random: Random = Random.Default) {
     val flowers = ArrayList<Flower>()
     private var columns = 0
     private var rows = 0
     private var feet = 0
 
-    /**
-     * The grass is [columns] × [rows] pixels, the animals' feet [feet] pixels above its ground. A
-     * different size than before grows the flowers afresh; the same size keeps them.
-     */
+    /** The grass is [columns] × [rows] pixels, the animals' feet [feet] pixels above its ground. */
     fun fit(columns: Int, rows: Int, feet: Int) {
         if (columns == this.columns && rows == this.rows && feet == this.feet) return
         this.columns = columns
@@ -58,10 +43,7 @@ internal class Meadow(private val random: Random = Random.Default) {
         grow()
     }
 
-    /**
-     * The flower (not eaten yet) a mouth comes to, moving from column [from] to [to] facing [dir]
-     * (1: right, -1: left): the first one on its way, or null.
-     */
+    /** The flower (not eaten yet) a mouth comes to, moving from column [from] to [to] facing [dir] (1: right, -1: left). */
     fun reached(from: Int, to: Int, dir: Int): Flower? {
         var best: Flower? = null
         for (f in flowers) {
@@ -88,10 +70,7 @@ internal class Meadow(private val random: Random = Random.Default) {
         }
     }
 
-    /**
-     * Draws the flowers on grass whose ground is at [bottom], [unit] px per pixel: petals and centres
-     * in [petals] and [centres] by kind, stems in [stem] and leaves in [leaf].
-     */
+    /** Draws the flowers on grass whose ground is at [bottom], [unit] px per pixel. */
     fun draw(c: Canvas, paint: Paint, unit: Float, bottom: Float, petals: IntArray, centres: IntArray, stem: Int, leaf: Int, sway: Sway? = null) {
         fun pixel(col: Int, row: Int, color: Int, rows: Int = 1) {
             if (rows <= 0) return

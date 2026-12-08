@@ -7,10 +7,7 @@ import android.text.TextUtils
 import kotlin.math.floor
 import kotlin.math.max
 
-/**
- * Emoji panel: one tab per section plus ⌫ in the bar, and the grid geometry. Sections are laid
- * out one after another, each starting on a new row ([emojiSectionRow] = its first row).
- */
+/** Emoji panel: one tab per section plus ⌫ in the bar, and the grid geometry. */
 internal fun KeyboardView.layoutEmoji(w: Float, top: Float) {
     emojiSections = listOf(EmojiGroup(Emoji.FREQUENT, frequentShown)) + emojiGroups
     // GIF and ⌫ tabs (or just ⌫); the clipboard is on mini mode's strip.
@@ -64,10 +61,7 @@ internal fun KeyboardView.layoutClipboard(w: Float, top: Float) {
     keys += closeKey(w, clipRect.bottom)
 }
 
-/**
- * Places the cards Pinterest-style: two columns, each card under the shorter one, each as tall as
- * what it holds: all of the text (up to [clipMaxTextH]), or the whole picture at its own shape (up to [clipMaxCardH]).
- */
+/** Places the cards Pinterest-style. */
 internal fun KeyboardView.layoutClipCards() {
     clipCards.clear()
     clipContentH = 0f
@@ -135,10 +129,7 @@ internal fun KeyboardView.layoutGifHeader(w: Float) {
     gifScroll = gifScroll.coerceIn(0f, maxGifScroll)
 }
 
-/**
- * Where GIF tile [i] is on screen (scrolled), into [out]: a cell of the grid, or of the search
- * header's single row.
- */
+/** Where GIF tile [i] is on screen (scrolled), into [out]: a cell of the grid, or of the search header's single row. */
 internal fun KeyboardView.gifTileRect(i: Int, out: RectF) {
     if (gifSearching) {
         val l = gifRect.left + pad + i * (stripCellW + gifGap) - gifScroll

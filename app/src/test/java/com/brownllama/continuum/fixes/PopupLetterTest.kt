@@ -9,10 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/**
- * A letter picked in the mini zoom ("the popup") in the middle of a word leaves the word as it is shown, and a word
- * joined by a letter or sign typed that way is one word to the swipe that deletes it.
- */
+/** A letter picked in the mini zoom ("the popup") in the middle of a word leaves the word as it is shown. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PopupLetterTest {

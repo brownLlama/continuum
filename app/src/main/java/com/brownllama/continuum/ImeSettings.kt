@@ -1,112 +1,16 @@
-// Settings, the language and what kind of field has focus.
+// Applying the settings to the keyboard service.
 package com.brownllama.continuum
 
-import android.text.InputType
-import android.view.accessibility.AccessibilityManager
-import android.view.inputmethod.EditorInfo
 import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.AnimalFrequency
 import com.brownllama.continuum.keyboard.Cars
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.Species
-import com.brownllama.continuum.prediction.Decoder
-import com.brownllama.continuum.prediction.Dictionary
-import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
-import com.brownllama.continuum.prediction.UserModel
 import com.brownllama.continuum.theme.KeyboardTheme
-import java.io.File
-import java.util.concurrent.Executors
 
-/** The learned words of [l], read on first use. */
-internal fun ContinuumIME.userFor(l: Language): UserModel = users.getOrPut(l) {
-    UserModel(File(filesDir, l.userFile), background = true).also { m ->
-        // New words are written a moment later (and when the keyboard closes), not one write each.
-        m.onNewWord = {
-            main.removeCallbacks(saveLearned)
-            main.postDelayed(saveLearned, SAVE_DELAY_MS)
-        }
-    }
-}
-
-/**
- * Reads the word list of [l] (on the loading thread) and, if that is still the language, starts using it.
- * A read that fails (short of memory, say) still counts as over, so the next field tries again
- * ([ensureDictionary]) instead of the keyboard staying without suggestions until it restarts.
- */
-internal fun ContinuumIME.loadDictionaryNow(l: Language) {
-    val d = runCatching { Dictionary.load(this, l) }.getOrNull()
-    main.post {
-        dictLoads--
-        if (d == null || l != language) return@post
-        dict = d
-        decoder = Decoder(d, user)
-        applyTouchPrefs()
-        if (taps.isNotEmpty()) redecode() else showPredictions()
-    }
-}
-
-/** Reads the word list of [l] on a thread of its own, which ends when it's done ([loadDictionaryNow]). */
-internal fun ContinuumIME.loadDictionaryInBackground(l: Language) {
-    dictLoads++
-    val loader = Executors.newSingleThreadExecutor()
-    loader.execute { loadDictionaryNow(l) }
-    loader.shutdown()
-}
-
-/**
- * Lets go of the word list and the decoder (a few MB) while no field has the keyboard and the app is
- * cached; [ensureDictionary] brings them back. The learned words stay (they are small).
- */
-internal fun ContinuumIME.releaseDictionary() {
-    if (typingActive || taps.isNotEmpty() || dictLoads > 0) return
-    decoder = null
-    dict = null
-    result = null
-}
-
-/** A field opened the keyboard: read the word list again if [releaseDictionary] let it go. */
-internal fun ContinuumIME.ensureDictionary() {
-    if (decoder == null && dictLoads == 0) loadDictionaryInBackground(language)
-}
-
-/**
- * The language was changed: from here on words are read from, and learned in, the new one. A word
- * in progress is finished in the language it was typed in. Only the language in use is kept in
- * memory; the other loads from its saved copy when it is next switched to.
- */
-internal fun ContinuumIME.applyLanguage() {
-    val wanted = Language.named(prefs.getString(Prefs.LANGUAGE, null))
-    if (wanted == language) return
-    if (taps.isNotEmpty()) {
-        finishComposing()
-        taps.clear()
-    }
-    flushTouch()
-    user.save()
-    val old = language
-    language = wanted
-    user = userFor(wanted)
-    prevWord = null
-    lastCommit = null
-    pendingGlue = null
-    wordGlue = null
-    afterNumber = null
-    deletedTaps.clear()
-    result = null
-    decoder = null
-    dict = null
-    loadDictionaryInBackground(wanted)
-    showPredictions()
-    // A small animated hint (and the language label) shows which language it is now.
-    view?.showLanguageHint(old, wanted)
-}
-
-/**
- * Colours the keyboard by the Theme setting. "Random" keeps its palette until the keyboard has been
- * hidden ([ContinuumIME.newRandomTheme]), so moving to another field or changing a setting keeps it.
- */
+/** Colours the keyboard by the Theme setting. */
 internal fun ContinuumIME.applyTheme() {
     val v = view ?: return
     val pref = prefs.getString(Prefs.THEME, Prefs.THEME_CHAMELEON)
@@ -168,10 +72,7 @@ internal fun ContinuumIME.applyTouchPrefs() {
     decoder?.touch = if (touchOn) touch else null
 }
 
-/**
- * The last committed word was kept (another word started, or the field was left): its taps
- * now teach [touch] where this user's fingers land.
- */
+/** The last committed word was kept (another word started, or the field was left). */
 internal fun ContinuumIME.flushTouch() {
     pendingWord?.let {
         stats.word(it.mode, it.outcome)
@@ -199,33 +100,3 @@ internal fun ContinuumIME.applyClipboardPrefs() {
     screenshotsOn = screenshots
 }
 
-// ---- editor lifecycle -----------------------------------------------------------------
-
-/** A password field (text or numeric). */
-internal fun ContinuumIME.isPassword(info: EditorInfo): Boolean {
-    val cls = info.inputType and InputType.TYPE_MASK_CLASS
-    val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-    return cls == InputType.TYPE_CLASS_TEXT && variation in PASSWORD_VARIATIONS ||
-        cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-}
-
-/** A number, phone number or date field. */
-internal fun ContinuumIME.isNumeric(info: EditorInfo): Boolean {
-    val cls = info.inputType and InputType.TYPE_MASK_CLASS
-    return cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
-}
-
-/** A field whose content is private: a password, a number (codes, card numbers) or an incognito field. */
-internal fun ContinuumIME.isPrivate(info: EditorInfo): Boolean =
-    isPassword(info) || isNumeric(info) || (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-
-/** Whether a screen reader (TalkBack) is exploring the screen by touch. */
-internal fun ContinuumIME.touchExploring(): Boolean =
-    getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-
-/** The field's enter action (drawn on the enter key and run by [onEnter]), or NONE for a newline. */
-internal fun ContinuumIME.enterAction(info: EditorInfo): Int {
-    if (info.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return EditorInfo.IME_ACTION_NONE
-    if (info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0) return EditorInfo.IME_ACTION_NONE
-    return info.imeOptions and EditorInfo.IME_MASK_ACTION
-}

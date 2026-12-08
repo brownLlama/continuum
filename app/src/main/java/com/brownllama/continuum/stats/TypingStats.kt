@@ -7,17 +7,7 @@ import com.brownllama.continuum.prediction.Mode
 import java.io.File
 import java.util.concurrent.Executor
 
-/**
- * How typing goes, as counts only: no words, no text. Per mode and per day, how many words were
- * kept as typed, picked from the suggestion bar, or fixed, how often a next-word prediction was
- * used, how often two words were typed for a missed space (and how often that was undone), and
- * how many taps taught "Learn how you tap". Shown on the settings page "Typing statistics", so the
- * user can see whether a change to the keyboard helps their own typing.
- *
- * Kept in [file] (app-private, excluded from backups) for the last [DAYS] days, plus totals since
- * [since]. Written in the background, every [SAVE_EVERY] changes and when the keyboard closes.
- * One instance per app process ([get]): the keyboard counts, the settings page reads.
- */
+/** How typing goes, as counts only: no words, no text. */
 class TypingStats(
     private val file: File,
     private val io: Executor? = null,
@@ -172,10 +162,7 @@ class TypingStats(
 
         @Volatile private var instance: TypingStats? = null
 
-        /**
-         * The app's one instance (the keyboard and the settings page share it), for the app's files
-         * folder: a new folder (as in tests, where each test has an app of its own) gets a new one.
-         */
+        /** The app's one instance (the keyboard and the settings page share it), for the app's files folder. */
         fun get(context: Context): TypingStats {
             val f = File(context.applicationContext.filesDir, "typing_stats.tsv")
             instance?.takeIf { it.file == f }?.let { return it }

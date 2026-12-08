@@ -14,10 +14,7 @@ class Gif(val slug: String, val title: String, val previewUrl: String, val sendU
 
 class GifPage(val gifs: List<Gif>, val hasNext: Boolean)
 
-/**
- * KLIPY's GIF API (https://docs.klipy.com; Tenor's API closed in June 2026). The app key is part of
- * the path: `api/v1/{key}/gifs/search?q=…`. Calls block, so run them off the main thread.
- */
+/** KLIPY's GIF API (https://docs.klipy.com; Tenor's API closed in June 2026). */
 class KlipyClient(
     private val key: String,
     private val customerId: String,
@@ -27,7 +24,7 @@ class KlipyClient(
 
     fun search(query: String, page: Int): GifPage = fetch("search", page, query)
 
-    /** KLIPY's "share trigger": tells it a GIF was sent, which improves its ranking. Best effort. */
+    /** KLIPY's "share trigger": tells it a GIF was sent, which improves its ranking. */
     fun shared(slug: String) {
         runCatching {
             open("$BASE/${enc(key)}/gifs/share/${enc(slug)}?customer_id=${enc(customerId)}").run {
@@ -83,11 +80,7 @@ class KlipyClient(
             }
         }
 
-        /**
-         * Saves [url] to [to], straight to disk (a GIF is never held in memory whole) and via a
-         * temporary file of its own, so a half download is never used and two downloads of the
-         * same GIF can't write into each other.
-         */
+        /** Saves [url] to [to], straight to disk (a GIF is never held in memory whole) and via a temporary file of its own. */
         fun download(url: String, to: File) {
             val c = open(url)
             val tmp = File(to.path + "." + System.nanoTime() + PART)
@@ -126,10 +119,7 @@ class KlipyClient(
             }
         }
 
-        /**
-         * `{"result":true,"data":{"data":[…],"has_next":true}}`. Each item has a slug, title, type
-         * ("gif"; ads are skipped) and `file.{hd,md,sm,xs}.{gif,webp,…}.{url,width,height}`.
-         */
+        /** `{"result":true,"data":{"data":[…],"has_next":true}}`. */
         fun parse(json: String): GifPage {
             val data = JSONObject(json).optJSONObject("data") ?: return GifPage(emptyList(), false)
             val items = data.optJSONArray("data")

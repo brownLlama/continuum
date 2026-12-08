@@ -16,18 +16,13 @@ import java.util.Locale
 
 // ---- composing ------------------------------------------------------------------------
 
-/**
- * Decodes [taps] and updates the composing text and the suggestion bar. [forceText] keeps a
- * reopened word as it was committed instead of the decoder's best guess; it then leads the bar
- * (and stays what space commits), with the alternatives after it.
- */
+/** Decodes [taps] and updates the composing text and the suggestion bar. */
 internal fun ContinuumIME.redecode(forceText: String? = null) {
     val ic = editor() ?: return
     if (taps.isEmpty()) return
     val d = decoder
     d?.recent = recentWords()
     // The end of a joined word ("zazzy'" + "s") or of a number ("16" + "th") is not two words.
-    // A missed space is read as two words in every language ("ichbin" → "ich bin").
     val r = d?.decode(
         taps, tapMode, layout, prevWord, splits = wordGlue == null && afterNumber == null,
         start = prevWord == null && wordSentenceStart, prev2 = prevWord2,
@@ -36,8 +31,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     predictionsShown = false
     deletedShown = false
     val literal = r?.literal ?: buildString { for (t in taps) append('a' + nearestLetter(t)) }
-    // The typed letters spelled the way the word is when that differs only in capitals ("iphone"
-    // → "iPhone", "i" → "I", a learned "brownLlama"): no letter changes, so it is still exact.
+    // Fix capitals the word always has ("iphone" → "iPhone").
     val spelled = r?.words?.firstOrNull {
         it.key == literal && it.display.length == literal.length && it.display.equals(literal, ignoreCase = true)
     }?.display ?: literal
@@ -51,8 +45,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     // Right after a number, its ordinal ending is what these letters most likely are ("16" + "th").
     val ordinal = afterNumber?.let { applyCase(it) }
     val best = if (ordinal != null && taps.size == ordinal.length) ordinal else words.firstOrNull() ?: literalText
-    // Letters picked exactly with the zoom spell a word the dictionary may not know: when every
-    // letter was picked that way, the spelling itself is the default (and gets learned).
+    // Letters picked exactly with the zoom spell a word the dictionary may not know.
     val allExact = taps.all { it.exact >= 0 }
     val anyExact = taps.any { it.exact >= 0 }
     val composing = forceText ?: when (tapMode) {
@@ -65,8 +58,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
 
     // A number spelling of the best word ("someone" → "some1") is offered next to it.
     val speak = if (!language.english) null else TEXT_SPEAK[best.lowercase()]?.let { v -> if (best.first().isUpperCase()) v.replaceFirstChar { it.uppercaseChar() } else v }
-    // A German noun gets its capital without shift ("haus" → "Haus"); the letters as typed are
-    // offered too, for the times it is meant in lowercase.
+    // A German noun gets its capital without shift ("haus" → "Haus").
     val asTyped = if (!language.english && spelled != literal) applyCase(literal) else null
     val others = (listOfNotNull(best, ordinal, speak, asTyped) + more).distinct().filter { it != composing }
     // The bar shows as many words as fit and scrolls sideways to the rest.
@@ -77,7 +69,6 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
             (listOf(forceText) + typed + others).distinct()
         }
         // Mini: best guess in the middle, runners-up either side, more to the right.
-        // Partly exact spellings are offered next to the best guess.
         tapMode == Mode.MINI -> {
             val spelled = if (anyExact && literalText != composing) listOf(literalText) else emptyList()
             val ranked = (listOf(composing) + spelled + others).distinct()
@@ -115,18 +106,14 @@ internal fun ContinuumIME.centerOut(ranked: List<String>, n: Int): List<String> 
     return out
 }
 
-/** Full mode: the word space will commit. Keeps real words unless the alternative is far more likely. */
+/** Full mode: the word space will commit. */
 internal fun ContinuumIME.autocorrectPick(r: DecodeResult?, literalText: String, words: List<String>): String {
-    // The end of a joined word ("zazzy'" + "s") is typed as is, and so is a field that asks for no
-    // suggestions (but not the GIF search opened from one).
+    // The end of a joined word ("zazzy'" + "s") is typed as is.
     if (exactField && queryEditor == null) return literalText
     if (!autocorrect || r == null || wordGlue != null || afterNumber != null || taps.any { it.exact >= 0 }) return literalText
     val best = r.words.firstOrNull() ?: return literalText
     if (best.key == r.literal) {
-        // The same letters with an apostrophe, hyphen or space ("dont" → "don't", "zazzys" →
-        // "zazzy's", "thankyou" → "thank you") or German letters ("munchen" → "münchen"),
-        // unless what was typed is a word as it stands ("its"; not a known misspelling like
-        // "ofthe", which the word list also holds).
+        // The same letters with an apostrophe, hyphen or space.
         val typedIsWord = r.literalIsWord &&
             r.words.any { it.key == r.literal && it.display.equals(r.literal, ignoreCase = true) }
         val respelled = best.display.any { !it.isLetter() || it in GERMAN_LETTERS }
@@ -137,10 +124,7 @@ internal fun ContinuumIME.autocorrectPick(r: DecodeResult?, literalText: String,
     return words.first()
 }
 
-/**
- * Commits [choice], or the default suggestion, in place of the composing text, and learns it.
- * [keepShown] instead leaves the composing text in the field as it is, without retyping it.
- */
+/** Commits [choice], or the default suggestion, in place of the composing text, and learns it. */
 internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false) {
     val ic = editor() ?: return
     val text = if (keepShown && composingText.isNotEmpty()) composingText
@@ -179,8 +163,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     }
     fixing = false
     if (learning && touchOn && typedKey != null) {
-        // A tap deleted while typing was meant for the letter the word has there now (if the
-        // word's letters still line up with its taps).
+        // A tap deleted while typing was meant for the letter the word has there now.
         val fixed = if (typedKey.length != taps.size) emptyList() else
             deletedTaps.mapNotNull { (at, tap) -> typedKey.getOrNull(at)?.let { tap to it } }
         pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
@@ -202,12 +185,7 @@ internal fun ContinuumIME.finishComposing(keepShown: Boolean = false) {
     lastCommit = null
 }
 
-/**
- * Records a committed word, and how the user spells it. Only capitals that say something about
- * the word change that spelling: a capital starting a sentence doesn't ("Zorp is…" stays "zorp"),
- * nor do all caps (caps lock, "NEVER"). Only a capital inside a word is shown without shift
- * ("brownLlama"; the first letter's case is the dictionary's, see Decoder.shownForm).
- */
+/** Records a committed word, and how the user spells it. */
 internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Boolean = false) {
     // Two words typed as one ("thank you" for "thankyou") are learned one after the other.
     if (' ' in word) {
@@ -215,8 +193,6 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         return
     }
     // An emoji (or anything without letters) is not learned, and the word before it no longer counts.
-    // Nor is a word with digits ("some1"): its key would drop those and match other words. A
-    // German word is learned under its base letters ("münchen" as "munchen", see keyOf).
     val key = Dictionary.keyOf(word)?.takeIf { word.none { it.isDigit() } } ?: run { prevWord = null; return }
     // The words before this one, which it becomes the first of.
     val before = pairPrev(prevWord, sentenceStart)
@@ -244,10 +220,7 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
     prevWord2 = before
 }
 
-/**
- * The word a word is learned after: [prev], or at the start of a sentence, the sentence start
- * ([UserModel.START]), so the words the user begins with are learned as well.
- */
+/** The word a word is learned after. */
 internal fun ContinuumIME.pairPrev(prev: String?, sentenceStart: Boolean) = prev ?: if (sentenceStart) UserModel.START else null
 
 /** Takes back what [learn] taught for [text] typed after [prev], and before it [prev2] (each word of it, if it is two). */
@@ -263,17 +236,11 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = 
     }
 }
 
-/**
- * The words of the conversation going on in this app, for the decoder; none where nothing is
- * learned (passwords, incognito, fields that ask for no suggestions) or while searching GIFs.
- */
+/** The words of the conversation going on in this app, for the decoder. */
 internal fun ContinuumIME.recentWords() =
     if (learning && queryEditor == null) conversation.recent(currentPackage) else null
 
-/**
- * The words already in the field when the keyboard opens for it (an email being answered, a
- * note) count as part of the conversation. Only where learning is on.
- */
+/** The words already in the field when the keyboard opens for it. */
 internal fun ContinuumIME.noteFieldText() {
     if (!learning) return
     val before = inputConnection()?.getTextBeforeCursor(FIELD_TEXT_CHARS, 0) ?: return
@@ -283,10 +250,7 @@ internal fun ContinuumIME.noteFieldText() {
     conversation.seen(currentPackage, keys)
 }
 
-/**
- * The glue for a joiner or German letter typed right after the commit [last]: the next word
- * joins its (last) word, and replaces what was learned for that.
- */
+/** The glue for a joiner or German letter typed right after the commit [last]. */
 internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
     val words = last.learned.split(' ')
     if (words.size < 2) return Glue(last.learned + text, last.prevBefore, wordSentenceStart, Dictionary.keyOf(last.learned), last.prev2Before)
@@ -294,11 +258,7 @@ internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
     return Glue(words.last() + text, Dictionary.keyOf(words[words.size - 2]), false, Dictionary.keyOf(words.last()), before2)
 }
 
-/**
- * Sets [prevWord] from the text before the cursor ([TextContext]). Fields that don't let the
- * keyboard read their text (some terminals and games answer with nothing) keep the word that
- * was typed last instead: an empty answer only counts once the field has shown it can answer.
- */
+/** Sets [prevWord] from the text before the cursor ([TextContext]). */
 internal fun ContinuumIME.refreshContext() {
     if (textReadable == false) return
     val before = editor()?.getTextBeforeCursor(TextContext.WINDOW, 0) ?: return
@@ -364,12 +324,7 @@ internal fun ContinuumIME.showPredictions() {
     v.setSuggestions(slots, -1)
 }
 
-/**
- * Applies the shift state of the taps to a suggestion. Capitals come only from shift: the word
- * is lowercase but for capitals inside it ([plainCase]: "london", "iPhone"), then all caps if
- * every letter was shifted, else each letter typed with shift is a capital (when the word's
- * letters line up with the taps), else just the first letter if that was shifted.
- */
+/** Applies the shift state of the taps to a suggestion. */
 internal fun ContinuumIME.applyCase(word: String): String {
     if (word.isEmpty() || taps.isEmpty()) return word
     val plain = plainCase(word)
@@ -384,13 +339,7 @@ internal fun ContinuumIME.applyCase(word: String): String {
     return if (taps[0].upper) plain.replaceFirstChar { it.uppercaseChar() } else plain
 }
 
-/**
- * How a word is spelled when shift wasn't pressed: lowercase ("hey", "london", even if it was
- * learned or listed with a capital), except a word with a capital inside it ("iPhone",
- * "McDonald", one the user typed that way), and "I" and its contractions ("I'm", "I'll", "I'd",
- * "I've"), which always have a capital I. In German a word also keeps its own first capital
- * (nouns and names: "Haus", "Tom"; see Decoder.shownForm). Two words ("am I") are each treated so.
- */
+/** How a word is spelled when shift wasn't pressed. */
 internal fun ContinuumIME.plainCase(word: String): String = word.split(' ')
     .joinToString(" ") { w ->
         val keep = w.drop(1).any { it.isUpperCase() } || !language.english && w.firstOrNull()?.isUpperCase() == true

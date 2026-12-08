@@ -7,10 +7,7 @@ import com.brownllama.continuum.prediction.Mode
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Sizes each slot to its word (with [MIN_SLOT_FRACTION] of the bar as the least), then widens
- * the slots that fit in the bar so they fill it exactly; the rest continue past the right edge.
- */
+/** Sizes each suggestion slot to its word, then widens them to fill the bar. */
 internal fun KeyboardView.layoutSuggestions() {
     val area = suggestionArea.width()
     val n = max(suggestions.indexOfLast { it.isNotEmpty() } + 1, MIN_SLOTS)
@@ -120,11 +117,7 @@ internal fun KeyboardView.layoutMiniNumbers(w: Float) {
 
 internal fun KeyboardView.letterKey(c: Char, r: RectF, face: RectF = r) = Key(Kind.LETTER, r, c.toString(), layout.fullHints[c], face = face)
 
-/**
- * Full mode letters: 10 key widths per row; the home row is offset by half a key, like a real
- * keyboard. Its outer keys also take the half key left over at each edge, but are drawn one key
- * wide, so their letters line up with the rest of the row.
- */
+/** Full mode letters: 10 key widths per row; the home row is offset by half a key, like a real keyboard. */
 internal fun KeyboardView.layoutFull(w: Float, top: Float) {
     val kw = w / 10f
     val rh = fullRowH
@@ -179,11 +172,7 @@ internal fun KeyboardView.slotAt(x: Float) = (x - letterRect.left) / slotW - 0.5
 
 internal fun KeyboardView.nearestSlot(x: Float) = slotAt(x).roundToInt().coerceIn(0, 25)
 
-/**
- * The mini row's height at view y, in rows of the stagger: 0 where the top row's letters are drawn,
- * 1 the home row, 2 the bottom row. A tap on the strip above or the gap below is held to just past
- * the rows, so it doesn't count for more than a tap at the edge of the letters.
- */
+/** The mini row's height at view y, in rows of the stagger. */
 internal fun KeyboardView.rowAt(y: Float) =
     (((y - letterRect.top) / miniRowH - KeyLayout.MINI_ROW_TOP) / KeyLayout.MINI_ROW_STEP).coerceIn(-1f, 3f)
 

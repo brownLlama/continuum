@@ -19,7 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** One-handed: the sapling, the mushroom and the lifted lawn move the keyboard to a side; the forest brings it back. */
+/** One-handed: the sapling and the mushroom move the keyboard to a side; the forest brings it back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class OneHandedTest {
@@ -41,53 +41,21 @@ class OneHandedTest {
     /** Event y in the grass under the keys. */
     private fun grassY(k: Keyboard) = k.view.overlayH + k.view.gifHeaderH + k.view.grassTop + k.view.grassHeight * 0.3f
 
-    /** Holds the grass at screen x [fromX], drags it to [toX] and lets go. */
-    private fun dragLawn(k: Keyboard, fromX: Float, toX: Float) {
-        val y = grassY(k)
-        event(k, MotionEvent.ACTION_DOWN, fromX, y)
-        hold(k.view.holdMs + 50)
-        assertTrue("lifted", k.view.lawnLeft >= 0f)
-        for (i in 1..8) event(k, MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * i / 8, y)
-        event(k, MotionEvent.ACTION_UP, toX, y)
-        k.idle()
-        assertTrue("let down", k.view.lawnLeft < 0f)
-    }
-
     private fun savedDock(k: Keyboard) = PreferenceManager.getDefaultSharedPreferences(k.context).getString(Prefs.DOCK, null)
 
-    @Test fun `held and dragged right, the keyboard keeps to the right, narrower, and remembers it`() {
+    @Test fun `holding and dragging the grass moves nothing`() {
         val k = keyboard()
         assertTrue("there is grass", k.view.grassHeight > 0)
         val w = k.view.width.toFloat()
-        dragLawn(k, w * 0.2f, w * 0.9f)
-        assertEquals(Dock.RIGHT, k.view.dock)
-        assertEquals((w * Prefs.DOCK_WIDTH_DEFAULT / 100).toInt().toFloat(), k.view.kbWidth)
-        assertEquals(w - k.view.kbWidth, k.view.kbLeft)
-        assertEquals("right", savedDock(k))
-    }
-
-    @Test fun `dragged left it keeps to the left, and let go in the middle it is full width again`() {
-        val k = keyboard()
-        val w = k.view.width.toFloat()
-        dragLawn(k, w * 0.6f, w * 0.05f)
-        assertEquals(Dock.LEFT, k.view.dock)
-        assertEquals(0f, k.view.kbLeft)
-        // Held by its middle and let go with its middle in the screen's.
-        dragLawn(k, k.view.kbWidth * 0.5f, w * 0.5f)
-        assertEquals(Dock.NONE, k.view.dock)
-        assertEquals(w, k.view.kbWidth)
-        assertEquals("none", savedDock(k))
-    }
-
-    @Test fun `a quick tap on the grass moves nothing`() {
-        val k = keyboard()
         val y = grassY(k)
-        event(k, MotionEvent.ACTION_DOWN, k.view.width * 0.2f, y)
-        hold(40)
-        event(k, MotionEvent.ACTION_UP, k.view.width * 0.2f, y)
+        event(k, MotionEvent.ACTION_DOWN, w * 0.2f, y)
+        hold(k.view.holdMs + 50)
+        for (i in 1..8) event(k, MotionEvent.ACTION_MOVE, w * 0.2f + w * 0.7f * i / 8, y)
+        event(k, MotionEvent.ACTION_UP, w * 0.9f, y)
         k.idle()
         assertEquals(Dock.NONE, k.view.dock)
-        assertTrue(k.view.lawnLeft < 0f)
+        assertEquals(w, k.view.kbWidth)
+        assertEquals(null, savedDock(k))
     }
 
     private fun tapAt(k: Keyboard, x: Float, y: Float) {

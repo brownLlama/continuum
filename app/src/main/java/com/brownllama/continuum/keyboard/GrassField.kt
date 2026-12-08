@@ -5,22 +5,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * The grass as a grid of pixels, [columns] wide and [rows] tall, row 0 the ground: which shade each
- * pixel is ([at], a colour slot, 0 for none), and which pixels stand in front of a passing animal
- * ([frontAt]). Pixel art in the animals' style: blades in a few shades with a dark outline round
- * them, as the animals have.
- *
- * Three layers, back to front:
- * - **back**: a short dark blade in every column, so the ground is covered;
- * - **middle**: tufts of three to five blades fanning out from one spot, each curving a little
- *   towards its tip, the middle one tallest, light at the tip (now and then a dry, yellower tuft);
- * - **front**: lighter tufts, only in some stretches of the grass. A passing animal walks behind
- *   these ([frontAt]: they are drawn again over it) and in front of the rest.
- *
- * Every blade is darker where it meets the ground. Everything comes from a hash of the column, so
- * the grass looks the same every time.
- */
+/** The grass as a grid of pixels, [columns] wide and [rows] tall, row 0 the ground. */
 internal class GrassField(val columns: Int, val rows: Int) {
     private val cells = ByteArray(columns * rows)
     private val fronts = ByteArray(columns * rows)
@@ -74,10 +59,7 @@ internal class GrassField(val columns: Int, val rows: Int) {
         }
     }
 
-    /**
-     * A blade standing in [base], [h] pixels tall, its tip [lean] pixels to the side (curving more
-     * towards the tip); two pixels wide near the ground if [thick]. Shaded by [layer] (see [shade]).
-     */
+    /** A blade standing in [base], [h] pixels tall, its tip [lean] pixels to the side (curving more towards the tip). */
     private fun blade(base: Int, h: Int, lean: Int, layer: Int, front: Boolean, thick: Boolean) {
         for (r in 0 until minOf(h, rows)) {
             val t = if (h <= 1) 0f else r / (h - 1f)

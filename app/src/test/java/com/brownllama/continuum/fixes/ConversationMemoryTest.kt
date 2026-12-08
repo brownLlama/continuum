@@ -18,10 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.util.Random
 
-/**
- * What the conversation in an app is about: the words typed there lately count more, for a while,
- * in memory only, and never from private fields.
- */
+/** What the conversation in an app is about. */
 @RunWith(RobolectricTestRunner::class)
 class ConversationMemoryTest {
     private var clock = 1_000_000L

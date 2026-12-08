@@ -5,17 +5,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * Gusts at random. Time is cut into slots of [SLOT_MS]; each slot holds at most one gust, or none
- * (about one slot in ten is calm), starting at a random moment in the slot and lasting a random
- * time. Every gust has its own random strength (how many pixels the tips lean, [lean]), direction
- * (mostly right, sometimes left), and reach (it may sweep the whole grass or only a stretch of it),
- * and sweeps across that stretch like a real gust. Everything comes from a hash of the slot, so the
- * wind is a pure function of the time: no state, no memory, and the same every time it is asked.
- *
- * Between gusts nothing is redrawn ([nextIn]), so the wind costs battery only while it blows, and
- * then at [FRAME_MS] steps over the grass's own strip.
- */
+/** Gusts at random. */
 internal object Wind {
     const val SLOT_MS = 6_000L
     const val FRAME_MS = 125L
@@ -36,7 +26,7 @@ internal object Wind {
         val endMs get() = startMs + durationMs + sweepMs
     }
 
-    /** The slot last asked about and its gust: a frame asks about the same slot over a thousand times, so it is worked out once. */
+    /** The slot last asked about and its gust. */
     private var cachedSlot = Long.MIN_VALUE
     private var cachedGust: Gust? = null
 
@@ -60,7 +50,7 @@ internal object Wind {
         return Gust(start, duration, sweep, from, from + span, 0.5f + 0.5f * n(6), if (n(7) < 0.25f) -1 else 1)
     }
 
-    /** How many pixels the tips lean at most, in grass [rows] tall (for the strongest gust): about a third of its height, up to 3. */
+    /** How many pixels the tips lean at most, in grass [rows] tall (for the strongest gust). */
     internal fun maxLean(rows: Int) = (rows * 0.3f).coerceIn(1f, 3f)
 
     /** How hard the wind blows at [col] of [columns] at [now] (uptime ms, 0: calm .. 1: the gust's peak, times its force). */
@@ -73,11 +63,7 @@ internal object Wind {
         return if (local < 0 || local >= g.durationMs) 0f else g.force * sin(PI * local / g.durationMs).toFloat()
     }
 
-    /**
-     * How many grass pixels the pixel in [col], [row] (0: the ground) of a field [columns] × [rows]
-     * leans to the right (negative: left) at [now]. The ground stays put and the tips lean most;
-     * each stretch of [SEGMENT] columns flutters a little on its own.
-     */
+    /** How far the grass pixel at [col], [row] leans at [now] (negative: left). */
     fun lean(col: Int, row: Int, columns: Int, rows: Int, now: Long): Int {
         if (rows < 3) return 0
         val seg = col / SEGMENT

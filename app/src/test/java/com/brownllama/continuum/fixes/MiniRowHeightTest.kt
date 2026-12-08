@@ -16,18 +16,14 @@ import org.junit.Test
 import java.io.File
 import java.util.Random
 
-/**
- * Mini mode's letters are drawn staggered by keyboard row, so how high a tap lands says which row
- * it was for (Q, A and Y share a column). The touch model learns where each row's taps land: a
- * typist who aims at the rows is read better once it has, and one who doesn't is read the same.
- */
+/** Mini mode's letters are drawn staggered by keyboard row. */
 class MiniRowHeightTest {
     private val layout = KeyLayout.QWERTZ
 
     private fun decoder() = Decoder(DICT, UserModel(File.createTempFile("user", ".tsv").also { it.delete() }))
     private fun touchFile() = File.createTempFile("touch", ".tsv").also { it.delete() }
 
-    /** A typist: 0.8 slots of scatter across; [sy] rows up and down around their row's height, or around the home row if not [aims]. */
+    /** A typist: 0.8 slots of scatter across. */
     private fun taps(word: String, aims: Boolean, sy: Float, rnd: Random) = word.map {
         val c = it - 'a'
         val y = ((if (aims) layout.rowOf[c].toFloat() else 1f) + rnd.nextGaussian().toFloat() * sy).coerceIn(-1f, 3f)

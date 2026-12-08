@@ -1,5 +1,4 @@
-// One-handed, the way in and out: a pine sapling and a mushroom in the grass, and the dark forest
-// that grows on a narrowed keyboard's empty side.
+// Sprites for one-handed mode: the sapling and mushroom markers, and the dark forest.
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Bitmap
@@ -7,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import com.brownllama.continuum.keyboard.KeyboardView.Dock
@@ -18,10 +16,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * A little thing standing in the grass at one end ([art], one character a sprite pixel, '.' clear):
- * a double tap on it moves the keyboard [to] that side. Shown only while the keyboard is full width.
- */
+/** A little thing standing in the grass at one end ([art], one character a sprite pixel, '.' clear). */
 internal class Marker(private val art: List<String>, private val colors: Map<Char, Int>, val to: Dock) {
     var present = false
     var left = 0f
@@ -58,7 +53,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
         return moving
     }
 
-    /** Whether (x, y) is on it: within its width (widened by [slack]) and from the keys' bottom ([from]) to the screen's ([to]). */
+    /** Whether (x, y) is on it: within its width. */
     fun hit(x: Float, y: Float, u: Float, slack: Float, from: Float, to: Float): Boolean =
         present && y >= from && y <= to && x >= left - slack && x <= left + cols * u + slack
 
@@ -108,16 +103,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
     }
 }
 
-/**
- * The dark forest, drawn once into a bitmap at the sprite grid's size (one pixel a sprite pixel)
- * and scaled up crisp, with the blinking eyes in it drawn live. Rebuilt only when its size, side or
- * the keyboard's colour changes.
- *
- * It is painted like a forest's edge at dusk seen across a meadow: far trees pale with haze, nearer
- * ones darker, a mix of round crowns and pointed pines, bands of mist lying between the rows, and,
- * towards the keyboard, the trees growing lower and sparser (a few standing on their own) while the
- * mist thickens into the keyboard's own colour, so the one dissolves into the other.
- */
+/** The dark forest, drawn once into a bitmap at the sprite grid's size. */
 internal class Forest {
     private var image: Bitmap? = null
     private var builtCols = 0
@@ -137,7 +123,7 @@ internal class Forest {
     /** A tap in the forest: the eyes shut until then. */
     var shyUntil = 0L
 
-    /** Which forest grows: a new one each time it appears ([reseed]), its trees' heights and shapes, mist and eyes all different. */
+    /** Which forest grows: a new one each time it appears. */
     private var seed = 0
 
     /** A different forest next time it is drawn. */
@@ -149,11 +135,7 @@ internal class Forest {
     /** [GrassField.noise] for this forest's [seed]. */
     private fun n(k: Int, salt: Int) = GrassField.noise(k + seed * 7919, salt)
 
-    /**
-     * Draws the forest over [area] (screen coordinates; the keyboard is on the side [keyboardOnLeft]
-     * says, in its [background] colour). Returns ms until an eye next changes (when to draw again),
-     * or -1 if nothing will.
-     */
+    /** Draws the forest over [area], in screen coordinates. */
     fun draw(c: Canvas, area: RectF, u: Float, keyboardOnLeft: Boolean, background: Int, now: Long, live: Boolean): Long {
         if (area.width() <= 0f || area.height() <= 0f) return -1
         val cols = ceil(area.width() / u).toInt()
@@ -173,10 +155,7 @@ internal class Forest {
         return next
     }
 
-    /**
-     * The eyes that are open now: red, with a faint glow round each; shut for a blink now and then.
-     * Static (all open) when animations are off.
-     */
+    /** The eyes that are open now: red, with a faint glow round each; shut for a blink now and then. */
     private fun drawEyes(c: Canvas, left: Float, top: Float, u: Float, now: Long, live: Boolean): Long {
         var next = Long.MAX_VALUE
         val shy = live && now < shyUntil
@@ -232,8 +211,7 @@ internal class Forest {
             val r = (n(k, 902) * rows * 0.2f).toInt().coerceIn(0, rows - 1)
             if (p.depth(col) > 0.35f) p.px[r * cols + col] = pal.star
         }
-        // Far to near: a hazy far row, mist, a middle row, thinner mist, the near trees and the
-        // undergrowth. Pines and round crowns mixed; each row lower and sparser towards the keyboard.
+        // Far to near: a hazy far row, mist, a middle row, thinner mist, the near trees and the undergrowth.
         trees(p, 0, pal.far, pal.farRim, pal.trunk, 0.03f, 0.24f, 3, 8, 3, pines = 0.35f, solid = true)
         mist(p, pal.mist, 0.34f, 0.08f, 0.7f, 11)
         trees(p, 1, pal.mid, pal.midRim, pal.trunk, 0.18f, 0.40f, 3, 7, 3, pines = 0.5f, solid = true)
@@ -259,11 +237,7 @@ internal class Forest {
         return bmp
     }
 
-    /**
-     * One row of trees ([solid]: a wall down to the ground; else on trunks, marked as near). Crowns
-     * are round or, one in [pines], pointed; within [EDGE] of the keyboard they stand lower and some
-     * are left out, so the forest's edge breaks up into single trees.
-     */
+    /** One row of trees ([solid]: a wall down to the ground; else on trunks, marked as near). */
     private fun trees(
         p: Canvas2, seed: Int, color: Int, rim: Int, trunk: Int, topFrom: Float, topTo: Float,
         rMin: Int, rMax: Int, step: Int, pines: Float, solid: Boolean, trunks: Boolean = true,
@@ -321,10 +295,7 @@ internal class Forest {
         }
     }
 
-    /**
-     * Paints one crown centred on column [x] (round, or a [pine]: taller than wide, widening down in
-     * steps), moonlit along its top edge; [solid]: filled on down to the ground. Returns its bottom row.
-     */
+    /** Paints one tree crown centred on column [x]. */
     private fun crown(p: Canvas2, x: Int, cy: Int, radius: Int, pine: Boolean, color: Int, rim: Int, seed: Int, solid: Boolean): Int {
         val cols = p.cols
         val rows = p.rows
@@ -356,10 +327,7 @@ internal class Forest {
         else -> sqrt((radius * radius - (r - cy) * (r - cy)).toFloat().coerceAtLeast(0f)).toInt()
     }
 
-    /**
-     * A band of mist lying across the forest at [at] (a fraction of its height), [thick] (likewise),
-     * at most [strength] opaque in its middle; its top and bottom wave, and it is patchy along its length.
-     */
+    /** A band of mist across the forest at height fraction [at]. */
     private fun mist(p: Canvas2, color: Int, at: Float, thick: Float, strength: Float, band: Int) {
         val rows = p.rows
         val seed = band + this.seed % 997 // each forest's mist lies differently
@@ -378,11 +346,7 @@ internal class Forest {
         }
     }
 
-    /**
-     * Within [FOG] of the keyboard, the forest fades into the keyboard's [background] like mist: full
-     * at its edge, easing off deeper in, each few rows reaching a different way (wisps), so there is no
-     * straight line where the keyboard stops and the forest starts.
-     */
+    /** Within [FOG] of the keyboard, the forest fades into the keyboard's [background] like mist. */
     private fun edgeFog(p: Canvas2, background: Int) {
         for (r in 0 until p.rows) {
             // Smooth from row to row: a slow swell, a quicker ripple, and gentle noise eased between points.
@@ -399,10 +363,7 @@ internal class Forest {
         }
     }
 
-    /**
-     * Pairs of eyes in the dark between the near trees' trunks, each with its own times: deep in the
-     * forest, past the fog by the keyboard and clear of the screen's edge.
-     */
+    /** Pairs of eyes in the dark between the near trees' trunks, each with its own times. */
     private fun placeEyes(p: Canvas2) {
         eyes.clear()
         val cols = p.cols
@@ -438,11 +399,7 @@ internal class Forest {
         }
     }
 
-    /**
-     * The forest's colours, from the keyboard's [background]: the sky its own hue, deepened to
-     * dusk; the trees that hue turned a third of the way to green, muted, the far ones paler with
-     * haze, the near ones darkest; the mist a pale veil of the sky's hue.
-     */
+    /** The forest's colours, from the keyboard's [background]. */
     private class Palette(background: Int) {
         private val hsl = FloatArray(3).also { ColorUtils.colorToHSL(background, it) }
         private val hue = mixHue(hsl[0], 150f, if (hsl[1] < 0.08f) 0.6f else 0.3f)
@@ -462,114 +419,3 @@ internal class Forest {
         val trunk = c(0.05f)
     }
 }
-
-// ---- in the view ----------------------------------------------------------------------------------
-
-/** The sapling and the mushroom stand on the grass above Android's gesture bar, like the tree, at full width only. */
-internal fun KeyboardView.fitMarkers() {
-    val u = spritePx
-    val base = treeBase()
-    val shown = dock == Dock.NONE && lawnLeft < 0f && slide >= 1f && grassHeight > 0 && !panel.big && !gifSearching &&
-        base >= grassTop + 2 * u
-    for (m in listOf(sapling, mushroom)) {
-        m.present = shown
-        if (!shown) continue
-        m.top = floor((base - m.rows * u) / u) * u
-    }
-    if (!shown) return
-    val gap = dpu(TREE_RIGHT_GAP_DP)
-    sapling.left = ceil(gap / u) * u
-    // Just left of the tree, clear of its touch area; at the right edge without a tree.
-    val right = if (tree.present) tree.homeLeft - dpu(TREE_SLACK_DP) - 2 * dpu(MARKER_SLACK_DP) else width - gap
-    mushroom.left = floor((right - mushroom.cols * u) / u) * u
-}
-
-/** The marker under (x, y) (screen coordinates), or null. */
-internal fun KeyboardView.markerAt(x: Float, y: Float): Marker? {
-    val slack = dpu(MARKER_SLACK_DP)
-    return listOf(sapling, mushroom).firstOrNull { it.hit(x, y, spritePx, slack, grassTop, grassBottom) }
-}
-
-/** A tap on a marker: a double tap moves the keyboard to its side; a single one nudges it. */
-internal fun KeyboardView.markerTapped(p: Pointer) {
-    val now = SystemClock.uptimeMillis()
-    if (p.moved || now - p.downAt > TAP_MAX_MS) return
-    val m = if (p.area == Area.SAPLING) sapling else mushroom
-    if (lastMarkerTapped === m && now - lastMarkerTapAt <= DOUBLE_TAP_MS) {
-        lastMarkerTapped = null
-        setDockFromView(m.to)
-    } else {
-        lastMarkerTapped = m
-        lastMarkerTapAt = now
-        m.nudge(now)
-        invalidate()
-    }
-}
-
-/** A tap in the forest: a double tap brings the keyboard back to full width; a single one makes the eyes shy. */
-internal fun KeyboardView.forestTapped(p: Pointer) {
-    val now = SystemClock.uptimeMillis()
-    if (p.moved || now - p.downAt > TAP_MAX_MS) return
-    if (lastForestTapAt != 0L && now - lastForestTapAt <= DOUBLE_TAP_MS) {
-        lastForestTapAt = 0L
-        setDockFromView(Dock.NONE)
-    } else {
-        lastForestTapAt = now
-        forest.shyUntil = now + FOREST_SHY_MS
-        invalidate()
-    }
-}
-
-/**
- * The forest beside a keyboard docked to [side] (where it will be once a slide is over), down to
- * the lawn, which runs on under the trees as everywhere else.
- */
-internal fun KeyboardView.forestArea(side: Dock, out: RectF): Boolean {
-    val w = width.toFloat()
-    when (side) {
-        Dock.NONE -> return false
-        Dock.LEFT -> out.set(dockedWidth, 0f, w, grassTop)
-        Dock.RIGHT -> out.set(0f, 0f, w - dockedWidth, grassTop)
-    }
-    return !out.isEmpty
-}
-
-/**
- * The forest beside a docked keyboard (not while the lawn is lifted). While the keyboard slides
- * aside it fades in behind it, and fades out as it comes back: always drawn where it will stand,
- * never over the keys.
- */
-internal fun KeyboardView.drawForest(c: Canvas) {
-    if (lawnLeft >= 0f) return
-    val sliding = slide < 1f
-    val side = if (dock != Dock.NONE) dock else if (sliding) dockFrom else return
-    val area = forestRect
-    if (!forestArea(side, area)) return
-    val alpha = when {
-        !sliding -> 1f
-        dock == Dock.NONE -> 1f - slideEased
-        else -> slideEased
-    }
-    if (alpha <= 0f) return
-    val save = c.save()
-    c.clipOutRect(kbLeft, area.top, kbLeft + kbWidth, area.bottom)
-    if (alpha < 1f) c.saveLayerAlpha(area, (255 * alpha).toInt())
-    val live = animating && isShown && !powerSave
-    val next = forest.draw(c, area, spritePx, side == Dock.LEFT, theme.background, SystemClock.uptimeMillis(), live)
-    c.restoreToCount(save)
-    if (next >= 0) postInvalidateDelayed(max(16L, next))
-}
-
-/** Draws the sapling and the mushroom (full width only). */
-internal fun KeyboardView.drawMarkers(c: Canvas) {
-    fitMarkers()
-    val now = SystemClock.uptimeMillis()
-    var moving = false
-    for (m in listOf(sapling, mushroom)) moving = m.draw(c, fill, spritePx, now) || moving
-    if (moving) postInvalidateOnAnimation()
-}
-
-/** How far around a marker a touch still counts as on it. */
-internal const val MARKER_SLACK_DP = 12f
-/** How long the eyes stay shut after a tap in the forest. */
-internal const val FOREST_SHY_MS = 2_500L

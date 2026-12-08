@@ -21,10 +21,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/**
- * Selecting in the cursor mode: a double tap selects the word at the cursor, a double tap that slides stretches
- * the selection, a triple tap selects everything; then the fireflies split into a copy swarm and a cut swarm.
- */
+/** Selecting in the cursor mode: double tap, double tap and slide, triple tap. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class SelectionModeTest {
@@ -257,7 +254,7 @@ class SelectionModeTest {
         k.wait(CHOOSE_DELAY_MS + 100)
         val v = k.view
         k.tapAt(v.spotCopyX, k.offY + v.spotY)
-        // Run the swarm's own clock to well after they have all gone in (from wherever they were, which can be the far end of the keyboard).
+        // Run the swarm's own clock to well after they have all gone in.
         var t = SystemClock.uptimeMillis()
         repeat(120) { t += 33; v.fireflies.step(t, false, 0f, 0f) }
         val u = v.spritePx

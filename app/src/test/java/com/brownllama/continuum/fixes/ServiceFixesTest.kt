@@ -15,10 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/**
- * The keyboard service, driven against a real text field: what the clipboard history keeps and
- * shows, fields that ask for no suggestions, and the GIFs being let go when the keyboard hides.
- */
+/** The keyboard service, driven against a real text field. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ServiceFixesTest {
@@ -82,8 +79,7 @@ class ServiceFixesTest {
 
     @Test fun copyMadeWhileKeyboardWasNotRunningIsPickedUp() {
         val k0 = Keyboard()
-        // Captured by this service's listener; emptied behind its back (not the panel's Clear, which
-        // keeps the clip on the clipboard out), so the next check means something.
+        // Captured by this service's listener.
         k0.copy("early", 3L)
         k0.ime.clipboard.clear()
         k0.focus()
@@ -157,14 +153,13 @@ class ServiceFixesTest {
         k.ime.onClipboardOpen()
         k.ime.onClipPicked(0)
         assertEquals("", k.text)
-        k.ime.onClipRemove(0)
         k.ime.onClipClear()
         assertEquals("still kept for when it is unlocked", listOf("my address"), k.ime.clipTexts)
         keyguard.setIsDeviceLocked(false)
         k.ime.onClipboardOpen()
         k.ime.onClipPicked(0)
         assertEquals("my address", k.text)
-        k.ime.onClipRemove(0)
+        k.ime.onClipClear()
         assertEquals(emptyList<String>(), k.ime.clipTexts)
     }
 

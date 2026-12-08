@@ -5,20 +5,7 @@ import com.brownllama.continuum.Loading
 import java.io.File
 import java.util.concurrent.Executor
 
-/**
- * What the user copied, newest first, for the clipboard panel: texts and pictures. It stays on the
- * phone in [file] (app-private storage, excluded from backups), keeps at most [MAX_ITEMS] (of them
- * at most [MAX_IMAGES] pictures) and forgets items after [keepMs]. Copying the same text again
- * moves it back to the top.
- *
- * A picture is kept as its own file in [imageDir]; the file goes when its item does.
- *
- * It also remembers the one clip that must stay out ([skip]): what was copied while a password or
- * private field had focus is still on the system clipboard later, and must not be picked up then.
- *
- * With an [io] executor the file is read and written in the background (the keyboard passes one);
- * without it, at once.
- */
+/** What the user copied, newest first, for the clipboard panel: texts and pictures. */
 class ClipboardHistory(
     private val file: File,
     private val now: () -> Long = System::currentTimeMillis,
@@ -27,10 +14,7 @@ class ClipboardHistory(
     val imageDir: File = File(file.absoluteFile.parentFile, IMAGE_DIR),
 ) {
 
-    /**
-     * One copy: its [text], or a picture ([image], a file in [imageDir], [width] × [height] pixels;
-     * 0 × 0 if not known) copied from the clip [source] identifies (see [addImage]).
-     */
+    /** One copy: its [text], or a picture [image] file. */
     class Clip(val text: String?, val image: File?, val width: Int = 0, val height: Int = 0, val source: Int = 0)
 
     /** [image]: the picture's file name in [imageDir] (then [text] is null); [source]: which clip it came from. */
@@ -41,15 +25,12 @@ class ClipboardHistory(
 
     private val items = ArrayList<Item>()
 
-    /**
-     * How long a copy is kept (setting "Keep copies for"). Older copies go the next time the
-     * history is read or added to.
-     */
+    /** How long a copy is kept (setting "Keep copies for"). */
     @Volatile var keepMs = KEEP_MS
 
     /** When the clip to keep out was copied (0: none, or its time isn't known); saved with the history. */
     private var skippedTime = 0L
-    /** That clip's text hash, for clips without a time. Kept in memory only: it is derived from private text. */
+    /** That clip's text hash, for clips without a time. */
     private var skippedHash: Int? = null
 
     private val loading = Loading(io) {
@@ -74,10 +55,7 @@ class ClipboardHistory(
         if (prune()) save()
     }
 
-    /**
-     * An "image" line: "image", the time, the source, the file name, then its width and height
-     * (tab-separated; v0.0.85 wrote no size). Null if broken or the file is gone.
-     */
+    /** An "image" line: "image", the time, the source. */
     private fun readImage(line: String): Item? {
         val parts = line.split('\t')
         if (parts.size != 4 && parts.size != 6) return null
@@ -100,7 +78,7 @@ class ClipboardHistory(
         return items.map { Clip(it.text, it.image?.let { name -> File(imageDir, name) }, it.width, it.height, it.source) }
     }
 
-    /** Adds [text] at the top (or moves it there). Blank text is ignored. */
+    /** Adds [text] at the top (or moves it there). */
     fun add(text: String) {
         loading.await()
         val clip = text.take(MAX_LENGTH)
@@ -118,11 +96,7 @@ class ClipboardHistory(
         return items.any { it.image != null && it.source == source }
     }
 
-    /**
-     * Adds a picture at the top: [image], a file already in [imageDir] (the history now owns it),
-     * [width] × [height] pixels, copied from the clip [source] identifies. A clip whose picture is
-     * already kept is not added twice.
-     */
+    /** Adds a picture at the top: [image], a file already in [imageDir]. */
     fun addImage(image: File, source: Int, width: Int = 0, height: Int = 0) {
         loading.await()
         if (hasImage(source)) {
@@ -134,10 +108,7 @@ class ClipboardHistory(
         save()
     }
 
-    /**
-     * The picture of the clip [source] identifies changed (a screenshot edited in place): [image]
-     * takes the old one's place, keeping its spot in the list. Added at the top if it is gone.
-     */
+    /** The picture of the clip [source] identifies changed (a screenshot edited in place). */
     fun replaceImage(image: File, source: Int, width: Int = 0, height: Int = 0) {
         loading.await()
         val i = items.indexOfFirst { it.image != null && it.source == source }
@@ -159,13 +130,6 @@ class ClipboardHistory(
         return true
     }
 
-    fun remove(index: Int) {
-        loading.await()
-        if (index !in items.indices) return
-        forget(listOf(items.removeAt(index)))
-        save()
-    }
-
     fun clear() {
         loading.await()
         if (items.isEmpty()) return
@@ -174,11 +138,7 @@ class ClipboardHistory(
         save()
     }
 
-    /**
-     * Keeps a clip out of the history for good: the one copied at [time] (ClipDescription's
-     * timestamp; 0 if it has none) whose text hashes to [hash]. Only the latest such clip is
-     * remembered, which is enough: only the latest is ever on the system clipboard.
-     */
+    /** Keeps a clip out of the history for good. */
     fun skip(time: Long, hash: Int) {
         loading.await()
         if (time == skippedTime && hash == skippedHash) return
@@ -244,7 +204,7 @@ class ClipboardHistory(
         const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
         /** The file's line for the clip to keep out: "skip", a tab, the time it was copied. */
         private const val SKIP = "skip"
-        /** The file's line for a picture (see [readImage]). Older versions skip it, as it isn't a time. */
+        /** The file's line for a picture (see [readImage]). */
         private const val IMAGE = "image"
         /** The pictures' folder, next to the history's file. */
         const val IMAGE_DIR = "clip_images"

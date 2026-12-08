@@ -15,13 +15,7 @@ import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 
-/**
- * Draws the rows of a settings page as cards: the rows between two section headings (or before the
- * first) share one rounded card in a raised surface colour, a hairline gap between rows, the
- * corners round at the card's top and bottom only. Headings sit outside the cards, lined up with
- * the rows' text. Which row is which is read from [screen] the way the list lays it out: every
- * visible preference in order, a section's rows right after its heading.
- */
+/** Draws the rows of a settings page as cards. */
 internal class SettingsCards(private val screen: () -> PreferenceScreen?) : RecyclerView.ItemDecoration() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()

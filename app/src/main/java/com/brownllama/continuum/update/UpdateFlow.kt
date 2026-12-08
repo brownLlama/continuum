@@ -15,12 +15,7 @@ import com.brownllama.continuum.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.concurrent.Executor
 
-/**
- * Settings → Check for updates: looks for a newer release on GitHub and says so. "Download" opens
- * the release's APK link in the browser, which downloads it; installing is then Android's own
- * business (the app itself never downloads or installs anything). Runs only when the user taps the
- * row, and can be cancelled.
- */
+/** Settings → Check for updates: looks for a newer release on GitHub and says so. */
 class UpdateFlow(
     private val activity: AppCompatActivity,
     private val client: UpdateClient = UpdateClient(),

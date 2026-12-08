@@ -14,11 +14,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Everything showing that a screen reader can name and activate, top to bottom: the GIF search
- * header, the bar (each suggestion on its own), the grid cells in view, mini mode's symbols and
- * letters, then the keys. Activating a letter types exactly that letter.
- */
+/** Everything showing that a screen reader can name and activate, top to bottom. */
 internal fun KeyboardView.buildAccessNodes(): List<AccessNode> {
     val out = ArrayList<AccessNode>()
     val dy = overlayH + gifHeaderH

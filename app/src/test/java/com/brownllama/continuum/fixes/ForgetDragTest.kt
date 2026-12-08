@@ -18,11 +18,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/**
- * Removing a suggestion: held for a moment, it can be dragged into the bin that stands in the
- * grass; let go there and it's gone, anywhere else and it stays. A tap, or a short hold, never
- * removes a word.
- */
+/** Removing a suggestion: held for a moment, it can be dragged into the bin that stands in the grass. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ForgetDragTest {

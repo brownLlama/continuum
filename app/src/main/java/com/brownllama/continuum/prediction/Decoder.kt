@@ -3,24 +3,12 @@ package com.brownllama.continuum.prediction
 import com.brownllama.continuum.keyboard.KeyLayout
 import kotlin.math.ln
 
-/**
- * A touch on the letters: [x] and [y] say where, [exact] the letter if it was picked by name (else -1); [picked]: it
- * was picked in the mini zoom (held, then slid onto one letter), the one way to say "this letter, whatever else fits".
- * Mini mode: [x] is the continuous slot position (0..25) along the one-row layout, [y] the height in
- * rows of the stagger (0 top row, 1 home row, 2 bottom row; see [KeyLayout.MINI_ROW_TOP]), which
- * counts once [TouchModel] has learned that this user's taps follow the rows.
- * Full mode: [x], [y] are in key units (see [KeyLayout.fullX]).
- */
+/** A touch on the letters: [x] and [y] say where, [exact] the letter if it was picked by name (else -1). */
 data class Tap(val x: Float, val y: Float, val exact: Int = -1, val upper: Boolean = false, val picked: Boolean = false)
 
 enum class Mode { MINI, FULL }
 
-/**
- * A suggested word: [key] is letters-only lowercase, [display] how it's shown, [score] a log-probability.
- * [tentative]: a new word the user has typed only once (see [UserModel.isConfirmed]), offered but
- * the default pick only when it fits the taps far better than any other word. [edited]: a typo correction (the taps spell it only with a missing,
- * extra, swapped or far-off letter).
- */
+/** A suggested word: [key] is letters-only lowercase, [display] how it's shown, [score] a log-probability. */
 class Candidate(
     val key: String, val display: String, val score: Float, val emoji: String? = null, val tentative: Boolean = false,
     val edited: Boolean = false,
@@ -31,10 +19,7 @@ class Candidate(
 
 /** Everything [Decoder.decode] found for the taps so far. */
 class DecodeResult(
-    /**
-     * Best whole-word matches for exactly as many letters as taps, best first (a tentative one only
-     * if it leads the others by far). A typo correction leads instead when it wins by a clear margin.
-     */
+    /** Best whole-word matches for exactly as many letters as taps. */
     val words: List<Candidate>,
     /** Longer words whose beginning matches the taps. */
     val completions: List<Candidate>,
@@ -44,39 +29,17 @@ class DecodeResult(
     val literalIsWord: Boolean,
     /** Score of [literal] on the same scale as the candidates, for autocorrect decisions. */
     val literalScore: Float,
-    /**
-     * Words the taps spell with a typo ([Candidate.edited]), best first, for the suggestion bar.
-     * Among them: two words typed without the space between ("thank you" for "thankyou"), whose
-     * display has the space and whose key is both keys joined.
-     */
+    /** Words the taps spell with a typo ([Candidate.edited]), best first, for the suggestion bar. */
     val corrections: List<Candidate> = emptyList(),
 )
 
-/**
- * Probabilistic decoder: score(word) = Σ log P(tap_i | letter_i) + log P(word | previous word)
- * (+ user boosts). This is what lets the one-row layout work: each tap only says "somewhere around
- * here", and how likely each word is, given the word before it, picks the intended word.
- * P(word | previous word) is the word's frequency times the next-word model's lift
- * ([Dictionary.context], weighted by [CONTEXT_WEIGHT]).
- */
+/** Probabilistic decoder: score(word) = Σ log P(tap_i | letter_i) + log P(word | previous word) (+ user boosts). */
 class Decoder(private val dict: Dictionary, private val user: UserModel) {
 
-    /**
-     * Where this user's taps land ([TouchModel]); null reads every tap against the key centres
-     * with the default spread (setting "Learn how you tap" off).
-     */
+    /** Where this user's taps land ([TouchModel]). */
     var touch: TouchModel? = null
 
-    /**
-     * Ranks words for [taps]. [prev] is the previous word's key (for bigrams and next-word bonuses).
-     * Dictionary words are scored by brute force over the words of the right length, pruned as soon
-     * as a word can't beat the current top [limit]; the user's own words are then rescored on top.
-     * With [splits] off, two-word readings ("thank you" for "thankyou") are not looked for: for a
-     * word that is only the end of another ("zazzy'" + "s") or follows a number. With [adapt]
-     * off, the taps are read against the key centres even if [touch] has learned otherwise (for
-     * taps made up from a word's letters, which are on the centres). [start]: the word starts a
-     * sentence (with no [prev]), which the next-word model also knows about.
-     */
+    /** Ranks words for [taps]. */
     fun decode(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int = 8, splits: Boolean = true,
         adapt: Boolean = true, start: Boolean = false, prev2: String? = null,
@@ -98,8 +61,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val anyBlocked = user.anyBlocked
 
         if (n <= dict.maxLength) {
-            // Every word not in the context gets its backoff; the few that are ([marks]) are scored
-            // after, with their own bonus, so the long scan does no lookups.
+            // Every word not in the context gets its backoff.
             val backoff = ctx.backoff
             fun word(idx: Int, lm: Float) {
                 val s = spatial(dict.letters, dict.offset(idx), table, 0, n, words.floor() - lm)
@@ -126,7 +88,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val boosted = ArrayList<Candidate>(out)
         val boostedComp = ArrayList<Candidate>(comp)
 
-        // 1. Dictionary candidates the user has typed get their boost (only these few are looked at).
+        // 1. Dictionary words the user has typed get their boost.
         val spelled = spelledKeys(boosted, boostedComp)
         for (list in listOf(boosted, boostedComp)) for (i in list.indices) {
             val c = list[i]
@@ -143,7 +105,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             list[i] = b
         }
 
-        // 1b. Words of the conversation going on ([recent]) get theirs, whoever's words they are.
+        // 1b. Words of the current conversation get theirs.
         if (recent != null) for (list in listOf(boosted, boostedComp)) for (i in list.indices) {
             val c = list[i]
             val di = dict.indexOf(c.key)
@@ -151,9 +113,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             if (b > 0f) list[i] = c.plus(b)
         }
 
-        // 2. The user's other words join only if they can still reach the top [limit]: the bound is
-        // checked before any letters are scored, and scoring stops as soon as a word falls below it.
-        // (Scores only ever rise while merging, so a word below the current floor stays out.)
+        // 2. The user's other words join only if they can still reach the top [limit].
         val learned = user.unigrams
         // Words since forgotten (or cleared) leave the cache too, so it can't outgrow the vocabulary.
         if (userWords.size > learned.size + USER_WORD_SLACK) userWords.keys.retainAll(learned.keys)
@@ -183,7 +143,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             if (extra == 0) boosted += c else boostedComp += c
             floor.offer(c.score)
         }
-        // 2b. So do the conversation's dictionary words, the same way ("dentist" once it came up).
+        // 2b. So do the conversation's dictionary words.
         recent?.let { r ->
             for (key in r.words.keys) {
                 if (key.length < n || key in inLists || key in learned) continue
@@ -205,9 +165,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         }
         boosted.sortByDescending { it.score }
         boostedComp.sortByDescending { it.score }
-        // A candidate (new word typed once) is the default only when the taps fit it far better
-        // than any real word ("nepali" over "nelson"); otherwise the best real word goes first, so
-        // space doesn't commit what may have been a typo ("caot" when "coat" was meant).
+        // A word typed once wins only when the taps fit it far better than any real word.
         if (boosted.firstOrNull()?.tentative == true) {
             val i = boosted.indexOfFirst { !it.tentative }
             if (i > 0 && boosted[0].score - boosted[i].score < TENTATIVE_MARGIN) boosted.add(0, boosted.removeAt(i))
@@ -220,9 +178,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val literalLm = literalFreq + (if (literalIdx >= 0) ctx.of(literalIdx) else 0f) +
             userBoost(literalCount, user.bigramCount(userPrev, literal), literalFreq)
 
-        // Typos: only corrections that come close to the best reading without one (an exact match, or
-        // a word still being typed) are worth finding. Letters picked exactly (zoom / long-press) are
-        // spelled on purpose, so they aren't corrected.
+        // Typos: only corrections that come close to the best reading without one.
         var top = boosted.take(limit)
         val unfinished = boostedComp.firstOrNull()?.score ?: MISS
         val fixes = if (n < MIN_CORRECTION_TAPS || taps.any { it.exact >= 0 }) emptyList() else {
@@ -231,12 +187,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val pairs = if (splits) twoWords(table, n, gate, ctx) else emptyList()
             if (pairs.isEmpty()) typos else (typos + pairs).sortedByDescending { it.score }
         }
-        // A correction becomes the default only when it clearly beats the best exact match (even a
-        // tentative one), by more still if that's one of the user's own words (and simply by beating
-        // a known misspelling), and the taps don't read better as the start of a longer word. Short
-        // words need a wider margin, unless full mode's typed letters aren't a word at all ("teh").
-        // Splitting a real word in two ("tome" → "to me") needs a wider margin still; where a
-        // two-word reading falls short of it, the best typo correction that qualifies leads instead.
+        // A correction becomes the default only when it clearly beats the best exact match.
         val first = top.maxByOrNull { it.score }
         val short = if (mode == Mode.FULL && !literalIsWord) 0f else SHORT_WORD_MARGIN * maxOf(0, SHORT_WORD_TAPS - n)
         val fix = fixes.firstOrNull { fix ->
@@ -249,11 +200,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         )
     }
 
-    /**
-     * Words within [MAX_EDITS] edits of the taps (see [edited]) that score at least [gate], best
-     * first: dictionary words of nearby lengths, then the user's words, boosted as in [decode].
-     * Keys in [skip] are already offered as exact matches.
-     */
+    /** Words within [MAX_EDITS] edits of the taps (see [edited]) that score at least [gate], best first. */
     private fun corrections(
         table: Array<FloatArray>, n: Int, userPrev: String?, gate: Float, skip: Set<String>,
         ctx: NextContext, limit: Int,
@@ -262,7 +209,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val scratch = EditScratch(n, maxEdits, n >= SUBSTITUTION_TAPS)
         val anyBlocked = user.anyBlocked
         val found = TopK(limit)
-        /** Scores dictionary entry [idx] ([len] letters) as a correction; false once it can't reach the floor on frequency alone. */
+        /** Scores dictionary entry [idx] ([len] letters) as a correction. */
         fun tryEntry(idx: Int, len: Int, minCost: Float): Boolean {
             val lm = dict.logFreq[idx] + bonus(ctx, idx)
             val floor = maxOf(found.floor(), gate) - lm
@@ -274,10 +221,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             found.offer(idx, s + lm)
             return true
         }
-        // Most words fail on frequency alone: even the cheapest edits leave them under the floor, and
-        // so does every rarer word after them (the next-word model only lowers words it doesn't
-        // list, so that still holds; the ones it lists are tried on their own). Lengths nearest the
-        // taps go first: they need the fewest edits, so they raise the floor soonest.
+        // Most words fail on frequency alone.
         for (d in 0..2 * maxEdits) {
             val len = n + if (d % 2 == 0) d / 2 else -(d + 1) / 2
             if (len < 1 || len > dict.maxLength) continue
@@ -328,17 +272,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return out.take(limit)
     }
 
-    /**
-     * Two words typed without the space between them ("thankyou", "inthe"), scoring at least
-     * [gate]: for every place the space could have been, the best dictionary word for the taps
-     * before it and the best for the taps after it, their scores added, minus [SPLIT_COST] for
-     * the missed space bar. Best first, at most [MAX_SPLITS].
-     *
-     * Only the dictionary's frequencies count for the two words, plus how often the user typed
-     * the second after the first: the user's word counts would make any two favourite words
-     * outweigh the single word they happen to spell together. Each bucket is read most frequent
-     * first and left as soon as its words are too rare to reach the gate.
-     */
+    /** Two words typed without the space between them ("thankyou", "inthe"), scoring at least [gate]. */
     private fun twoWords(table: Array<FloatArray>, n: Int, gate: Float, ctx: NextContext): List<Candidate> {
         if (n < 2 * MIN_SPLIT_PART) return emptyList()
         val anyBlocked = user.anyBlocked
@@ -367,11 +301,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     /** Score of the word [bestPart] last returned. */
     private var partScore = 0f
 
-    /**
-     * The best dictionary word of [len] letters for the taps from [from], scoring at least [floor]:
-     * its index (its score in [partScore]), or -1. Not a known misspelling, a blocked word, or a
-     * leftover half of a contraction ("don", "ll"), which word lists made from text are full of.
-     */
+    /** The best dictionary word of [len] letters for the taps from [from], scoring at least [floor]. */
     private fun bestPart(table: Array<FloatArray>, from: Int, len: Int, floor: Float, anyBlocked: Boolean): Int {
         var best = -1
         var bestScore = floor
@@ -396,14 +326,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return if (i >= 0 && !dict.isMisspelling(i) || user.count(exact.key) > 0) SPLIT_MARGIN else 0f
     }
 
-    /**
-     * How the user writes the word with this [key] ([UserModel.formOf]), with its first letter as
-     * the dictionary has it (lowercase for a word it lacks): a capital there comes from shift each
-     * time, never from the spelling, so "iPhone" typed with shift at a sentence start ("IPhone")
-     * doesn't become "IPhone" for good. The dictionary's own capital stays ("I'm"). In German a
-     * capital the user typed is kept as well ("Sie", a noun the list lacks): only one typed inside
-     * a sentence is learned (see ContinuumIME.learn), and German capitalises nouns.
-     */
+    /** How the user writes the word with this [key]. */
     private fun shownForm(key: String): String? {
         val form = user.formOf(key) ?: return null
         val di = dict.indexOf(key)
@@ -423,10 +346,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return out
     }
 
-    /**
-     * Whether the user's history counts for [c]: the user's counts are per key, so when a key has
-     * several spellings only the one the user writes gets them ("I'll", not "ill").
-     */
+    /** Whether the user's history counts for [c]. */
     private fun isUsersForm(c: Candidate, spelled: Set<String>): Boolean {
         if (c.key !in spelled) return true
         return Dictionary.sameWord(c.display, user.formOf(c.key) ?: return true)
@@ -451,28 +371,17 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         var cur = FloatArray(size)
     }
 
-    /**
-     * Best score of the word at [codes] from [offset] ([len] letters, the first matched to the first
-     * tap) against the taps with at least one edit (at most [EditScratch.maxEdits]): Σ spatial log-likelihood of the letters matched to
-     * taps, minus a cost per edit. The edits are a letter with no tap before a later one
-     * ([OMISSION_COST], less for a doubled letter), a tap with no letter ([INSERTION_COST], less for a repeat of the letter just
-     * typed), two neighbouring letters tapped the other way round ([TRANSPOSITION_COST] plus both
-     * swapped spatial terms) and a tap anywhere for a letter ([SUBSTITUTION_COST], for a letter far
-     * from where it was tapped). [MISS] if the word falls below [floor] (checked after each letter,
-     * as every step only lowers the score) or reads at least as well with no edit at all.
-     */
+    /** Best score of the word at [codes] against the taps, allowing edits. */
     private fun edited(
         codes: ByteArray, offset: Int, len: Int, table: Array<FloatArray>, n: Int, floor: Float, x: EditScratch,
     ): Float {
         val maxEdits = x.maxEdits
         val stride = maxEdits + 1
-        // Cell i * stride + e: best score having used i taps, the letters so far and e edits. Only
-        // the band |i - letters| <= maxEdits is ever read or written.
+        // Cell i * stride + e: best score having used i taps, the letters so far and e edits.
         var older = x.older
         var prev = x.prev
         var cur = x.cur
-        // The first letter is taken as typed (first-letter typos are rare, and allowing them lets
-        // almost any word through): it must match the first tap.
+        // The first letter is taken as typed (first-letter typos are rare, and allowing them lets almost any word through).
         older.fill(MISS)
         prev.fill(MISS)
         prev[stride] = table[0][codes[offset].toInt()]
@@ -512,9 +421,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                     if (v != MISS) cur[i * stride + e] = maxOf(cur[i * stride + e], v + extra)
                 }
             }
-            // Drop cells that can't reach the floor: the score only falls from here, a mismatch
-            // between taps and letters left needs that many more insertions / omissions, and a word
-            // read without any edit still needs one.
+            // Drop cells that can't reach the floor.
             var alive = false
             val lettersLeft = len - j - 1
             for (i in lo..hi) {
@@ -536,10 +443,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return if (best < floor || best <= prev[n * stride]) MISS else best
     }
 
-    /**
-     * The next-word context for [prev] (and the word before it, [prev2]; or a sentence's [start]),
-     * kept while it stays the same: decode runs on every tap.
-     */
+    /** The next-word context for [prev] and [prev2], cached while unchanged. */
     private fun context(prev: String?, start: Boolean, prev2: String? = null): NextContext {
         val s = start && prev == null
         val two = if (prev == null) null else prev2
@@ -563,21 +467,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     private var ctxStart = false
     private var ctxLast = NextContext.NONE
 
-    /**
-     * Next-word suggestions when nothing is being typed, likeliest first: the next-word model's
-     * P(w | previous word) (the word's frequency times its lift) mixed with the share of the words
-     * the user typed after it, λ·P_user + (1 − λ)·P_model with λ = n / (n + [PREDICT_TAU]), n the
-     * pairs the user typed after that word. The more the user has typed after a word, the more their
-     * own habits decide, so a pair typed once doesn't push out the model's likeliest words. (Before,
-     * every word the user had typed after it came first: in simulation that made a light user's
-     * predictions worse than none, 25.3% of next words shown against 28.5%; mixed, 28.7%.)
-     * With no word before, the words that start a sentence (and the user's: "ok", "hi").
-     *
-     * Where the word before [prev] is known too ([prev2]; [UserModel.START] when [prev] began the
-     * sentence), what the user typed after those two words is mixed in the same way on top:
-     * μ·P_user2 + (1 − μ)·P, μ = n₂ / (n₂ + [PREDICT_TAU2]). "i" is followed by many words, "i will"
-     * by few, so the user's own phrases come back ("on my" → "way").
-     */
+    /** Next-word suggestions when nothing is being typed, likeliest first. */
     fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3, prev2: String? = null): List<String> {
         val start = sentenceStart || prev == null
         val userPrev = prev ?: UserModel.START
@@ -610,8 +500,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                 p[k] = before + mu * user.tripleCount(two, prev, k) / n2 to (shownForm(k) ?: p[k]?.second ?: dict.displayFor(k))
             }
         }
-        // The conversation going on: words that fit here anyway count more for being part of it
-        // ([recentBoost]); its other words aren't brought in (out of context, they only crowd the bar).
+        // The conversation going on: words that fit here anyway count more for being part of it ([recentBoost]).
         if (recent != null) for (e in p.entries) {
             val di = dict.indexOf(e.key)
             val b = recentBoost(e.key, if (di >= 0) dict.logFreq[di] else NEW_WORD_LOG_FREQ)
@@ -628,11 +517,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return out
     }
 
-    /**
-     * Log-likelihood of each letter a..z given one tap: a Gaussian around where that letter's taps
-     * land. Without [shape] that is the key's centre; with it, the centre moved by the letter's
-     * learned offset ([TouchModel]), and in mini mode also the height its row's taps land at.
-     */
+    /** Log-likelihood of each letter a..z given one tap: a Gaussian around where that letter's taps land. */
     private fun spatialRow(tap: Tap, mode: Mode, layout: KeyLayout, shape: TouchModel.Shape?): FloatArray {
         val row = FloatArray(26)
         if (tap.exact >= 0) {
@@ -662,10 +547,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return row
     }
 
-    /**
-     * Sum of spatial log-likelihoods of [n] letter codes at [codes] from [offset] for the taps
-     * from [from], or [MISS] once it drops below [floor].
-     */
+    /** Sum of spatial log-likelihoods of [n] letter codes at [codes] from [offset] for the taps from [from]. */
     private fun spatial(codes: ByteArray, offset: Int, table: Array<FloatArray>, from: Int, n: Int, floor: Float): Float {
         var s = 0f
         for (i in 0 until n) {
@@ -681,24 +563,8 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return best
     }
 
-    /**
-     * What the user's history adds to a word scored from log-frequency [freq]: the user's own
-     * likelihood of it mixed in, ln(1 + κ·P_user(w)/P(w) + κ₂·P_user(w | previous word)/P(w)),
-     * where P_user is the word's share of all words the user typed ([UserModel.total]) and of those
-     * typed after the previous word ([UserModel.followers]), each with [USER_PRIOR] / [PAIR_PRIOR]
-     * words more in the total, so that a short history doesn't make its few words certain (one word
-     * typed once isn't all the user will ever type). Shares, not counts: a word typed as
-     * often as the word list expects gains about the same however much the user has typed, and only
-     * words the user types more often than that gain much. (Raw counts grew with every word typed:
-     * in simulation a long-time user's words crowded out every other word, from 89% of words right
-     * with no history to 86%, and words not yet typed from 89% to 39%; with shares it stays at 89%.)
-     */
-    /**
-     * The current conversation's words ([recent]; set by the IME for the app being typed in):
-     * like [userBoost], how much likelier [key] is for its share of the conversation's words than
-     * its frequency [freq] says, at most [RECENT_MAX] (ln). 0 for words not in it, and for
-     * words shorter than [RECENT_MIN_LENGTH].
-     */
+    /** What the user's history adds to a word scored from log-frequency [freq]. */
+    /** The current conversation's words ([recent]; set by the IME for the app being typed in). */
     var recent: ConversationMemory.Recent? = null
 
     private fun recentBoost(key: String, freq: Float): Float {
@@ -719,11 +585,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return kotlin.math.ln(1.0 + r).toFloat()
     }
 
-    /**
-     * The log-frequency a word the user typed is scored from: its corpus frequency, but at least
-     * [NEW_WORD_LOG_FREQ] when typed lately ([UserModel.isRecent]; always for a word the dictionary
-     * lacks, which has nothing else).
-     */
+    /** The log-frequency a word the user typed is scored from. */
     private fun baseFreq(key: String, di: Int): Float = when {
         di < 0 -> NEW_WORD_LOG_FREQ
         user.isRecent(key) -> maxOf(dict.logFreq[di], NEW_WORD_LOG_FREQ)
@@ -796,7 +658,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** [userWords] is trimmed once it holds this many more words than the user's vocabulary. */
         private const val USER_WORD_SLACK = 256
 
-        /** Std-dev of a tap around a letter, in mini slots. ~1.4 slots ≈ "this letter or its neighbours". */
+        /** Std-dev of a tap around a letter, in mini slots. */
         private const val MINI_SIGMA = 1.4f
         /** Std-dev of a full-mode tap around a key centre, in key widths / row heights. */
         private const val FULL_SIGMA_X = 0.55f
@@ -809,44 +671,23 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** Log penalty for offering a longer word: a flat part plus a part per missing letter. */
         private const val COMPLETION_PENALTY = -2.0f
         private const val COMPLETION_PER_LETTER = 0.25f
-        /**
-         * How much the user's own word shares count against the word list's ([userBoost]); tuned on
-         * simulated users with 2,000 to 300,000 words of history (1 kept the most words right; 3 a
-         * little fewer).
-         */
+        /** How much the user's own word shares count against the word list's ([userBoost]). */
         private const val USER_SHARE = 1.0
         private const val PAIR_SHARE = 1.0
-        /**
-         * Words added to the totals in [userBoost]: with a short history a word counts about as it
-         * did with raw counts (a new word typed once came back as the default 79% of the time in
-         * simulation, 77.5% before); with a long one, by its share. 1,000 did best among 0 to 3,000.
-         */
+        /** Words added to the totals in [userBoost]. */
         private const val USER_PRIOR = 1000.0
         private const val PAIR_PRIOR = 10.0
         /** Weight of ln(1 + times the second word was typed after the first), for two words typed as one. */
         private const val BIGRAM_WEIGHT = 1.5f
-        /**
-         * How much the next-word model counts: 1 takes its probabilities as they are; less trusts
-         * them less (its word pairs come from books, not from messages). Tuned by typing 196
-         * everyday sentences with noisy taps: 0.75 to 1 do best in both modes (mini mode 92.1% of
-         * words right without the model, 94.6% with it), 0.5 and 1.25 a little worse.
-         */
+        /** How much the next-word model counts. */
         const val CONTEXT_WEIGHT = 0.8f
-        /**
-         * Starting score for words the user typed that the dictionary lacks: as likely as a common
-         * word (about the 1,500th most frequent), so a word typed once on purpose comes back even
-         * from short, sloppy mini-mode taps.
-         */
+        /** Starting score for words the user typed that the dictionary lacks. */
         private const val NEW_WORD_LOG_FREQ = -7.5f
         /** Like [COMPLETION_PENALTY], but much milder for words the user has typed. */
         private const val USER_COMPLETION_PENALTY = -0.8f
         private const val USER_COMPLETION_PER_LETTER = 0.1f
 
-        /**
-         * Typo costs (log scale), in the proportions of AOSP LatinIME's (substitution 0.38,
-         * omission 0.47, doubled-letter omission 0.35, transposition 0.56, insertion 0.72), with
-         * one omission about as unlikely as a tap two neighbours off in full mode.
-         */
+        /** Typo costs (log scale), in the proportions of AOSP LatinIME's. */
         private const val SUBSTITUTION_COST = 3.3f
         private const val OMISSION_COST = 4.0f
         private const val DOUBLE_OMISSION_COST = 3.0f
@@ -856,11 +697,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         private const val REPEAT_INSERTION_COST = 4.0f
         private const val MIN_EDIT_COST = 3.0f
         private const val MIN_INDEL_COST = 3.0f
-        /**
-         * Words this short aren't corrected; a far-off letter is only corrected from
-         * [SUBSTITUTION_TAPS] taps (in a short word it leaves too few letters to go by), and from
-         * [TWO_EDIT_TAPS] taps two edits are allowed.
-         */
+        /** Words this short aren't corrected. */
         private const val MIN_CORRECTION_TAPS = 3
         private const val SUBSTITUTION_TAPS = 6
         private const val TWO_EDIT_TAPS = 7
@@ -869,27 +706,11 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** How much a correction must beat the best exact match (a dictionary / the user's word) to lead. */
         private const val CORRECTION_MARGIN = 2.5f
         private const val LEARNED_WORD_MARGIN = 5f
-        /**
-         * How much a new word typed only once must beat the best other word to be the default.
-         * Tuned on simulated typing: 400 words left out of the word list, typed once and then
-         * again with noisy taps, and 400 typos of common words ("caot"), kept once, then the
-         * real word typed. At 6 the new word comes back as the default 77–82% of the time in mini
-         * mode (0.3% when it never led) and 87–93% in full mode, while no real word turned into
-         * a kept typo more often than before; at 5 a few did (0.1–0.6%), at 3 up to 10%.
-         */
+        /** How much a new word typed only once must beat the best other word to be the default. */
         private const val TENTATIVE_MARGIN = 6f
         /** Corrections kept for the bar (it shows about three at a time). */
         private const val MAX_CORRECTIONS = 4
-        /**
-         * Two words for one run of taps ([twoWords]): what a missed space bar costs, the shortest
-         * either word may be ("I", "a"), how many readings are kept, and how much further one must
-         * lead to replace a real word ([splitMargin]).
-         *
-         * Tuned on the open word list: every word tapped exactly, and 12,000 words tapped with
-         * noise, keep their default in both modes, while pairs like "thankyou", "ofthe" and
-         * "toyou" split. A narrower margin (1.0) starts splitting real words ("youths" → "you
-         * the"); a lower cost (1.5) splits little more and guesses more at unknown words.
-         */
+        /** Two words for one run of taps ([twoWords]). */
         private const val SPLIT_COST = 2.0f
         private const val MIN_SPLIT_PART = 1
         private const val MAX_SPLITS = 2
@@ -903,11 +724,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         private const val SHORT_WORD_MARGIN = 1.5f
         private const val SHORT_WORD_TAPS = 5
 
-        /**
-         * Next-word predictions ([predict]): pairs the user must have typed after a word before their
-         * own habits count half, and how many of the words they typed after it are looked at. Tuned
-         * on the typing benchmark's sentences, half of them typed first: 3 to 10 do about equally well.
-         */
+        /** Next-word predictions ([predict]). */
         private const val PREDICT_TAU = 10.0
         /** How much the conversation's words count (see [recentBoost], [predict]). */
         private const val RECENT_SHARE = 0.3

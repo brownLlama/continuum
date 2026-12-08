@@ -9,22 +9,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
 
-/**
- * A small swarm of pixel fireflies ([COUNT]) over the keyboard's whole area, in two dimensions: left
- * alone they wander, each toward a spot of its own that it picks every few seconds, floating
- * rather than flying (a soft spring with a lot of damping), and flicker at their own speeds. When a
- * finger slides, the first one is the finger's own and sits right under it, and the others swarm
- * round it in loose circles; the finger also drops sparks that fade behind it ([SPARKS] of them in a
- * ring, so nothing is allocated). Let go, and they keep circling the spot for a moment, then scatter.
- *
- * Two more states. While text is being selected they turn amber ([amber]). Once it is, they hover together
- * between two jars ([hover]) until one is chosen: then they stream, one after another, into that jar and
- * flutter inside it, pale blue for copy and warm red-orange for cut ([funnel]), until they are let out
- * ([release]).
- *
- * Positions are in the keyboard's pixels, drawn on the sprite grid ([unit]) like everything else. The
- * numbers it needs to move are a few small arrays, and a frame costs a few dozen rectangles.
- */
+/** A small swarm of pixel fireflies ([COUNT]) over the keyboard's whole area, in two dimensions. */
 internal class Fireflies(private val unit: Float, private val random: Random = Random.Default) {
     val x = FloatArray(COUNT)
     val y = FloatArray(COUNT)
@@ -246,7 +231,7 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
         private const val CORE_RGB = 0xF2FF9A
         private const val GLOW_RGB = 0xB4E640
         private const val SPARK_RGB = 0xFFE27A
-        /** While selecting: amber. Copy's pale blue pair of lights, and cut's warm red-orange ones. */
+        /** While selecting: amber. */
         private const val AMBER_CORE_RGB = 0xFFE08A
         private const val AMBER_GLOW_RGB = 0xFFAA22
         private const val AMBER_SPARK_RGB = 0xFFB347

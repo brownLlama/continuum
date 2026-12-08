@@ -14,18 +14,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * A pixel tree in the grass, in the same chunky pixels ([unit] screen pixels each) as the grass and
- * the animals: a bumpy leafy crown made of clustered lobes, shaded from the top left, with a few red
- * apples, branches, and a trunk that flares at the roots, all with the dark outline everything here
- * has. It is drawn a little see-through, so the keys behind it can still be read.
- *
- * It stands at the right of the grass level above Android's gesture bar ([fit]). Its bottom, in the
- * grass and the grass below it, is the switch for the cursor mode: tapped twice it turns the mode on ([active]: it is drawn
- * solid and brighter) and tapped twice again it turns it off; a single tap only makes it shake
- * ([nudge]). Its leafy part over the keys only shows; touches there go to the keys. Its picture is
- * drawn once into a bitmap for its size and colours, so a frame only copies that.
- */
+/** A pixel tree in the grass, in the same chunky pixels ([unit] screen pixels each) as the grass and the animals. */
 internal class Tree(private val unit: Float) {
     /** Where it stands: the top left (keyboard coordinates), and its size in sprite pixels (0: no tree fits). */
     var homeLeft = 0f
@@ -52,11 +41,7 @@ internal class Tree(private val unit: Float) {
     val width get() = cols * unit
     val height get() = rows * unit
 
-    /**
-     * Places the tree for a keyboard [viewWidth] wide: at the right, [rightGap] px from the edge (clear
-     * of Android's back swipe), its base at [baseY] (just above Android's gesture bar), [wantRows] sprite
-     * pixels tall if it can be, but no higher than [topLimit].
-     */
+    /** Places the tree for a keyboard [viewWidth] wide. */
     fun fit(viewWidth: Float, baseY: Float, topLimit: Float, rightGap: Float, wantRows: Int) {
         val fits = ((baseY - topLimit) / unit).toInt().coerceAtMost(wantRows)
         val r = if (fits >= MIN_ROWS) fits else 0
@@ -72,12 +57,7 @@ internal class Tree(private val unit: Float) {
         homeTop = ceil((baseY - r * unit) / unit) * unit
     }
 
-    /**
-     * Whether (x, y) is on the bottom of the tree: within its width (widened by [slack] px) and between
-     * [from] (the top of the grass, where the keys end) and [to] (the bottom of the screen, so the grass
-     * below the trunk counts too: a big place to double-tap). The crown over the keys is not for
-     * touching: it only shows.
-     */
+    /** Whether (x, y) is on the bottom of the tree. */
     fun hit(x: Float, y: Float, slack: Float, from: Float, to: Float): Boolean =
         present && y >= max(from, homeTop) && y <= to && x >= homeLeft - slack && x <= homeLeft + width + slack
 
@@ -86,9 +66,7 @@ internal class Tree(private val unit: Float) {
         nudgeAt = now
     }
 
-    /**
-     * Draws the tree. Returns how many ms until it needs drawing again (while it shakes), or [REST].
-     */
+    /** Draws the tree. */
     fun draw(c: Canvas, now: Long, theme: Palette): Long {
         if (!present) return REST
         var shake = 0
@@ -184,7 +162,7 @@ internal class Tree(private val unit: Float) {
         const val APPLE = 8
         const val TRUNK_LIGHT = 9
 
-        /** The picture's width for a tree [rows] tall: a crown a good deal wider than the trunk, and odd (the trunk in the middle). */
+        /** The picture's width for a tree [rows] tall. */
         fun crownWidth(rows: Int): Int = (rows * 0.78f).roundToInt().let { if (it % 2 == 0) it + 1 else it }.coerceAtLeast(9)
 
         private fun crownRows(rows: Int) = (rows * 0.66f).roundToInt().coerceIn(5, rows - 3)
@@ -192,12 +170,7 @@ internal class Tree(private val unit: Float) {
         /** A repeatable "random" number in 0..1 for [i] and [salt]. */
         private fun noise(i: Int, salt: Int) = GrassField.noise(i, salt)
 
-        /**
-         * The tree as a grid of colour slots, [rows] × [cols], the same every time: a crown of overlapping
-         * lobes (lit from the top left, shadowed underneath, speckled like leaves), a few apples, a trunk
-         * that flares at the roots with branches reaching up into the crown, and an outline round it all.
-         * Row 0 and the columns at the sides are left empty for the outline.
-         */
+        /** The tree as a grid of colour slots, [rows] × [cols], the same every time. */
         internal fun build(rows: Int, cols: Int): IntArray {
             val g = IntArray(rows * cols)
             val crown = crownRows(rows)
@@ -263,8 +236,7 @@ internal class Tree(private val unit: Float) {
                 }
                 if (best > 1f) continue
                 owner[y * cols + x] = bi
-                // Light from the top left: the lobe's own top left is bright, its bottom right dark; the
-                // middle of the crown a little brighter, and speckles like single leaves.
+                // Light from the top left: the lobe's own top left is bright, its bottom right dark.
                 val nx = (x - bl.cx) / bl.rx
                 val ny = (y - bl.cy) / bl.ry
                 var light = -(nx * 0.55f + ny * 0.75f) * 0.55f + (1f - best) * 0.25f

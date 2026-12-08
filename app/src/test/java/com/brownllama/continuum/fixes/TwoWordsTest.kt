@@ -13,10 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/**
- * Two words typed without the space between them, on the app's own word list: the pairs that
- * should split do, and single words stay exactly as they were.
- */
+/** Two words typed without the space between them, on the app's own word list. */
 class TwoWordsTest {
     private val user = UserModel(File.createTempFile("user", ".tsv").also { it.delete() })
     private val decoder = Decoder(DICT, user)

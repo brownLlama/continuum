@@ -8,15 +8,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/**
- * One kind of animal that visits the keyboard: a pixel sprite facing right, [W] pixels wide, and
- * how fast it walks ([speed] sprite pixels a second, a new leg frame every [frameMs]).
- *
- * The sprite is [body] over one of three [legs] row sets (standing, step, other step). [look] is
- * the whole body again with the head turned to you. Each character is a [colors] key; "." is empty.
- * Every frame gets a dark outline round its silhouette ([outlined]), so a pale animal still shows
- * on a light keyboard and each kind has a shape of its own.
- */
+/** One kind of animal that visits the keyboard. */
 internal class Species(
     val key: String, val speed: Int, val frameMs: Long, private val colors: Map<Char, Int>,
     body: List<String>, look: List<String>, legs: List<List<String>>,
@@ -41,7 +33,7 @@ internal class Species(
     val crouch = outlined(listOf(".".repeat(W)) + body + legs[0].drop(1))
     /** Dizzy after chasing its tail: standing, eyes shut. */
     val dizzy = outlined(closedEyes(body) + legs[0])
-    /** Asleep: lying down, head on its paws, eyes shut. Singing: sitting, eyes shut. */
+    /** Asleep: lying down, head on its paws, eyes shut. */
     val sleep = outlined(lain(closedEyes(body), legs[0], 1))
     val sitSing = outlined(sat(closedEyes(body), legs[0]))
     /** In a car: each [Cars.Style], its wheels as drawn and a quarter turn on ([Cars.W] wide). */
@@ -101,11 +93,7 @@ internal class Species(
     /** Standing with the head lowered by 0..[MAX_DIP] + 1 rows (over the body, in front of it), to eat. */
     private val grazing = (0..MAX_DIP + 1).map { lowered(body + legs[0], it) }
 
-    /**
-     * The mouth, facing right: the lowest pixel of the head's two front columns (the frontmost if
-     * both go as low). [mouthCol] is its column; [mouthLift], with the head up, how many rows it is
-     * above the bottom of the frame (where the feet stand). Lowered by d rows, it is d less.
-     */
+    /** The mouth, facing right: the lowest pixel of the head's two front columns (the frontmost if both go as low). */
     val mouthCol: Int
     val mouthLift: Int
 
@@ -141,7 +129,7 @@ internal class Species(
     /** The car paints that don't look like this animal ([Cars.paintsFor]). */
     val carPaints = Cars.paintsFor(body) { colors.getValue(it) }
 
-    /** All frames of the sprite ([W] wide; the [cars] are wider and checked on their own): what the tests check, and what a new animal has to get right. */
+    /** All frames of the sprite ([W] wide; the [cars] are wider and checked on their own). */
     internal val frames: List<List<String>> get() =
         listOf(stand, lookFrame, sit, lie, lieRest, lieLook, blink, sleep, sitSing, crouch, dizzy) +
             cycle + grazing
@@ -153,16 +141,12 @@ internal class Species(
         /** The eyes' (and noses') colour, in every sprite. */
         private const val EYE = 'K'
 
-
         /** How far an animal lowers its head to eat a flower, at most (it bobs one row further as it chews). */
         const val MAX_DIP = 9
         private const val OUTLINE_CHAR = '#'
         private const val OUTLINE = 0xFF2B211C.toInt()
 
-        /**
-         * [rows] with an empty row above and below, and the outline: every empty cell right, left,
-         * above or below a coloured one. The sprites keep their own first and last column empty.
-         */
+        /** [rows] with an empty row above and below, and the outline. */
         internal fun outlined(rows: List<String>): List<String> {
             val w = rows.first().length
             require(rows.all { it.length == w }) { "every row must be $w wide" }
@@ -179,8 +163,7 @@ internal class Species(
             }
         }
 
-        // Facing right. Far legs are a shade darker, so the four legs read apart. Rows are written with
-        // dots for empty cells and keep one empty column on each side (the outline goes there).
+        // Facing right.
         /** Alex, the golden puppy: floppy ears, a big black nose, a brown patch on his back, a brown striped tail. */
         val ALEX = Species(
             "alex", speed = 17, frameMs = 110L,
@@ -234,7 +217,7 @@ internal class Species(
                 ),
             ),
         )
-        /** Schibu, the llama: fluffy orange wool all over, a very long straight neck with a small red scarf, a tan face, tall banana ears. */
+        /** Schibu, the llama: fluffy orange wool all over. */
         val SCHIBU = Species(
             "schibu", speed = 13, frameMs = 140L,
             headFrom = 13, headTo = 8,
@@ -295,7 +278,7 @@ internal class Species(
                 ),
             ),
         )
-        /** Schimba, the leopard cub, a plush: golden with big black spots, round ears, a white muzzle, chest and paws, a pink nose. */
+        /** Schimba, the leopard cub, a plush. */
         val SCHIMBA = Species(
             "schimba", speed = 16, frameMs = 120L,
             headFrom = 13, headTo = 7,
@@ -463,11 +446,7 @@ internal class Species(
 
         fun named(key: String) = ALL.firstOrNull { it.key == key }
 
-        /**
-         * The animals of the older versions, as the ones that took their place: the llama is Schibu,
-         * the dog Alex, the snow leopard Schimba, the sheep Nibu and Scheepu. The cat and the turtle
-         * are gone, so a choice that was only those is no choice at all.
-         */
+        /** The animals of the older versions, as the ones that took their place. */
         private val OLD_KEYS = mapOf(
             "llama" to listOf("schibu"), "dog" to listOf("alex"), "snow_leopard" to listOf("schimba"),
             "sheep" to listOf("nibu", "scheepu"),
@@ -485,10 +464,7 @@ internal class Species(
     }
 }
 
-/**
- * Setting "How often" for the visiting animals: [gapMs] from one visit to when the next is due
- * (null: once each time the keyboard opens), and how soon after the keyboard opens a due one comes.
- */
+/** Setting "How often" for the visiting animals. */
 internal enum class AnimalFrequency(val key: String, val gapMs: LongRange?, val openMs: LongRange) {
     ALWAYS("always", null, 1_000L..2_000L),
     SOMETIMES("sometimes", 3 * 60_000L..6 * 60_000L, 2_000L..6_000L),
@@ -499,23 +475,14 @@ internal enum class AnimalFrequency(val key: String, val gapMs: LongRange?, val 
     }
 }
 
-/**
- * What a visiting animal does at a stop: looks at you, blinks, lies down, naps (z's floating up),
- * looks at you lovingly (hearts), sings (notes), hops for joy, or chases its tail (and stands
- * there dizzy after). [STAND] is only for the car's stops and when no act is picked. [ms]: how
- * long, at least and at most.
- */
+/** What a visiting animal does at a stop. */
 internal enum class Pose(val key: String, val ms: LongRange) {
     STAND("stand", 700L..2_200L), LOOK("look", 1_000L..2_200L), BLINK("blink", 1_000L..2_200L),
     LIEDOWN("liedown", 3_000L..5_000L), SLEEP("sleep", 4_000L..6_000L), LOVE("love", 1_500L..2_500L),
     SING("sing", 2_500L..4_000L), HOP("hop", 1_440L..1_441L), SPIN("spin", 2_400L..3_000L),
 }
 
-/**
- * Setting "Acts" (Settings → Animation): what the visiting animals may do. The [poses] at their
- * stops, and on their way: whether a visit may be in the car ([drive]), whether they trot and run
- * ([hurry]), whether they turn back for a bit ([turn]). Everything by default.
- */
+/** Setting "Acts" (Settings → Animation): what the visiting animals may do. */
 internal class AnimalActs(val poses: Set<Pose>, val drive: Boolean, val hurry: Boolean, val turn: Boolean) {
     /** Whether anything is picked that happens on foot: else, with [drive] picked, every visit is a drive. */
     val walks: Boolean get() = poses.isNotEmpty() || hurry || turn
@@ -537,22 +504,7 @@ internal class AnimalActs(val poses: Set<Pose>, val drive: Boolean, val hurry: B
     }
 }
 
-/**
- * The animal walking across the keys now and then (setting "Animal visits"), [px] screen pixels per
- * sprite pixel, drawn see-through over the keys. It only draws: touches go to the keys underneath,
- * so it keeps walking while you type.
- *
- * A visit: in from one side along the row whose bottom is at [start]'s feet, 1–3 stops at random
- * spots, out the other side. At each stop it does one [Pose], picked at random. Setting off again
- * it sometimes trots or runs a little way, and now and then it turns back for a bit before going
- * on. Some visits are a drive instead: in one of the [Cars], painted unlike the animal, straight
- * across, bumping along with puffs of exhaust, no stops and nothing else on the way.
- * [KeyboardView] decides when one comes, which animal and which row.
- *
- * Walking on the grass, it eats the flowers of [meadow] it comes to: it stops with its mouth on
- * the flower, lowers its head to it ([Species.graze]) and chews, bobbing its head, while the flower
- * goes bite by bite ([Flower.bites]); then it walks on.
- */
+/** The animal walking across the keys now and then. */
 internal class Animal(private val px: Float) {
 
     var visiting = false
@@ -621,12 +573,7 @@ internal class Animal(private val px: Float) {
     /** Where the mouth is in the sprite as it faces now. */
     private fun mouthOffset() = if (dir > 0) species.mouthCol else W - 1 - species.mouthCol
 
-    /**
-     * Starts a visit of [kind] across [width], feet on [feetY]. [groundRows]: how many sprite pixels
-     * that is above the ground of the grass, when it walks on grass (0: it doesn't). [drive]: in
-     * the car (by default, when [acts] allow it: one visit in [DRIVE_ONE_IN], or every one when
-     * driving is all that is picked).
-     */
+    /** Starts a visit of [kind] across [width], feet on [feetY]. */
     fun start(
         kind: Species, width: Float, feetY: Float, now: Long, groundRows: Int = 0,
         drive: Boolean = acts.drive && cars.isNotEmpty() && (!acts.walks || Random.nextInt(DRIVE_ONE_IN) == 0),
@@ -654,7 +601,7 @@ internal class Animal(private val px: Float) {
         visiting = true
     }
 
-    /** Gone at once (the keyboard changed under it). A flower it was eating grows back whole. */
+    /** Gone at once (the keyboard changed under it). */
     fun end() {
         visiting = false
         meal?.bites = 0
@@ -695,10 +642,7 @@ internal class Animal(private val px: Float) {
     private fun speed() = species.speed * pace
     private fun legMs() = (species.frameMs / pace).toLong()
 
-    /**
-     * Moves on to [now] and draws. Returns how many ms until it next looks different (when to
-     * redraw), or -1 once the visit is over.
-     */
+    /** Moves on to [now] and draws. */
     fun draw(c: Canvas, width: Float, now: Long): Long {
         if (!visiting) return -1
         val s = species
@@ -798,8 +742,7 @@ internal class Animal(private val px: Float) {
             }
             else -> face = still(s, tick, ((stopUntil - now) / TICK_MS).toInt())
         }
-        // Whole sprite pixels only, so it stays crisp. Each run of one colour is one rectangle.
-        // A car is wider than the animal: its left edge is behind the animal (or, facing left, in front of it).
+        // Whole sprite pixels only, so it stays crisp.
         val wide = face[0].length
         val carBack = if (wide == W) 0 else if (facing > 0) Cars.BACK else wide - W - Cars.BACK
         val left = (floor(x / px) + shift - carBack) * px
@@ -846,10 +789,7 @@ internal class Animal(private val px: Float) {
     /** The column above its head, as it faces now. */
     private fun headCol(s: Species) = if (dir > 0) s.mouthCol - 3 else W - 1 - s.mouthCol
 
-    /**
-     * What floats up from its head at the stop, [t] ms in: z's asleep, hearts in love, notes
-     * singing. Two at a time, each rising [RISE] pixels over [FLOAT_MS], swaying and fading out.
-     */
+    /** What floats up from its head at the stop, [t] ms in: z's asleep, hearts in love, notes singing. */
     private fun floaters(c: Canvas, s: Species, left: Float, top: Float, t: Long) {
         val (art, color) = when (pose) {
             Pose.SLEEP -> ZED to 0xFF8FB8FF.toInt()
@@ -894,12 +834,7 @@ internal class Animal(private val px: Float) {
         }
     }
 
-    /**
-     * The frame of the stop's [pose] at [tick] (of [TICK_MS]) into it, [left] ticks before its end.
-     * Blinking: a blink, now and then a double one. Lying down and napping: it sits first, then
-     * lies down (breathing, the head on its paws every other half second, or looking at you), and
-     * sits again before it gets up. Singing: sitting, eyes shut. Dizzy: eyes shut.
-     */
+    /** The frame of the stop's [pose] at [tick] (of [TICK_MS]) into it, [left] ticks before its end. */
     private fun still(s: Species, tick: Int, left: Int): List<String> = when (pose) {
         Pose.STAND -> s.stand
         Pose.LOOK, Pose.LOVE -> s.lookFrame

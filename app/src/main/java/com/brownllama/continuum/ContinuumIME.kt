@@ -47,62 +47,14 @@ import java.util.EnumMap
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
-/**
- * The keyboard service. Android starts it when a text field gets focus; it owns all editing state
- * and talks to the app's text field through an [InputConnection].
- *
- * How typing works:
- * - Each letter touch from [KeyboardView] arrives as a [Tap] and is added to [taps]. The whole word
- *   is re-decoded after every tap ([redecode]) and shown in the field as *composing* (underlined)
- *   text, with alternatives in the suggestion bar ([slots]).
- * - Space, punctuation or a suggestion commits the word ([commitWord]) and teaches it to the
- *   [UserModel] ([learn]). Backspace right after that reopens the word ([LastCommit]).
- * - With nothing being typed, the bar shows next-word predictions ([showPredictions]).
- * - The word before the cursor ([prevWord]) is read from the field's text whenever a word starts
- *   or the bar is filled ([refreshContext]), so it is right after the cursor moved or text was
- *   deleted too.
- * - Taps that read best as two words with the space missed ("thankyou") are offered, and where it
- *   is clear typed, as those two words; they are learned one after the other ([learn]).
- * - What becomes of each typed word (kept as typed, picked from the bar, or fixed) is counted for
- *   the settings page "Typing statistics" ([TypingStats]); counts only, never in private fields.
- * - Where the user's taps land for each letter is learned from the words they keep ([TouchModel],
- *   [flushTouch]): a word counts once the next one starts, so one taken back with backspace never
- *   does. Setting "Learn how you tap"; never in private fields.
- * - Password and number fields are typed letter by letter in full mode ([predict] off). Email and
- *   URL fields predict as usual but don't auto-capitalise. With a screen reader exploring by
- *   touch, every field opens in full mode.
- * - Fields that ask not to be learned from (incognito tabs, IME_FLAG_NO_PERSONALIZED_LEARNING)
- *   still get suggestions, but nothing typed there is learned or unlearned ([learning] off).
- *   The same goes for fields that ask for no suggestions (TYPE_TEXT_FLAG_NO_SUGGESTIONS: user
- *   names, codes), where full mode also types exactly what was tapped ([exactField]).
- * - Copied text and pictures are kept for the clipboard panel ([captureClip]), except what is copied while a
- *   password, number or incognito field has focus ([privateField]), and never shown while the
- *   phone is locked. New screenshots join them as pictures ([captureScreenshots]).
- * - A word typed right after "word'" or "word-" is learned together with it ("zazzy's", see [Glue]).
- * - "##" then a letter or digit with a text shortcut saved for it types that text ([expandShortcut]).
- * - GIFs come from KLIPY through [GifFeed] and are inserted as rich content ([sendGif]). While the
- *   GIF search is open, the same typing (mini or full, suggestions and all) edits the query
- *   instead of the app's field ([editor], [onGifSearchOpen]).
- *
- * The dictionary loads on a background thread when the service starts; until then taps are shown
- * as the nearest letters and the bar stays empty.
- *
- * This file holds the state, the lifecycle and the [KeyboardView.Listener] entry points; most of the
- * work is in extension functions next to it: ImeEditing (what keys do to the text), ImeComposing
- * (decoding, committing, learning, the bar), ImeSettings, ImeShift, ImeClipboard and
- * ImeGifSearch, with the small records in ImeTypes and the numbers in ImeConstants.
- */
+/** The keyboard service. */
 open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     SharedPreferences.OnSharedPreferenceChangeListener {
 
     // ---- services and data ------------------------------------------------------------------
 
     internal lateinit var prefs: SharedPreferences
-    /**
-     * The language typed in now (the swipe up and left, or Settings → Typing → Language): its word
-     * list ([dict]) and its own learned words ([user]). What is typed in one language is never
-     * learned in the other, and each keeps its own words.
-     */
+    /** The language typed in now (the swipe up and left, or Settings → Typing → Language). */
     internal var language = Language.EN
     internal val users = EnumMap<Language, UserModel>(Language::class.java)
     internal lateinit var user: UserModel
@@ -112,19 +64,12 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** Setting "Learn how you tap": the decoder reads taps by [touch], and it keeps learning. */
     internal var touchOn = Prefs.TOUCH_ADAPT_DEFAULT
     internal var pendingTouch: PendingTouch? = null
-    /**
-     * Taps of the word being typed that backspace deleted, by their place in the word (the first
-     * one deleted at each place). The letter the word ends up with there is what it was meant
-     * for ([commitWord]). Forgotten when the word goes away without being committed.
-     */
+    /** Taps of the word being typed that backspace deleted, by their place in the word (the first one deleted at each place). */
     internal val deletedTaps = HashMap<Int, Tap>()
 
     internal lateinit var stats: TypingStats
     internal var pendingWord: PendingWord? = null
-    /**
-     * The next committed word is a fix: a word was taken back or deleted, and this one is typed
-     * (or picked) in its place.
-     */
+    /** The next committed word is a fix: a word was taken back or deleted, and this one is typed (or picked) in its place. */
     internal var fixing = false
     /** The bar shows a deleted word and its alternatives ([showDeletedWord]). */
     internal var deletedShown = false
@@ -142,11 +87,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val saveLearned = Runnable { user.save() }
     /** Where the app says the cursor (or the ends of the selection) is, as the position in its text; -1 when unknown. */
     internal var selStart = -1
-    /**
-     * In the cursor mode, after a double tap: the selection started as a word ([selBaseStart]..[selBaseEnd]) and a
-     * slide stretches it from there: [selOff] characters (positive: past the word's end, negative: before its start),
-     * and [selUp] / [selDown] lines up from its start / down from its end. -1 when there is no base.
-     */
+    /** In the cursor mode, after a double tap. */
     internal var selecting = false
     internal var selBaseStart = -1
     internal var selBaseEnd = -1
@@ -176,17 +117,13 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var prefMode = Mode.MINI
     internal var layout = KeyLayout.QWERTZ
     internal var mode = Mode.MINI
-    /** Decode words and show suggestions. Off in passwords and numbers. */
+    /** Decode words and show suggestions. */
     internal var predict = true
-    /** Learn from what's typed. Off where the field asks for no personalised learning or no suggestions. */
+    /** Learn from what's typed. */
     internal var learning = true
     /** The field asks for no suggestions (a user name, a code): full mode types what was tapped, uncorrected. */
     internal var exactField = false
-    /**
-     * The field that has focus is a password, number or incognito field. What is copied meanwhile
-     * stays out of the clipboard history for good (see [captureClip]). Set as soon as the field
-     * gets focus, keyboard showing or not, and cleared when it loses it.
-     */
+    /** The field that has focus is a password, number or incognito field. */
     internal var privateField = false
     /** Setting "Clipboard history": off keeps nothing and shows nothing. */
     internal var clipboardOn = Prefs.CLIPBOARD_DEFAULT
@@ -218,27 +155,17 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** The current word starts a sentence (so a capital first letter is not part of its spelling). */
     internal var wordSentenceStart = false
     internal var lastShiftTap = 0L
-    /**
-     * Key of the word before the cursor, for the decoder and next-word predictions; null at the
-     * start of a sentence. Read from the text ([refreshContext]) and, as words are committed,
-     * kept in step by [learn]. Setting it forgets [prevWord2]: whoever knows that word too sets it after.
-     */
+    /** Key of the word before the cursor, for the decoder and next-word predictions; null at the start of a sentence. */
     internal var prevWord: String? = null
         set(value) {
             field = value
             prevWord2 = null
         }
-    /**
-     * Key of the word before [prevWord] ([UserModel.START] when [prevWord] began the sentence), for
-     * predictions from what the user typed after two words; null when not known.
-     */
+    /** Key of the word before [prevWord], for two-word predictions. */
     internal var prevWord2: String? = null
     /** When we last set composing text; selection updates arriving sooner may be stale. */
     internal var lastEditTime = 0L
-    /**
-     * Whether the field lets the keyboard read its text (see [refreshContext]): null until it has
-     * answered with some.
-     */
+    /** Whether the field lets the keyboard read its text (see [refreshContext]): null until it has answered with some. */
     internal var textReadable: Boolean? = null
     /** The bar shows next-word predictions (not a word's alternatives, punctuation or a deleted word). */
     internal var predictionsShown = false
@@ -249,16 +176,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     /** The composing text the decoder last showed (what the word looks like in the field). */
     internal var composingText = ""
-    /**
-     * While a word is being backspaced away: the word as it was when deleting started, then its
-     * alternatives. Shown in the bar once the word is gone ([showDeletedWord]); typing ends it.
-     */
+    /** While a word is being backspaced away: the word as it was when deleting started, then its alternatives. */
     internal var deletedSlots: List<String>? = null
 
-    /**
-     * The current word follows a number directly ("16" + "th"): the ordinal ending that number takes
-     * ("st", "nd", "rd" or "th"), offered first and not autocorrected; null otherwise.
-     */
+    /** The current word follows a number directly ("16" + "th"). */
     internal var afterNumber: String? = null
 
     /** Set when a joiner is typed right after a word; [wordGlue] once the next word starts. */
@@ -273,7 +194,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     // ---- GIF search -----------------------------------------------------------------------
 
-    /** The GIF search text. It lives here so typing works on it as on any field (see [editor]). */
+    /** The GIF search text. */
     internal val query = SpannableStringBuilder()
     /** Edits [query]; set only while the search is open. */
     internal var queryEditor: InputConnection? = null
@@ -345,11 +266,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         super.onDestroy()
     }
 
-    /**
-     * Android is short of memory: drop the GIF previews (unless they're on screen). Once the app is
-     * cached (no field has the keyboard) the word list goes too; it is read again when a field next
-     * opens the keyboard ([ensureDictionary]).
-     */
+    /** Android is short of memory: drop the GIF previews (unless they're on screen). */
     @Suppress("DEPRECATION") // TRIM_MEMORY_RUNNING_LOW: still sent on the Android versions that have it.
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -392,11 +309,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    /**
-     * The input view includes transparent space on top for the zoom popup (KeyboardView.overlayH).
-     * Report only the keyboard below it, so apps lay out above the real keyboard and touches on
-     * the transparent part reach the app.
-     */
+    /** The input view includes transparent space on top for the zoom popup (KeyboardView.overlayH). */
     private val windowLocation = IntArray(2)
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -470,8 +383,6 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
             (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
         learning = predict && !exactField && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
         // Exact typing (passwords, numbers) needs real keys, so those fields always use full mode.
-        // So does a screen reader's touch exploration: mini mode works by rough taps and swipes,
-        // which it can't offer, while every key of the full keyboard can be found and activated.
         mode = if (predict && !touchExploring()) prefMode else Mode.FULL
         pendingGlue = null
         wordGlue = null
@@ -493,8 +404,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         view?.closeGifSearch()
-        // The app may already have finished the composing text itself (it does on the back gesture);
-        // committing the word again would then insert it a second time, so keep what's in the field.
+        // The app may already have finished the composing text itself (it does on the back gesture).
         finishComposing(keepShown = true)
         typingActive = false
         user.save()
@@ -512,7 +422,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         privateField = false
     }
 
-    /** The cursor moved. If the user tapped elsewhere in the text, drop the word being typed. */
+    /** The cursor moved. */
     override fun onUpdateSelection(
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
         candidatesStart: Int, candidatesEnd: Int,
@@ -591,7 +501,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     override fun onModeToggle() = handleModeToggle()
 
-    /** Full mode's bar switch. Mini mode always decodes, so it only affects full mode. */
+    /** Full mode's bar switch. */
     override fun onAutocorrectToggle() = handleAutocorrectToggle()
 
     /** Removes a word from suggestions for good (see [UserModel.forget]). */
@@ -603,8 +513,6 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onClipboardOpen() = handleClipboardOpen()
 
     override fun onClipPicked(index: Int) = handleClipPicked(index)
-
-    override fun onClipRemove(index: Int) = handleClipRemove(index)
 
     override fun onClipClear() = handleClipClear()
 
@@ -628,10 +536,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     override fun onGifPicked(index: Int) = handleGifPicked(index)
 
-    /**
-     * The GIF search field was tapped: finish the app's word, then point typing at [query] with
-     * suggestions on, no auto-capitals and nothing learned. [onGifSearchClose] undoes it.
-     */
+    /** The GIF search field was tapped. */
     override fun onGifSearchOpen() = handleGifSearchOpen()
 
     /** The search keyboard closed: the word in progress stays in the query, typing goes to the app again. */
@@ -648,11 +553,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         }
     }
 
-    /**
-     * Inserts a GIF into the app the way messaging apps expect: as a content URI (our FileProvider)
-     * through [InputConnection.commitContent], which most messengers turn into a GIF message ready to
-     * send (some send it at once). Fields that don't accept GIFs get the GIF's link as text instead.
-     */
+    /** Inserts a GIF into the app the way messaging apps expect. */
     internal fun sendGif(gif: Gif) = deliverGif(gif)
 
     /** The cursor was moved while nothing was being typed: fill the bar for where it is now. */
@@ -670,10 +571,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         view?.keyboardShown()
     }
 
-    /**
-     * The keyboard went away: stop the animals, give back the memory of the GIFs it was showing, and
-     * let the "Random" theme pick a new palette next time.
-     */
+    /** The keyboard went away: stop the animals. */
     override fun onWindowHidden() {
         super.onWindowHidden()
         newRandomTheme = true

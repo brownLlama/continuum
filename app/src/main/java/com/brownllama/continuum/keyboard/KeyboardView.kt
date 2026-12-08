@@ -47,45 +47,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * The whole keyboard surface: one custom-drawn View. What it shows depends on [mode] and [panel]:
- *
- * - Mini letters:  bar [shift | suggestions | ⌫], a symbol strip, then all 26 letters in one
- *                  staggered row, with "en" in the corner.
- * - Mini numbers:  the same bar, a symbol strip over a row of big digits "1 2 … 0 - / :".
- * - Full letters:  bar [autocorrect switch | suggestions | ✔], three letter rows with long-press
- *                  hints, then [123 | , | en (space) | . | enter].
- * - Full numbers:  the same bar over a 10-column symbol grid with a filled phone keypad.
- * - Emoji:         full-keyboard sized in either mode: group tabs (+ GIF, ⌫) in place of the bar,
- *                  over one grid that scrolls through "frequently used" and every group; ✕ closes it.
- * - Clipboard:     taller: bar ["Clipboard" | bin] over two columns of cards of recently copied text and
- *                  pictures, each as tall as all of it (Pinterest-style); tap one
- *                  to paste it, hold one to delete it.
- * - GIF:           same size: bar [☺ | search field] over a scrolling grid of GIFs from KLIPY.
- *                  Tapping the search field ([gifSearching]) brings back the normal keyboard (mini or
- *                  full, with its bar, numbers and gestures) under a header: [☺ | search field | ⌄]
- *                  over a sideways strip of the GIFs. The IME types into the query while it's open;
- *                  enter searches and goes back to the grid.
- *
- * Coordinates: the view starts with a transparent strip of [overlayH] px where popups (the zoom,
- * key previews) can draw above the keyboard, then the GIF search header ([gifHeaderH], 0 unless
- * searching). Touch events are shifted by both, so all layout and hit-testing below works in
- * "keyboard" coordinates where y = 0 is the top of the bar (the header has negative y).
- *
- * The look: one calm surface, flat keys, pill highlights, line icons, popups that fade and scale in.
- *
- * The view only holds presentation state (panels, scrolling, zoom, popups). Everything that
- * changes text goes through [Listener], which [ContinuumIME] implements.
- *
- * Screen readers get the keys, suggestions and grid cells as named virtual views
- * ([accessNodes], [KeyboardAccessibility]).
- *
- * This file holds the state and the public surface; the work is in extension functions next to it:
- * KeyboardLayout / KeyboardPanelLayout (where things go), KeyboardTouch / KeyboardKeyActions /
- * KeyboardZoom (touch and what keys do), KeyboardDraw / KeyboardDrawEffects / KeyboardDrawPanels
- * (drawing), KeyboardAccess (screen reader), KeyboardAnimalHint (animals and the language hint),
- * with the small types in KeyboardTypes and the numbers in KeyboardConstants.
- */
+/** The whole keyboard surface: one custom-drawn View. */
 @SuppressLint("ViewConstructor")
 class KeyboardView(context: Context, internal val listener: Listener) : ViewGroup(context) {
 
@@ -107,13 +69,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onCursorMove(steps: Int)
         /** In the cursor mode, sliding up or down: move the cursor [lines] lines (negative: up). */
         fun onCursorLines(lines: Int)
-        /** In the cursor mode, a double tap: select the word the cursor is in or next to; false if there is none. Moves then stretch the selection. */
+        /** In the cursor mode, a double tap: select the word the cursor is in or next to; false if there is none. */
         fun onSelectWord(): Boolean
         /** In the cursor mode, a triple tap: select everything. */
         fun onSelectAll()
         /** The selection is copied ([cut] false) or cut to the clipboard, and the selection ends. */
         fun onSelectionAction(cut: Boolean)
-        /** Selecting is over: moves are plain cursor moves again, and the selection is dropped (the cursor stays at its end) if [collapse]. */
+        /** Selecting is over: moves are plain cursor moves again. */
         fun onSelectionEnd(collapse: Boolean)
         /** Space key or swipe right. */
         fun onSpace()
@@ -148,25 +110,18 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onClipboardOpen()
         /** Clip [index] (in the order given to [setClips]) was tapped: paste it. */
         fun onClipPicked(index: Int)
-        /** Clip [index] was held: delete it. */
-        fun onClipRemove(index: Int)
         /** The clipboard panel's bin: delete every clip. */
         fun onClipClear()
-        /** The keyboard was moved to a side or back to full width (the sapling, the mushroom, the lawn, the forest): remember it. */
+        /** The keyboard was moved to a side or back to full width (the sapling, the mushroom, the forest): remember it. */
         fun onDockChange(dock: Dock)
     }
 
     enum class Shift { OFF, ON, LOCK }
 
-    /**
-     * One-handed: the keyboard narrowed to [dockPercent] of the screen against the left or right edge,
-     * the rest a dark forest (a double tap on it brings the keyboard back to full width). Moved by a
-     * double tap on the sapling or the mushroom in the grass ([Marker]), or by holding the grass and
-     * dragging ([liftLawn]).
-     */
+    /** One-handed: the keyboard narrowed to [dockPercent] of the screen against the left or right edge. */
     enum class Dock { NONE, LEFT, RIGHT }
 
-    /** What fills the keyboard below the bar. SYMBOLS / SYMBOLS2 are the two number pages. */
+    /** What fills the keyboard below the bar. */
     enum class Panel {
         LETTERS, SYMBOLS, SYMBOLS2, EMOJI, GIF, CLIPBOARD;
 
@@ -205,18 +160,10 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Suggestion bar height multiplier (settings slider), on top of the mode's scale. */
     var barScale = 1f
         set(value) { if (field != value) { field = value; requestLayout(); relayout() } }
-    /**
-     * Space between the keys and whatever system bar is under them (settings slider). From Android 15
-     * the IME window is edge-to-edge, so the bars' own height is added separately ([systemBottom]).
-     * Grass ([Grass]) grows from the bottom of the window up to the keys, through both; at 0 there is none.
-     */
+    /** Space between the keys and whatever system bar is under them (settings slider). */
     var bottomSpaceDp = Prefs.BOTTOM_SPACE_DEFAULT.toFloat()
         set(value) { if (field != value) { field = value; requestLayout(); invalidate() } }
-    /**
-     * Height in px of the system bars still showing under the keyboard: the gesture handle or
-     * navigation buttons, and Android 16's keyboard buttons unless "Hide system buttons" hid them.
-     * The keys sit above it, so nothing overlaps them.
-     */
+    /** Height in px of the system bars still showing under the keyboard. */
     internal var systemBottom = 0
     var layout = KeyLayout.QWERTZ
         set(value) { if (field != value) { field = value; relayout() } }
@@ -266,10 +213,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             scheduleAnimal()
         }
 
-    /**
-     * The keyboard opened ([ContinuumIME.onWindowShown], and the window turning visible): a due
-     * visit comes in a moment, and with "Every time" one is always due.
-     */
+    /** The keyboard opened ([ContinuumIME.onWindowShown], and the window turning visible). */
     fun keyboardShown() {
         meadow.regrow()
         // Opened again one-handed: a new forest beside it.
@@ -286,10 +230,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     var enterAction = EditorInfo.IME_ACTION_NONE
         set(value) { field = value; invalidate(); accessibility.changed() }
 
-    /**
-     * Suggestions, left to right; as many as fit (see [layoutSuggestions]) show at once and the rest
-     * are reached by dragging the bar sideways. [highlightSlot] is the default pick, shown on a pill.
-     */
+    /** Suggestions, left to right; as many as fit. */
     var suggestions: List<String> = listOf("", "", "")
         private set
     var highlightSlot = -1
@@ -307,12 +248,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         accessibility.changed()
     }
 
-    /** Suggestion index awaiting "Remove from suggestions?" confirmation in the bar, or -1 (with a screen reader on; else see [forgetWord]). */
+    /** Suggestion index awaiting "Remove from suggestions?" confirmation in the bar. */
     internal var confirmForget = -1
-    /**
-     * A suggestion held and being dragged to the trash can ([startForgetDrag]): the word, the finger
-     * dragging it (where it is now), since when, and whether it is over the trash can.
-     */
+    /** A suggestion held and being dragged to the trash can ([startForgetDrag]). */
     internal var forgetWord: String? = null
     internal var forgetPointer: Pointer? = null
     internal var forgetX = 0f
@@ -328,14 +266,11 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Emoji panel content after "frequently used", tab by tab (see [Emoji]). */
     var emojiGroups: List<EmojiGroup> = emptyList()
         set(value) { field = value; if (panel == Panel.EMOJI) relayout() }
-    /** The user's most used emoji. Read when the panel opens, so the grid doesn't reshuffle while picking. */
+    /** The user's most used emoji. */
     var frequentEmoji: List<String> = Emoji.DEFAULT_FREQUENT
     internal var frequentShown = frequentEmoji
 
-    /**
-     * Switches what's shown below the bar (letters, numbers or emoji). While searching GIFs, letters
-     * and numbers keep the search open; the emoji panel closes it.
-     */
+    /** Switches what's shown below the bar (letters, numbers or emoji). */
     fun showPanel(p: Panel) {
         if (panel == p) return
         if (p.big) closeGifSearch()
@@ -363,9 +298,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     // ---- geometry -------------------------------------------------------------------------
 
     internal val density = resources.displayMetrics.density
-    /** dp → px, scaled by the current mode's height slider. Used for everything that grows with the keyboard. */
+    /** dp → px, scaled by the current mode's height slider. */
     internal fun dp(v: Float) = v * density * scale
-    /** dp → px, unscaled. Used for fixed details like paddings, corner radii and line widths. */
+    /** dp → px, unscaled. */
     internal fun dpu(v: Float) = v * density
 
     internal val barH get() = dp(34f) * barScale
@@ -379,11 +314,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val zoomSymH get() = dp(40f)
     internal val zoomLetH get() = dp(62f)
 
-    /**
-     * Transparent space above the keyboard that popups can draw into. The IME reports only the
-     * area below it as the keyboard (see ContinuumIME.onComputeInsets), so the app stays visible
-     * and touchable there.
-     */
+    /** Transparent space above the keyboard that popups can draw into. */
     val overlayH: Float get() = max(0f, zoomSymH + zoomLetH - barH) + dpu(8f)
 
     /** Height of the keyboard itself (bar + body), without the overlay, the GIF search header or the space below it. */
@@ -409,10 +340,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** How far the suggestion strip is scrolled sideways, in px. */
     internal var barScroll = 0f
     internal val scroller = OverScroller(context)
-    /**
-     * Left edge of each suggestion slot along the strip (before scrolling), plus the end of the last
-     * one; see [layoutSuggestions]. Slots are as wide as their word, so short words fit more per bar.
-     */
+    /** Left edge of each suggestion slot along the strip (before scrolling), plus the end of the last one. */
     internal var slotEdges = FloatArray(1)
     internal val maxBarScroll get() = max(0f, slotEdges.last() - suggestionArea.width())
 
@@ -420,7 +348,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val suggestionPad get() = barH * 0.45f
 
     internal val keys = ArrayList<Key>()
-    /** Mini mode's symbol strip and letter row. Both are divided into 26 equal "slots". */
+    /** Mini mode's symbol strip and letter row. */
     internal val stripRect = RectF()
     internal val letterRect = RectF()
     /** Emoji panel: "frequently used" + [emojiGroups], each starting a new grid row ([emojiSectionRow]). */
@@ -437,7 +365,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val velocity: VelocityTracker = VelocityTracker.obtain()
     internal val maxEmojiScroll get() = max(0f, emojiRows * emojiRowH + dpu(56f) - emojiRect.height())
 
-    // GIF panel. The IME fills [gifTiles] through setGifs; the view only shows and scrolls them.
+    // GIF panel.
     internal val gifTiles = ArrayList<GifTile>()
     /** Shown in place of the grid when there are no tiles (loading, nothing found, no key, error). */
     internal var gifMessage: String? = null
@@ -464,7 +392,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         if (gifSearching) max(0f, 2 * pad + gifTiles.size * (stripCellW + gifGap) - gifGap - gifRect.width())
         else max(0f, gifRows * (gifCellH + gifGap) + dpu(56f) - gifRect.height())
 
-    // Clipboard panel. The IME fills [clips] through setClips; the view only shows and scrolls them.
+    // Clipboard panel.
     /** Per card, its text; null for a picture (its thumbnail in [clipImages]). */
     internal var clips: List<String?> = emptyList()
     /** Per card, the picture's thumbnail; null for text, or while it is still being decoded. */
@@ -500,12 +428,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Shown in place of the cards when there are none; null: the usual "nothing copied yet" hint. */
     internal var clipMessage: String? = null
 
-    /**
-     * The copies to show, newest first: each one's text, or null for a picture, whose thumbnail is
-     * at the same place in [images] (null until it's decoded, see [setClipImages]) and its height ÷
-     * width in [aspects] (0: not known). With none, [emptyMessage] says why (the phone is locked,
-     * the history is switched off) in place of the usual hint.
-     */
+    /** The copies to show, newest first. */
     fun setClips(
         texts: List<String?>, emptyMessage: String? = null,
         images: List<Bitmap?> = emptyList(), aspects: List<Float> = emptyList(),
@@ -553,7 +476,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         else -> maxEmojiScroll
     }
 
-    /** New GIF results ([append] adds a page to the current ones). [message] shows when there are none. */
+    /** New GIF results ([append] adds a page to the current ones). */
     fun setGifs(tiles: List<GifTile>, message: String?, append: Boolean) {
         if (!append) {
             stopGifs()
@@ -579,10 +502,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     override fun verifyDrawable(who: Drawable): Boolean =
         super.verifyDrawable(who) || showsGifs && gifTiles.any { it.image === who }
 
-    /**
-     * Each GIF frame redraws the whole view. While the search keyboard is up that competes with
-     * typing, so frames are then drawn at most every [GIF_TYPING_FRAME_MS].
-     */
+    /** Each GIF frame redraws the whole view. */
     override fun invalidateDrawable(drawable: Drawable) {
         if (!verifyDrawable(drawable)) return super.invalidateDrawable(drawable)
         if (!gifSearching) return invalidate()
@@ -596,11 +516,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** When [onDraw] last ran, for [invalidateDrawable]. */
     private var lastDrawAt = 0L
 
-    /**
-     * Drops the GIF images to give memory back, unless the GIF panel is showing. Opening the panel
-     * again searches anew ([showPanel]). With [force] (the keyboard is hidden, so nothing shows)
-     * they go in any case, and a GIF panel or search left open goes back to the letters.
-     */
+    /** Drops the GIF images to give memory back, unless the GIF panel is showing. */
     fun releaseGifs(force: Boolean = false) {
         if (force) {
             closeGifSearch()
@@ -645,12 +561,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), height.roundToInt())
     }
 
-    /**
-     * The grass as a layer of its own, so the wind redraws only the grass. In a single view every
-     * gust step re-recorded the whole keyboard (each key, label and suggestion) and repainted all
-     * of it: Android draws hardware views whole, whatever part of one is invalidated. Anything that
-     * redraws the keyboard redraws this layer too ([invalidate]), so it never shows stale grass.
-     */
+    /** The grass as a layer of its own, so the wind redraws only the grass. */
     private inner class GrassLayer : View(context) {
         init {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -665,10 +576,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     internal val grassLayer: View = GrassLayer().also { addView(it) }
 
-    /**
-     * Where [grassLayer] goes: from the top of the grass to the bottom of the view, and a little
-     * higher, so a flower in its top row is not cut off. Nothing when there is no grass.
-     */
+    /** Where [grassLayer] goes: from the top of the grass to the bottom of the view. */
     private fun placeGrassLayer() {
         val h = grassHeight
         val top = if (h <= 0) height else (height - h - ceil(2 * spritePx).toInt()).coerceAtLeast(0)
@@ -709,19 +617,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Where the keyboard was before [dock] last changed (the forest fading out goes there). */
     internal var dockFrom = Dock.NONE
 
-    /**
-     * The slide from one place to another ([startDockSlide]): how far along it is, 0 to 1 (1: not
-     * sliding), and where and when it started. [kbLeft] and [kbWidth] follow it, eased.
-     */
+    /** The slide from one place to another ([startDockSlide]). */
     internal var slide = 1f
     private var slideFromLeft = 0f
     private var slideFromWidth = 0f
     private var slideAt = 0L
 
-    /**
-     * The keyboard is to move: it slides there from where it is drawn now (even mid-slide), over
-     * [DOCK_SLIDE_MS]; at once when animations are off.
-     */
+    /** The keyboard is to move: it slides there from where it is drawn now (even mid-slide), over [DOCK_SLIDE_MS]. */
     internal fun startDockSlide() {
         if (!animating || width == 0) {
             slide = 1f
@@ -753,26 +655,15 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             if (dock != Dock.NONE) relayout()
         }
 
-    /** While the lawn is lifted ([liftLawn]): the keyboard's left edge, following the finger; else -1. */
-    internal var lawnLeft = -1f
-    /** The finger dragging the lawn, and where on the keyboard it holds it (px from its left edge). */
-    internal var lawnPointer: Pointer? = null
-    internal var lawnGrip = 0f
-
-    /** The keyboard is narrower than the screen: docked, or lifted and being dragged. */
-    internal val narrowed get() = dock != Dock.NONE || lawnLeft >= 0f
+    /** The keyboard is narrower than the screen: docked to a side. */
+    internal val narrowed get() = dock != Dock.NONE
 
     /** A docked keyboard's width: [dockPercent] of the screen. */
     internal val dockedWidth get() = (width * dockPercent / 100f).roundToInt().toFloat()
 
-    /** Where [dock] (or the lifted lawn) puts the keys: their width and left edge. */
+    /** Where [dock] puts the keys: their width and left edge. */
     private val placeWidth get() = if (!narrowed) width.toFloat() else dockedWidth
-    private val placeLeft
-        get() = when {
-            lawnLeft >= 0f -> lawnLeft
-            dock == Dock.RIGHT -> width - placeWidth
-            else -> 0f
-        }
+    private val placeLeft get() = if (dock == Dock.RIGHT) width - placeWidth else 0f
 
     /** The keys' width: the screen's, or [dockPercent] of it when [narrowed]; in between while sliding. */
     internal val kbWidth: Float
@@ -782,7 +673,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val kbLeft: Float
         get() = if (slide >= 1f) placeLeft else (slideFromLeft + (placeLeft - slideFromLeft) * slideEased).roundToInt().toFloat()
 
-    /** The view moved the keyboard (sapling, mushroom, lawn, forest): takes effect now, and is remembered. */
+    /** The view moved the keyboard (sapling, mushroom, forest): takes effect now, and is remembered. */
     internal fun setDockFromView(d: Dock) {
         dock = d
         listener.onDockChange(d)
@@ -850,18 +741,14 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     override fun dispatchHoverEvent(event: MotionEvent): Boolean =
         accessibility.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
 
-    /**
-     * Everything showing that a screen reader can name and activate, top to bottom: the GIF search
-     * header, the bar (each suggestion on its own), the grid cells in view, mini mode's symbols and
-     * letters, then the keys. Activating a letter types exactly that letter.
-     */
+    /** Everything showing that a screen reader can name and activate, top to bottom. */
     private fun accessNodes(): List<AccessNode> = buildAccessNodes()
 
     // ---- visiting animals --------------------------------------------------------------------
 
     /** 2 dp per sprite pixel, in whole screen pixels so it stays crisp: the animals' and the grass's. */
     internal val spritePx = max(1f, (2f * density).roundToInt().toFloat())
-    /** The flowers in the grass, which the animals eat. Random places; eaten ones regrow when the keyboard opens. */
+    /** The flowers in the grass, which the animals eat. */
     internal val meadow = Meadow()
     internal val animal = Animal(spritePx).also { it.meadow = meadow }
     /** The tree at the right of the grass: tapped twice it turns the cursor mode on and off ([treeTapped]). */
@@ -878,7 +765,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal var cursorMode = false
         private set
     internal var lastTreeTapAt = 0L
-    /** Selecting text in the cursor mode (see [Selection]); taps counted towards a double or triple tap; where the copy and cut choices are. */
+    /** Selecting text in the cursor mode (see [Selection]). */
     internal var selection = Selection.NONE
     internal var tapCount = 0
     internal var lastTapUpAt = 0L
@@ -887,7 +774,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal var spotCopyX = 0f
     internal var spotCutX = 0f
     internal var spotY = 0f
-    /** The jar the fireflies were poured into (1 copy, 2 cut, 0 none) and when, for the lid that clicks shut ([performSelectionButton]). */
+    /** The jar the fireflies were poured into (1 copy, 2 cut, 0 none) and when. */
     internal var jarChosen = 0
     internal var jarAt = 0L
     internal val jarClick = Runnable { jarClicked() }
@@ -927,16 +814,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         else setCursorMode(false)
     }
 
-    /** Cursor steps and lines the sliding finger has made since the last frame, sent to the editor together ([flushCursorMoves]). */
+    /** Cursor steps and lines the sliding finger has made since the last frame. */
     internal var pendingSteps = 0
     internal var pendingLines = 0
     internal var cursorFlushPending = false
     internal val flushCursor = Runnable { flushCursorMoves() }
     internal val animalCheck = Runnable { maybeStartAnimal() }
-    /**
-     * The wind's next frame: redraws only the grass layer. A visiting animal's front tufts lean
-     * with the wind too ([drawGrassFront]), so then the keyboard is redrawn as well.
-     */
+    /** The wind's next frame: redraws only the grass layer. */
     internal val windTick = Runnable {
         if (!isShown) return@Runnable
         if (animal.visiting) invalidate() else grassLayer.invalidate()
@@ -963,11 +847,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val languageHintShowing: Boolean
         get() = langTo != null && SystemClock.uptimeMillis() - langHintAt < LANG_HINT_MS
 
-    /**
-     * A change of language: a small pill over the suggestion bar slides its highlight from [from] to
-     * [to] and names the new language, then fades out; the language label next to the keys lights up
-     * meanwhile. With the system's animations off it just shows for the same time.
-     */
+    /** Shows the language hint for a switch from [from] to [to]. */
     fun showLanguageHint(from: Language, to: Language) {
         langFrom = from
         langTo = to
@@ -981,10 +861,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         if (visibility == VISIBLE) keyboardShown() else keyboardHidden()
     }
 
-    /**
-     * The system's battery saver is on: the wind stays still ([drawGrass]). Followed by its
-     * broadcast while the keyboard is attached, so a frame never has to ask the system.
-     */
+    /** The system's battery saver is on: the wind stays still ([drawGrass]). */
     internal var powerSave = false
         private set
     private val powerSaveReceiver = object : BroadcastReceiver() {
@@ -1046,11 +923,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** The row [k]'s colour follows: a letter's keyboard row, or a symbol page key's own. */
     internal fun keyRow(k: Key): Int = if (k.kind == Kind.LETTER) layout.row(k.label[0]) else k.row
 
-    /**
-     * The colour of [s] drawn on or for a key of keyboard row [row] (-1: none) in the colourful
-     * themes ([KeyboardTheme.numberRow] set): letters their row's, digits the number colour, other
-     * symbols their key's row. Other themes keep [KeyboardTheme.text] here.
-     */
+    /** The colour of [s] on a key of row [row] (-1: none). */
     internal fun charColor(s: String, row: Int): Int {
         val t = theme
         val numbers = t.numberRow ?: return t.text
@@ -1116,10 +989,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         else -> theme.text
     }
 
-    /**
-     * Draws the whole keyboard. (A ViewGroup for the sake of [grassLayer] only: everything else is
-     * drawn here, and the grass is placed in among it rather than over it.)
-     */
+    /** Draws the whole keyboard. */
     override fun dispatchDraw(canvas: Canvas) {
         lastDrawAt = SystemClock.uptimeMillis()
         stepDockSlide()
@@ -1127,15 +997,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         canvas.translate(0f, overlayH + header)
         fill.color = theme.background
         canvas.drawRect(0f, -header, width.toFloat(), height - overlayH - header, fill)
-        // The grass under the keys stays put while the content above it fades in. It is its own
-        // layer ([GrassLayer]), drawn here so it stays under the keys, the tree and the animals.
+        // The grass under the keys stays put while the content above it fades in.
         fitGround()
         placeGrassLayer()
         if (grassLayer.width > 0 && grassLayer.height > 0) {
             canvas.withTranslation(0f, -overlayH - header) { drawChild(this, grassLayer, drawingTime) }
         }
-        // After a switch (letters / numbers / emoji / GIF) the new content fades in; after a switch
-        // between mini and full mode it also rises a little into place, easing out.
+        // After a switch (letters / numbers / emoji / GIF) the new content fades in.
         val fade = progress(panelChangedAt, fadeMs)
         if (fade >= 1f) return drawContent(canvas)
         val eased = 1f - (1f - fade) * (1f - fade)

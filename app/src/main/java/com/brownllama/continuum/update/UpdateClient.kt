@@ -39,14 +39,7 @@ interface Transport {
     fun getText(url: String, maxBytes: Long): String
 }
 
-/**
- * Asks GitHub for the newest release of the app. It only reads; the app never downloads or installs
- * anything itself (that would need Android's "install unknown apps" permission, which Google Play
- * Protect treats as a warning sign). The user is sent to the release's download link in the browser.
- *
- * Nothing is sent but the request for the release (no identifiers), and only when the user asks.
- * Calls block, so run them off the main thread.
- */
+/** Asks GitHub for the newest release of the app. */
 class UpdateClient(private val net: Transport = HttpsTransport) {
     /** The latest release, or [UpdateException] if it can't be read or has no APK. */
     fun latest(): Release = try {

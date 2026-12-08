@@ -9,37 +9,7 @@ import java.nio.ByteBuffer
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-/**
- * Word list with log-frequencies, bucketed by key length.
- *
- * Every entry has a letters-only lowercase key ("dont", "selfawareness") that taps are decoded
- * against, and a display form ("don't", "self-awareness", "I'm", "Toronto"). Several entries may
- * share a key ("its" / "it's"); they are all decoded and offered as suggestions.
- *
- * Two sources:
- *  - `assets/private_vocab.tsv`, an optional local word list (not in the repository): "word\tcount\tflags\tnext
- *    words", flags 1 = slang / offensive, next words "|"-separated. The row "<s>" lists words that
- *    start a sentence.
- *  - `assets/words.txt` (open FrequencyWords list) otherwise: "word count".
- *
- * Either way, each word's emoji comes from `assets/emoji_keywords.tsv` (CLDR annotations).
- *
- * With the open list, which words follow which comes from `assets/next_words.tsv` (Tatoeba's
- * everyday sentences mixed with Google Books Ngram word pairs, see THIRD_PARTY_NOTICES.md): for a previous word, its likeliest
- * next words with ln(lift), how many times likelier each is after it than in general, and a
- * backoff, ln(alpha) ≤ 0, for every word not listed. [context] serves it to the decoder.
- *
- * Both corpora contain common misspellings ("recieve", "definately"). Those listed in
- * `assets/misspellings.txt` (from Wikipedia) whose correction is
- * in the vocabulary are kept typeable but marked [isMisspelling] and made much rarer, so the decoder
- * corrects them instead of protecting them as real words.
- *
- * Memory: the ~111k entries live in a handful of primitive arrays rather than objects per word
- * (about a quarter of the heap). Keys are letter codes 0..25 back to back in [letters], entry i
- * spanning `offset(i) until offset(i + 1)`; a display form is stored only where it differs from
- * the key, and next words are entry indices. [load] keeps a binary copy ([toBytes]) so later
- * starts skip parsing the text.
- */
+/** Word list with log-frequencies, bucketed by key length. */
 class Dictionary private constructor(
     /** Every key's letter codes (0..25), back to back. */
     val letters: ByteArray,
@@ -48,10 +18,7 @@ class Dictionary private constructor(
     /** Display forms that differ from the key: entry indices (ascending) and their forms. */
     private val displayIdx: IntArray,
     private val displayText: Array<String>,
-    /**
-     * Next words: entry i's are [nextIds] `nextStart[i] until nextStart[i + 1]`, each an entry index,
-     * or `-1 - j` for [nextExtra] j (punctuation like "." that isn't an entry).
-     */
+    /** Next words: entry i's are [nextIds] `nextStart[i] until nextStart[i + 1]`. */
     private val nextStart: IntArray,
     private val nextIds: IntArray,
     private val nextExtra: Array<String>,
@@ -197,13 +164,7 @@ class Dictionary private constructor(
         }
     }
 
-    /**
-     * The next-word model's view after the word with key [prevKey], or at the start of a sentence
-     * ([prevKey] null and [start]), its bonuses multiplied by [weight]; null without data.
-     *
-     * With the word before [prevKey] too ([prev2Key]; [UserModel.START] when [prevKey] began the
-     * sentence) and a row of [triples] for the two, that view sharpened by it ([sharpen]).
-     */
+    /** Next-word bonuses after [prevKey] (or a sentence [start]), scaled by [weight]. */
     fun context(prevKey: String?, start: Boolean, weight: Float, prev2Key: String? = null): NextContext? {
         if (weight == 0f) return null
         val base = context1(prevKey, start, weight)
@@ -215,11 +176,7 @@ class Dictionary private constructor(
         return if (row < 0) base else sharpen(base, t, row, weight)
     }
 
-    /**
-     * [base] after two words: every word listed in [row] gets its ratio on top of its bonus
-     * there, and every other word the row's backoff. Contractions too: unlike the one-word model's
-     * book counts, which split "it 's", the rows count them as the words they are.
-     */
+    /** [base] after two words: every word listed in [row] gets its ratio on top of its bonus there. */
     private fun sharpen(base: NextContext?, t: TripleModel, row: Int, weight: Float): NextContext {
         val tb = weight * t.backoff(row)
         val baseBackoff = base?.backoff ?: 0f
@@ -272,10 +229,7 @@ class Dictionary private constructor(
         return ctx
     }
 
-    /**
-     * Entry [idx] right after entry [prev], unweighted: its ln(lift) if listed, else [prev]'s
-     * backoff (0 for contractions, or without data).
-     */
+    /** Entry [idx] right after entry [prev], unweighted. */
     fun nextBonus(prev: Int, idx: Int): Float {
         val pa = indexOf(key(prev))
         val pb = indexOf(key(idx))
@@ -443,10 +397,7 @@ class Dictionary private constructor(
         const val OPEN_ASSET = "words.txt"
         const val MISSPELLINGS_ASSET = "misspellings.txt"
 
-        /**
-         * Contractions for the open list, which drops their apostrophes; rough corpus counts. Each is
-         * typed by its letters ("ill" → "I'll"), so every apostrophe word needs a row here.
-         */
+        /** Contractions for the open list, which drops their apostrophes; rough corpus counts. */
         private val CONTRACTIONS = mapOf(
             // be
             "im" to ("I'm" to 1_800_000), "youre" to ("you're" to 600_000),
@@ -495,18 +446,10 @@ class Dictionary private constructor(
             "maam" to ("ma'am" to 60_000),
         )
 
-        /**
-         * Contraction keys that are also words in their own right ("its", "ill", "well"): those get
-         * the contraction as a second entry with the same key, and both are offered.
-         */
+        /** Contraction keys that are also words in their own right ("its", "ill", "well"). */
         private val ALSO_WORDS = setOf("its", "ill", "id", "were", "well", "hell", "shell", "shed", "wed", "lets")
 
-        /**
-         * Two words often written as one, which word lists made from text therefore hold as words of
-         * their own. They are treated like [isMisspelling] entries (typeable, but rare and readily
-         * corrected), so the decoder's two-word reading wins. Picked by hand: frequency alone can't
-         * tell "ofthe" from "theme" (the + me) or "income" (in + come).
-         */
+        /** Two words often written as one, which word lists made from text therefore hold as words of their own. */
         private val JOINED: Map<String, List<String>> = listOf(
             "a lot", "as well", "in fact", "in case", "of course", "each other", "at least", "thank you",
             "no one", "every time", "high school", "in front", "up to", "come on", "all right", "damn it",
@@ -525,11 +468,7 @@ class Dictionary private constructor(
         /** How words are spelled other than by their letters: the contractions and "I" in English, brand names in any. */
         private fun displayOverrides(language: Language): Map<String, String> = if (language.english) ENGLISH_OVERRIDES else MIXED_CASE
 
-        /**
-         * Prefers the local word list when it is present (see the class comment). The parsed
-         * dictionary is kept in binary form under noBackupFilesDir, tagged with the app's install
-         * time, so later starts read arrays instead of parsing text.
-         */
+        /** Prefers the local word list when it is present (see the class comment). */
         fun load(context: Context, language: Language = Language.EN): Dictionary {
             val assets = context.assets
             val asset = when {
@@ -568,10 +507,7 @@ class Dictionary private constructor(
             return dict
         }
 
-        /**
-         * The next-word model after two words for [dict] ([TripleModel]), from its binary copy for
-         * this install when there is one, else read from the asset (and copied); null without it.
-         */
+        /** The two-word model for [dict], from its cached binary copy when there is one. */
         private fun loadTriples(context: Context, language: Language, dict: Dictionary, installed: Long): TripleModel? {
             val asset = language.triplesAsset
             val prefix = "triples-$asset-"
@@ -671,10 +607,7 @@ class Dictionary private constructor(
             return b.build()
         }
 
-        /**
-         * `assets/next_words.tsv`: "previous key \t ln(backoff) \t next key ln(lift) next key ln(lift) …",
-         * the previous key "<s>" for the start of a sentence. A backoff above 0 is read as 0.
-         */
+        /** `assets/next_words.tsv`: "previous key \t ln(backoff) \t next key ln(lift) next key ln(lift) …". */
         fun readNext(input: InputStream): Map<String, NextRow> {
             val out = HashMap<String, NextRow>()
             input.bufferedReader().useLines { lines ->
@@ -726,11 +659,7 @@ class Dictionary private constructor(
             return b.build()
         }
 
-        /**
-         * Letters-only lowercase key for a word, or null if it has nothing typeable. German letters
-         * count as the letters they are typed with ("münchen" → "munchen", "straße" → "strasse"),
-         * so a German word is found from the taps of its base letters (mini mode has no ü).
-         */
+        /** Letters-only lowercase key for a word, or null if it has nothing typeable. */
         fun keyOf(word: String): String? {
             val k = StringBuilder(word.length)
             for (c in foldGerman(word.lowercase())) if (c in 'a'..'z') k.append(c)
@@ -767,12 +696,7 @@ class Dictionary private constructor(
 /** One previous word in the next-word model: ln(backoff) for words not listed, and the listed words with ln(lift). */
 class NextRow(val backoff: Float, val next: List<Pair<String, Float>>)
 
-/**
- * The next-word model's view after one previous word, for scoring candidates ([Dictionary.context]):
- * [of] gives an entry's bonus, its weighted ln(lift) when it is listed after that word, or else the
- * [backoff] (≤ 0) that every other word gets; contractions get 0. [followers] are the listed
- * entries, so a scan that stops at the first word too rare to count can still take them in.
- */
+/** The next-word model's view after one previous word, for scoring candidates ([Dictionary.context]). */
 class NextContext internal constructor(capacity: Int, val backoff: Float) {
     private val slots = IntArray(capacity)
     private val values = FloatArray(capacity)
