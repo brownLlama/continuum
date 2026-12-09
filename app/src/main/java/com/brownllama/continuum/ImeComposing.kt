@@ -52,7 +52,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
         Mode.MINI -> if (allExact) literalText else best
         Mode.FULL -> literalText
     }
-    ic.setComposingText(composing, 1)
+    showWord(ic, composing)
     composingText = composing
     lastEditTime = SystemClock.uptimeMillis()
 
@@ -130,7 +130,8 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     val text = if (keepShown && composingText.isNotEmpty()) composingText
         else choice ?: slots.getOrNull(defaultSlot)?.takeIf { it.isNotEmpty() }
             ?: applyCase(result?.literal ?: "")
-    if (keepShown) ic.finishComposingText() else ic.commitText(text + if (spaced) " " else "", 1)
+    if (keepShown) { if (!plainWord) ic.finishComposingText() } else commitShownWord(ic, text + if (spaced) " " else "")
+    plainWord = false
     // A joined word replaces what was learned for its first part: "zazzy" + "'s" → "zazzy's".
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {

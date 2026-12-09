@@ -274,7 +274,6 @@
     <string name="forget_cancel">Cancel</string>
     <string name="autocorrect_on">Autocorrect on</string>
     <string name="autocorrect_off">Autocorrect off: words are typed and learned as written</string>
-    <string name="mode_locked">This field needs the full keyboard</string>
 
     <!-- What screen readers (TalkBack) call the keys that show an icon. -->
     <string name="acc_shift">Shift</string>

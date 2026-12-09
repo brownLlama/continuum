@@ -236,7 +236,7 @@ class ServiceFixesTest {
         val k = Keyboard()
         k.waitReady()
         k.focus(k.info(password))
-        k.type("hello", full = true)
+        k.type("hello")
         assertEquals("hello", k.text)
         assertEquals(0, k.ime.learnedCount("hello"))
     }
