@@ -178,6 +178,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var composingText = ""
     /** The field dropped [composingText]'s composing span but kept the text: it is swapped by hand (see showWord). */
     internal var plainWord = false
+    /** The field the keyboard was last started for (see fieldKey). */
+    internal var currentField: String? = null
+    /** Where the word being typed starts in the field, or -1 if not known. */
+    internal var wordStart = -1
     /** While a word is being backspaced away: the word as it was when deleting started, then its alternatives. */
     internal var deletedSlots: List<String>? = null
 
@@ -347,6 +351,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** The keyboard is shown for a (new) text field: reset the word and adapt to the field's type. */
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (continueAfterRestart(info, restarting)) return
+        currentField = fieldKey(info)
         view?.closeGifSearch()
         privateField = isPrivate(info)
         captureClip() // something may have been copied while the keyboard wasn't running
@@ -423,6 +429,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         deletedTaps.clear()
         result = null
         privateField = false
+        currentField = null
     }
 
     /** The cursor moved. */
