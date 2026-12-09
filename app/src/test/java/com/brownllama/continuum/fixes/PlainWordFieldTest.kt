@@ -15,11 +15,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class PlainWordFieldTest {
-    private fun keyboard() = Keyboard(mapOf(Prefs.MODE to "mini", Prefs.LAYOUT to "qwerty")).also { it.waitReady() }
+    private fun keyboard(mode: String = "mini") = Keyboard(mapOf(Prefs.MODE to mode, Prefs.LAYOUT to "qwerty")).also { it.waitReady() }
 
     /** Focuses a field that keeps the composing text but drops its span, and tells the keyboard so, as such an app does. */
-    private fun Keyboard.focusDropping(text: String = "") {
-        focus(text = text)
+    private fun Keyboard.focusDropping(text: String = "", readable: Boolean = true) {
+        // Apps say where the cursor starts, as a real field does.
+        focus(info().apply { initialSelStart = text.length; initialSelEnd = text.length }, text)
         val inner = ime.ic!!
         ime.ic = object : InputConnectionWrapper(inner, true) {
             override fun setComposingText(t: CharSequence?, pos: Int): Boolean {
@@ -27,15 +28,18 @@ class PlainWordFieldTest {
                 super.finishComposingText()
                 return r
             }
+            // Some apps don't let the keyboard read the field.
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? = if (readable) super.getTextBeforeCursor(n, flags) else null
         }
     }
 
     /** Taps [word]'s letters one by one, the app reporting after each that nothing is composing. */
-    private fun Keyboard.typeSlowly(word: String) {
+    private fun Keyboard.typeSlowly(word: String, full: Boolean = false) {
         val layout = KeyLayout.named("qwerty")
         for (ch in word) {
             val old = edit.selectionStart
-            ime.onLetterTap(Tap(layout.miniSlot[ch - 'a'].toFloat(), 0f))
+            val c = ch - 'a'
+            ime.onLetterTap(if (full) Tap(layout.fullX[c], layout.fullY[c]) else Tap(layout.miniSlot[c].toFloat(), 0f))
             shadowOfIdle(500)
             ime.onUpdateSelection(old, old, edit.selectionStart, edit.selectionEnd, -1, -1)
         }
@@ -85,5 +89,24 @@ class PlainWordFieldTest {
         k.moveCursor(0)
         k.typeSlowly("the")
         assertEquals("themy house", k.text)
+    }
+
+    @Test fun `a field that can't be read still gets the decoded word`() {
+        val want = normally("friends")
+        val k = keyboard()
+        k.focusDropping("my ", readable = false)
+        k.typeSlowly("friends")
+        k.space()
+        assertEquals(want, k.text)
+    }
+
+    @Test fun `full mode keeps an i inside a word small`() {
+        for (readable in listOf(true, false)) {
+            val k = keyboard("full")
+            k.focusDropping("my ", readable)
+            k.typeSlowly("big", full = true)
+            k.space()
+            assertEquals("my big ", k.text)
+        }
     }
 }

@@ -19,12 +19,16 @@ private fun ContinuumIME.replacePlain(ic: InputConnection, text: String) {
     val old = composingText
     val same = old.commonPrefixWith(text).length
     ic.beginBatchEdit()
+    // If the field did keep a composing span after all, commitText would replace it: drop it first.
+    ic.finishComposingText()
     if (old.length > same) ic.deleteSurroundingText(old.length - same, 0)
     if (text.length > same) ic.commitText(text.substring(same), 1)
     ic.endBatchEdit()
 }
 
-/** The word shown is still right before the cursor, with nothing selected. */
+/** The word shown is still right before the cursor, with nothing selected (by position, as some apps can't be read). */
 internal fun ContinuumIME.wordBeforeCursor(selStart: Int, selEnd: Int): Boolean =
-    selStart == selEnd && composingText.isNotEmpty() &&
-        editor()?.getTextBeforeCursor(composingText.length, 0)?.toString() == composingText
+    selStart == selEnd && composingText.isNotEmpty() && (
+        wordStart >= 0 && selEnd == wordStart + composingText.length ||
+            editor()?.getTextBeforeCursor(composingText.length, 0)?.toString() == composingText
+        )

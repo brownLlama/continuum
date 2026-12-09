@@ -35,6 +35,7 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
     if (taps.isEmpty()) {
         lastCommit = null
         plainWord = false
+        wordStart = if (selStart == selEnd) selEnd else -1
         tapMode = mode
         wordSentenceStart = atSentenceStart()
         afterNumber = ordinalAfterCursor()
@@ -144,6 +145,7 @@ internal fun ContinuumIME.reopenLastCommit(ic: InputConnection): Boolean {
     prevWord2 = last.prev2Before
     ic.beginBatchEdit()
     ic.deleteSurroundingText(expected.length, 0)
+    wordStart = if (selStart == selEnd && selEnd >= expected.length) selEnd - expected.length else -1
     afterNumber = ordinalAfterCursor()
     taps.clear()
     taps.addAll(last.taps)
