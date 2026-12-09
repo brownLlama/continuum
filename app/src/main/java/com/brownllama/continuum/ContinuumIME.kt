@@ -176,6 +176,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     /** The composing text the decoder last showed (what the word looks like in the field). */
     internal var composingText = ""
+    /** The field dropped [composingText]'s composing span but kept the text: it is swapped by hand (see showWord). */
+    internal var plainWord = false
     /** While a word is being backspaced away: the word as it was when deleting started, then its alternatives. */
     internal var deletedSlots: List<String>? = null
 
@@ -358,6 +360,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         taps.clear()
         deletedTaps.clear()
         fixing = false
+        plainWord = false
         result = null
         lastCommit = null
         lastExpansion = null
@@ -382,8 +385,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         exactField = predict && cls == InputType.TYPE_CLASS_TEXT &&
             (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
         learning = predict && !exactField && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
-        // Exact typing (passwords, numbers) needs real keys, so those fields always use full mode.
-        mode = if (predict && !touchExploring()) prefMode else Mode.FULL
+        // Every field opens in the mode last chosen; a screen reader needs full mode's real keys.
+        mode = if (!touchExploring()) prefMode else Mode.FULL
         pendingGlue = null
         wordGlue = null
         deletedSlots = null
@@ -440,10 +443,19 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
             }
             return
         }
+        if (plainWord) {
+            // Our own swaps report no composing text; only a cursor away from the word ends it.
+            if (SystemClock.uptimeMillis() - lastEditTime <= STALE_UPDATE_MS || wordBeforeCursor(newSelStart, newSelEnd)) return
+        } else if (candidatesStart == -1 && wordBeforeCursor(newSelStart, newSelEnd)) {
+            // The app took the composing span off but left the word: keep typing it as plain text.
+            plainWord = true
+            return
+        }
         // Updates for our own edits can arrive late; only trust "composing vanished" once things settle.
         val composingGone = candidatesStart == -1 && SystemClock.uptimeMillis() - lastEditTime > STALE_UPDATE_MS
         val cursorOutside = candidatesStart != -1 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)
-        if (composingGone || cursorOutside) {
+        if (plainWord || composingGone || cursorOutside) {
+            plainWord = false
             taps.clear()
             deletedTaps.clear()
             result = null

@@ -34,6 +34,7 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
     deletedSlots = null
     if (taps.isEmpty()) {
         lastCommit = null
+        plainWord = false
         tapMode = mode
         wordSentenceStart = atSentenceStart()
         afterNumber = ordinalAfterCursor()
@@ -106,7 +107,7 @@ internal fun ContinuumIME.handleBackspace() {
             // The whole word went: what is typed next may be another word altogether.
             deletedTaps.clear()
             fixing = true
-            ic.commitText("", 1)
+            commitShownWord(ic, "")
             result = null
             updateAutoShift()
             showDeletedWord()
@@ -166,7 +167,7 @@ internal fun ContinuumIME.handleDeleteWord() {
         taps.clear()
         deletedTaps.clear()
         fixing = true
-        ic.commitText("", 1)
+        commitShownWord(ic, "")
         if (glue != null && ic.getTextBeforeCursor(glue.prefix.length, 0)?.toString() == glue.prefix) {
             ic.deleteSurroundingText(glue.prefix.length, 0)
         }
@@ -333,11 +334,6 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
 }
 
 internal fun ContinuumIME.handleModeToggle() {
-    // Password and number fields stay in full mode, also while searching GIFs from one.
-    if (!predict || fieldState?.predict == false) {
-        Toast.makeText(this, R.string.mode_locked, Toast.LENGTH_SHORT).show()
-        return
-    }
     finishComposing()
     val next = if (mode == Mode.MINI) Mode.FULL else Mode.MINI
     prefs.edit { putString(Prefs.MODE, if (next == Mode.FULL) "full" else "mini") }
