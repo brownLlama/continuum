@@ -163,7 +163,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Space between the keys and whatever system bar is under them (settings slider). */
     var bottomSpaceDp = Prefs.BOTTOM_SPACE_DEFAULT.toFloat()
         set(value) { if (field != value) { field = value; requestLayout(); invalidate() } }
-    /** Height in px of the system bars still showing under the keyboard. */
+    /** Height in px of the system bars under the keyboard (the navigation bar even while hidden, see [onApplyWindowInsets]). */
     internal var systemBottom = 0
     var layout = KeyLayout.QWERTZ
         set(value) { if (field != value) { field = value; relayout() } }
@@ -545,7 +545,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            insets.getInsets(WindowInsets.Type.navigationBars() or WindowInsets.Type.captionBar()).bottom
+            // The navigation bar counts even while hidden: a full-screen app (a video) hides it, and a keyboard
+            // opened right after (from a notification) could keep that 0 until shown again, keys and grass low.
+            // The caption bar (Android's keyboard buttons) counts only when shown, so hiding them gives the room back.
+            max(
+                insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                insets.getInsets(WindowInsets.Type.captionBar()).bottom,
+            )
         } else {
             0
         }
