@@ -57,7 +57,8 @@ class SpaceBelowTest {
     private fun KeyboardView.barsUnder(navBar: Int, navShown: Boolean = true, buttons: Int = 0, buttonsShown: Boolean = false) {
         val nav = WindowInsets.Type.navigationBars()
         val cap = WindowInsets.Type.captionBar()
-        onApplyWindowInsets(
+        // Dispatched, as Android does: onApplyWindowInsets called directly calls itself again with old-style insets.
+        dispatchApplyWindowInsets(
             WindowInsets.Builder()
                 .setInsetsIgnoringVisibility(nav, Insets.of(0, 0, 0, navBar))
                 .setInsets(nav, if (navShown) Insets.of(0, 0, 0, navBar) else Insets.NONE)
