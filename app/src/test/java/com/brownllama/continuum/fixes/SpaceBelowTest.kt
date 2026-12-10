@@ -120,6 +120,30 @@ class SpaceBelowTest {
         assertEquals("and it keeps it", 63, fresh.systemBottom)
     }
 
+    @Test fun `a keyboard window that says nothing of the navigation bar asks the screen for it`() {
+        val v = keyboard().view
+        // After a full-screen landscape video the keyboard's window can tell it of no bar, though the screen has one.
+        v.screenNavigationBar = { 48 }
+        v.barsUnder(navBar = 0)
+        assertEquals("the screen's bar, so the keys don't sit low", 48, v.systemBottom)
+        v.barsUnder(navBar = 63)
+        assertEquals("what the window says comes first", 63, v.systemBottom)
+        v.screenNavigationBar = { 0 }
+        v.barsUnder(navBar = 0)
+        assertEquals("no bar anywhere (a phone with buttons): no room", 0, v.systemBottom)
+    }
+
+    @Test fun `each time the keyboard opens it looks at the bars again`() {
+        val k = keyboard()
+        val v = k.view
+        // The window told it nothing, and no new insets come: Android's last word may be from before the screen turned.
+        v.screenNavigationBar = { 48 }
+        v.keyboardShown()
+        assertEquals(48, v.systemBottom)
+        k.layoutView()
+        assertEquals("the grass reaches down over the bar", k.px(25) + 48, v.grassHeight.toFloat(), 1f)
+    }
+
     @Test fun `Android's own keyboard buttons take room only while shown`() {
         val v = keyboard().view
         v.barsUnder(navBar = 63, buttons = 140, buttonsShown = true)

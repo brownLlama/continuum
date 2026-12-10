@@ -30,6 +30,7 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.OverScroller
 import androidx.core.content.ContextCompat
@@ -217,6 +218,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     /** The keyboard opened ([ContinuumIME.onWindowShown], and the window turning visible). */
     fun keyboardShown() {
+        // Each time, as Android does for its own buttons under the keyboard: what the window last said may be stale.
+        takeSystemBars(rootWindowInsets)
         meadow.regrow()
         // Opened again one-handed: a new forest beside it.
         if (dock != Dock.NONE) forest.reseed()
@@ -550,22 +553,34 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         return super.onApplyWindowInsets(insets)
     }
 
-    /** Makes room under the keys for the system bars in [insets] (see [systemBottom]). */
-    private fun takeSystemBars(insets: WindowInsets) {
-        val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // The navigation bar counts even while a full-screen app (a video) hides it.
-            // The caption bar (Android's keyboard buttons) counts only when shown, so hiding them gives the room back.
+    /**
+     * Makes room under the keys for the system bars (see [systemBottom]), from the window's [insets]. When they show
+     * none, the screen's navigation bar is asked for instead ([screenNavigationBar]): after a full-screen landscape app
+     * (a video) the keyboard's window can say 0 until it is hidden and shown again, keys and grass low.
+     */
+    private fun takeSystemBars(insets: WindowInsets?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        // The navigation bar counts even while a full-screen app hides it.
+        // The caption bar (Android's keyboard buttons) counts only when shown, so hiding them gives the room back.
+        val fromWindow = insets?.let {
             max(
-                insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
-                insets.getInsets(WindowInsets.Type.captionBar()).bottom,
+                it.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
+                it.getInsets(WindowInsets.Type.captionBar()).bottom,
             )
-        } else {
-            0
-        }
+        } ?: 0
+        val bottom = if (fromWindow > 0) fromWindow else screenNavigationBar()
         if (bottom != systemBottom) {
             systemBottom = bottom
             requestLayout()
         }
+    }
+
+    /** The navigation bar at the bottom of the screen as Android counts it now, shown or not; 0 if it can't say. A seam for tests. */
+    internal var screenNavigationBar: () -> Int = {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) 0 else runCatching {
+            context.getSystemService(WindowManager::class.java)?.currentWindowMetrics?.windowInsets
+                ?.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())?.bottom ?: 0
+        }.getOrDefault(0)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -891,7 +906,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         super.onAttachedToWindow()
         // Android makes a new keyboard view after the screen turns (a landscape video, then a portrait app) and
         // sends it no insets until they change: it would sit on 0, keys and grass low. Take the window's own now.
-        rootWindowInsets?.let(::takeSystemBars)
+        takeSystemBars(rootWindowInsets)
         runCatching {
             ContextCompat.registerReceiver(
                 context, powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
