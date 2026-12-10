@@ -31,6 +31,16 @@
             app:summary="@string/pref_hold_ms_summary"
             app:title="@string/pref_hold_ms"
             app:updatesContinuously="true" />
+        <SeekBarPreference
+            android:max="300"
+            app:defaultValue="200"
+            app:key="key_hold_ms"
+            app:min="100"
+            app:seekBarIncrement="10"
+            app:showSeekBarValue="true"
+            app:summary="@string/pref_key_hold_ms_summary"
+            app:title="@string/pref_key_hold_ms"
+            app:updatesContinuously="true" />
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="vibrate_keys"

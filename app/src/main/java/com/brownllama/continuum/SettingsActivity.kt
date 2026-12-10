@@ -454,8 +454,9 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 prefs.getInt(Prefs.BAR_HEIGHT, Prefs.BAR_HEIGHT_DEFAULT),
             )
             val hold = prefs.getInt(Prefs.HOLD_MS, Prefs.HOLD_MS_DEFAULT)
+            val keyHold = prefs.getInt(Prefs.KEY_HOLD_MS, Prefs.KEY_HOLD_MS_DEFAULT)
             findPreference<Preference>("typing")?.summary = getString(
-                if (prefs.getBoolean(Prefs.AUTOCORRECT, Prefs.AUTOCORRECT_DEFAULT)) R.string.summary_typing_on else R.string.summary_typing_off, hold,
+                if (prefs.getBoolean(Prefs.AUTOCORRECT, Prefs.AUTOCORRECT_DEFAULT)) R.string.summary_typing_on else R.string.summary_typing_off, hold, keyHold,
             )
             findPreference<Preference>("gestures")?.setSummary(R.string.summary_gestures)
             findPreference<Preference>("shortcuts")?.setSummary(R.string.summary_shortcuts)

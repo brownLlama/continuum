@@ -183,8 +183,10 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     var swipeLongDp = Prefs.SWIPE_LONG_DEFAULT.toFloat()
     var swipeSpeed = Prefs.SWIPE_SPEED_DEFAULT / 100f
     var swipeStraightness = Prefs.SWIPE_STRAIGHTNESS_DEFAULT / 100f
-    /** How long a hold takes to open the zoom or a key's popup (settings slider). */
+    /** How long a hold takes to open the zoom, shift's menu or the keyboard switch (settings slider). */
     var holdMs = Prefs.HOLD_MS_DEFAULT.toLong()
+    /** How long a key is held before its small character comes up instead of the key (settings slider). */
+    var keyHoldMs = Prefs.KEY_HOLD_MS_DEFAULT.toLong()
     /** Settings "Vibrate on keys": 0 off, else the strength (1..100) of a tick on each key press. */
     var vibration: Int
         get() = keyVibration.strength

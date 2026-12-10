@@ -70,9 +70,12 @@ object Prefs {
     const val SWIPE_SPEED_DEFAULT = 25
     const val SWIPE_STRAIGHTNESS = "swipe_straightness"
     const val SWIPE_STRAIGHTNESS_DEFAULT = 60
-    /** Hold time before the zoom or a key's popup opens, in ms. */
+    /** Hold time before the zoom opens (and shift's menu, space's keyboard switch), in ms. */
     const val HOLD_MS = "hold_ms"
     const val HOLD_MS_DEFAULT = 110
+    /** Hold time before a key's small character comes up instead of the key, in ms: longer, so a slow tap types the key. */
+    const val KEY_HOLD_MS = "key_hold_ms"
+    const val KEY_HOLD_MS_DEFAULT = 200
     /** A short vibration on each key press, and its strength (1..100). */
     const val VIBRATE = "vibrate_keys"
     const val VIBRATE_DEFAULT = true
@@ -81,7 +84,7 @@ object Prefs {
     /** Every setting "Reset to defaults" (main menu) clears, so the code's defaults apply again. */
     val RESETTABLE = listOf(
         THEME, LAYOUT, MINI_HEIGHT, FULL_HEIGHT, BAR_HEIGHT, BOTTOM_SPACE, HIDE_SYSTEM_BUTTONS,
-        LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, ANIMAL_ACTS, ANIMAL_CARS, HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,
+        LANGUAGE, AUTOCORRECT, AUTOCAPS, ANIMALS, ANIMAL_KINDS, ANIMAL_FREQUENCY, ANIMAL_ACTS, ANIMAL_CARS, HOLD_MS, KEY_HOLD_MS, VIBRATE, VIBRATE_STRENGTH, SWIPE_MIN, SWIPE_LONG, SWIPE_SPEED, SWIPE_STRAIGHTNESS, SHOW_GIFS,
         CLIPBOARD, CLIPBOARD_KEEP, SCREENSHOTS, TOUCH_ADAPT,
         "haptics", "previews", "llama", "soil_dp", "grass_dp",
     )

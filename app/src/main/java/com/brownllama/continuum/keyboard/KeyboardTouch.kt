@@ -143,8 +143,14 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
     } else if (p.area.scene || p.caught) {
         // The tree, the trackpad and the garden have no hold, nor a touch that stopped a gliding list.
     } else if (p.area != Area.GRID) {
-        // A suggestion takes a longer hold (to drag it to the bin), so a slow tap on a word doesn't start that.
-        timer.postDelayed(p.longPress, if (p.key?.kind == Kind.SUGGESTION) FORGET_HOLD_MS else holdMs)
+        // A suggestion takes a longer hold (to drag it to the bin), and a key's small character its own:
+        // either way a slow tap still does what a tap does.
+        val wait = when {
+            p.key?.kind == Kind.SUGGESTION -> FORGET_HOLD_MS
+            p.key?.holdsHint == true -> keyHoldMs
+            else -> holdMs
+        }
+        timer.postDelayed(p.longPress, wait)
     }
     invalidate()
 }
@@ -219,7 +225,7 @@ internal fun KeyboardView.onLongerPress(p: Pointer) {
     invalidate()
 }
 
-/** The hold timer ([holdMs]) fired while the finger is still down and hasn't moved. */
+/** The hold timer ([holdMs], or [keyHoldMs] for a key's small character) fired while the finger is still down and hasn't moved. */
 internal fun KeyboardView.onLongPress(p: Pointer) {
     if (pointers[p.id] !== p || p.moved) return
     when (p.area) {
@@ -245,7 +251,7 @@ internal fun KeyboardView.onLongPress(p: Pointer) {
                     if (accessibility.exploring) confirmForget = i else startForgetDrag(p, word)
                 }
             }
-            Kind.LETTER, Kind.TEXT -> if (p.key.hint != null) {
+            Kind.LETTER, Kind.TEXT -> if (p.key.holdsHint) {
                 p.longPressed = true
                 p.longPressAt = SystemClock.uptimeMillis()
                 p.alt = 0
