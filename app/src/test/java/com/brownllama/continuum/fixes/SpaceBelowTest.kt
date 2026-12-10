@@ -120,6 +120,50 @@ class SpaceBelowTest {
         assertEquals("and it keeps it", 63, fresh.systemBottom)
     }
 
+    @Test fun `a keyboard window that says nothing of the navigation bar asks the screen for it`() {
+        val v = keyboard().view
+        // After a full-screen landscape video the keyboard's window can tell it of no bar, though the screen has one.
+        v.screenNavigationBar = { 48 }
+        v.barsUnder(navBar = 0)
+        assertEquals("the screen's bar, so the keys don't sit low", 48, v.systemBottom)
+        v.barsUnder(navBar = 63)
+        assertEquals("what the window says comes first", 63, v.systemBottom)
+        v.screenNavigationBar = { 0 }
+        v.barsUnder(navBar = 0)
+        assertEquals("no bar anywhere (a phone with buttons): no room", 0, v.systemBottom)
+    }
+
+    @Test fun `each time the keyboard opens it looks at the bars again`() {
+        val k = keyboard()
+        val v = k.view
+        // The window told it nothing, and no new insets come: Android's last word may be from before the screen turned.
+        v.screenNavigationBar = { 48 }
+        v.keyboardShown()
+        assertEquals(48, v.systemBottom)
+        k.layoutView()
+        assertEquals("the grass reaches down over the bar", k.px(25) + 48, v.grassHeight.toFloat(), 1f)
+    }
+
+    @Test fun `back from a full-screen app with the keyboard open, it looks again once the switch has settled`() {
+        val v = keyboard().view
+        val wait = { ms: Long -> shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
+        // The keyboard comes up while the switch is still moving, and Android doesn't know of the bar yet.
+        v.screenNavigationBar = { 0 }
+        v.keyboardShown()
+        assertEquals(0, v.systemBottom)
+        v.screenNavigationBar = { 48 }
+        wait(450)
+        assertEquals("room for the bar once the switch is over", 48, v.systemBottom)
+        // Closed before the late look: nothing changes while it's away.
+        v.screenNavigationBar = { 0 }
+        v.barsUnder(navBar = 0)
+        v.keyboardShown()
+        v.screenNavigationBar = { 48 }
+        v.keyboardHidden()
+        wait(1500)
+        assertEquals(0, v.systemBottom)
+    }
+
     @Test fun `Android's own keyboard buttons take room only while shown`() {
         val v = keyboard().view
         v.barsUnder(navBar = 63, buttons = 140, buttonsShown = true)

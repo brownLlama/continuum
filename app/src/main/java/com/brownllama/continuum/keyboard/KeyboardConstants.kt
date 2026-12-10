@@ -75,6 +75,9 @@ internal const val MODE_SLIDE_DP = 10f
 internal val GERMAN = mapOf('a' to "ä", 'o' to "ö", 'u' to "ü", 's' to "ß")
 /** How long to keep holding (after the zoom or the hint popup is up) before the German letter is offered. */
 internal const val GERMAN_WAIT_MS = 700L
+/** After the keyboard opens, when to look at the bars under it again: switching back from a full-screen app, the
+ *  keyboard comes up while the switch is still moving, and Android's numbers may only be right once it has settled. */
+internal val BARS_SETTLE_MS = longArrayOf(400L, 1200L)
 /** How long a suggestion is held before it can be dragged to the trash can (a normal Android long press). */
 internal const val FORGET_HOLD_MS = 500L
 /** How near the bin (its middle) the dragged word has to be to go in when let go. */
