@@ -1,9 +1,12 @@
 package com.brownllama.continuum.fixes
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Insets
+import android.os.Looper
 import android.view.WindowInsets
+import android.widget.FrameLayout
 import androidx.preference.PreferenceManager
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.ANIMAL_FEET_ROWS
@@ -17,8 +20,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 import kotlin.math.roundToInt
 
 /** Pixel grass fills the space under the keys, from the bottom of the screen up. */
@@ -88,6 +95,29 @@ class SpaceBelowTest {
         k.layoutView()
         assertEquals("the keys stay where they always are", height, k.view.measuredHeight)
         assertEquals("the grass keeps its height", grass, k.view.grassHeight)
+    }
+
+    @Test fun `a keyboard view made again after the screen turns takes the navigation bar's room at once`() {
+        val k = keyboard()
+        val frames = { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200)) }
+        // A window that already knows its bars: Android tells a view added to it later nothing until they change.
+        val window = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val frame = FrameLayout(window)
+        window.setContentView(frame)
+        frames()
+        val nav = WindowInsets.Type.navigationBars()
+        val bar = WindowInsets.Builder()
+            .setInsets(nav, Insets.of(0, 0, 0, 63))
+            .setInsetsIgnoringVisibility(nav, Insets.of(0, 0, 0, 63))
+            .setVisible(nav, true)
+            .build()
+        ReflectionHelpers.setField(window.window.decorView.parent, "mLastWindowInsets", bar)
+        // After a turn (a landscape video, then a portrait app) the service is asked for a new view.
+        val fresh = k.ime.onCreateInputView() as KeyboardView
+        frame.addView(fresh)
+        assertEquals("room for the bar as soon as it's on screen", 63, fresh.systemBottom)
+        frames()
+        assertEquals("and it keeps it", 63, fresh.systemBottom)
     }
 
     @Test fun `Android's own keyboard buttons take room only while shown`() {

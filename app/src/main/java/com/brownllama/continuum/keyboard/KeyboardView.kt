@@ -163,7 +163,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Space between the keys and whatever system bar is under them (settings slider). */
     var bottomSpaceDp = Prefs.BOTTOM_SPACE_DEFAULT.toFloat()
         set(value) { if (field != value) { field = value; requestLayout(); invalidate() } }
-    /** Height in px of the system bars under the keyboard (the navigation bar even while hidden, see [onApplyWindowInsets]). */
+    /** Height in px of the system bars under the keyboard (the navigation bar even while hidden, see [takeSystemBars]). */
     internal var systemBottom = 0
     var layout = KeyLayout.QWERTZ
         set(value) { if (field != value) { field = value; relayout() } }
@@ -544,9 +544,14 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        takeSystemBars(insets)
+        return super.onApplyWindowInsets(insets)
+    }
+
+    /** Makes room under the keys for the system bars in [insets] (see [systemBottom]). */
+    private fun takeSystemBars(insets: WindowInsets) {
         val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // The navigation bar counts even while hidden: a full-screen app (a video) hides it, and a keyboard
-            // opened right after (from a notification) could keep that 0 until shown again, keys and grass low.
+            // The navigation bar counts even while a full-screen app (a video) hides it.
             // The caption bar (Android's keyboard buttons) counts only when shown, so hiding them gives the room back.
             max(
                 insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom,
@@ -559,7 +564,6 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             systemBottom = bottom
             requestLayout()
         }
-        return super.onApplyWindowInsets(insets)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -883,6 +887,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // Android makes a new keyboard view after the screen turns (a landscape video, then a portrait app) and
+        // sends it no insets until they change: it would sit on 0, keys and grass low. Take the window's own now.
+        rootWindowInsets?.let(::takeSystemBars)
         runCatching {
             ContextCompat.registerReceiver(
                 context, powerSaveReceiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
