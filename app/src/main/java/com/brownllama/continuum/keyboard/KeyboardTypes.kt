@@ -31,7 +31,10 @@ internal class Key(
     val value: Int = 0, val style: Style = Style.PLAIN, val face: RectF = rect,
     /** Row of a symbol page's key (0 top … 2 bottom), for its colour; -1 elsewhere (letters go by their layout row). */
     val row: Int = -1,
-)
+) {
+    /** Held ([KeyboardView.keyHoldMs]), it types its small character ([hint]) instead. */
+    val holdsHint get() = (kind == Kind.LETTER || kind == Kind.TEXT) && hint != null
+}
 
 // ---- touch ----------------------------------------------------------------------------
 

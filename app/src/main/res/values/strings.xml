@@ -35,8 +35,8 @@
     <string name="screen_gestures">Gestures</string>
     <string name="screen_guide">Guide</string>
     <string name="summary_size">Mini %1$d%% · Full %2$d%% · Bar %3$d%%</string>
-    <string name="summary_typing_on">Autocorrect on · Hold %1$d ms</string>
-    <string name="summary_typing_off">Autocorrect off · Hold %1$d ms</string>
+    <string name="summary_typing_on">Autocorrect on · Hold: zoom %1$d ms, keys %2$d ms</string>
+    <string name="summary_typing_off">Autocorrect off · Hold: zoom %1$d ms, keys %2$d ms</string>
     <string name="summary_gestures">← delete word · → space · ↓ numbers · ↑ full · ↗ enter · ↖ English/German</string>
     <string name="version_title">Version</string>
     <string name="update_title">Check for updates</string>
@@ -117,8 +117,10 @@
     <string name="pref_autocorrect">Autocorrect</string>
     <string name="pref_autocorrect_summary">Full keyboard only. Off: words are typed exactly and learned. Also the switch in the suggestion bar.</string>
     <string name="pref_autocaps">Auto-capitalisation</string>
-    <string name="pref_hold_ms">Press and hold (ms)</string>
-    <string name="pref_hold_ms_summary">How long to hold before a popup opens</string>
+    <string name="pref_hold_ms">Hold for the zoom (ms)</string>
+    <string name="pref_hold_ms_summary">How long to hold on the letter row before it zooms in; also for shift\'s menu and the space bar\'s keyboard switch</string>
+    <string name="pref_key_hold_ms">Hold for a key\'s small character (ms)</string>
+    <string name="pref_key_hold_ms_summary">How long to hold a key before its small number or symbol comes up; a shorter press types the key itself</string>
     <string name="cat_words">Words</string>
     <string name="cat_keys">Keys &amp; vibration</string>
     <string name="pref_vibrate">Vibrate on keys</string>
