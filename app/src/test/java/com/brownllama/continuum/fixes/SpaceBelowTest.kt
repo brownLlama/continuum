@@ -2,9 +2,12 @@ package com.brownllama.continuum.fixes
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Insets
+import android.view.WindowInsets
 import androidx.preference.PreferenceManager
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.ANIMAL_FEET_ROWS
+import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.animalFeet
 import com.brownllama.continuum.keyboard.drawGrass
 import com.brownllama.continuum.keyboard.grassBottom
@@ -48,6 +51,51 @@ class SpaceBelowTest {
         k.paintGrass()
         assertEquals("drawn across the whole width", 1080, v.grass.imageWidth)
         assertEquals(v.grassHeight, v.grass.imageHeight)
+    }
+
+    /** What Android tells the keyboard about the bars under it: the navigation bar and its own buttons, shown or hidden. */
+    private fun KeyboardView.barsUnder(navBar: Int, navShown: Boolean = true, buttons: Int = 0, buttonsShown: Boolean = false) {
+        val nav = WindowInsets.Type.navigationBars()
+        val cap = WindowInsets.Type.captionBar()
+        // Dispatched, as Android does: onApplyWindowInsets called directly calls itself again with old-style insets.
+        dispatchApplyWindowInsets(
+            WindowInsets.Builder()
+                .setInsetsIgnoringVisibility(nav, Insets.of(0, 0, 0, navBar))
+                .setInsets(nav, if (navShown) Insets.of(0, 0, 0, navBar) else Insets.NONE)
+                .setVisible(nav, navShown)
+                .setInsetsIgnoringVisibility(cap, Insets.of(0, 0, 0, buttons))
+                .setInsets(cap, if (buttonsShown) Insets.of(0, 0, 0, buttons) else Insets.NONE)
+                .setVisible(cap, buttonsShown)
+                .build(),
+        )
+    }
+
+    @Test fun `the grass reaches down over Android's navigation bar`() {
+        val k = keyboard()
+        k.view.barsUnder(navBar = 63)
+        k.layoutView()
+        assertEquals(k.px(25) + 63, k.view.grassHeight.toFloat(), 1f)
+    }
+
+    @Test fun `a full-screen app that hid the navigation bar doesn't lower the keys or the grass`() {
+        val k = keyboard()
+        k.view.barsUnder(navBar = 63)
+        k.layoutView()
+        val height = k.view.measuredHeight
+        val grass = k.view.grassHeight
+        // A video hid the bar, and the keyboard opens (from a message's notification) before it's back.
+        k.view.barsUnder(navBar = 63, navShown = false)
+        k.layoutView()
+        assertEquals("the keys stay where they always are", height, k.view.measuredHeight)
+        assertEquals("the grass keeps its height", grass, k.view.grassHeight)
+    }
+
+    @Test fun `Android's own keyboard buttons take room only while shown`() {
+        val v = keyboard().view
+        v.barsUnder(navBar = 63, buttons = 140, buttonsShown = true)
+        assertEquals(140, v.systemBottom)
+        v.barsUnder(navBar = 63, buttons = 140, buttonsShown = false)
+        assertEquals("hidden (the setting): only the navigation bar is left", 63, v.systemBottom)
     }
 
     @Test fun `a higher value is taller grass, and 0 is none`() {
