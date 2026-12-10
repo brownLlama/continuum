@@ -144,6 +144,26 @@ class SpaceBelowTest {
         assertEquals("the grass reaches down over the bar", k.px(25) + 48, v.grassHeight.toFloat(), 1f)
     }
 
+    @Test fun `back from a full-screen app with the keyboard open, it looks again once the switch has settled`() {
+        val v = keyboard().view
+        val wait = { ms: Long -> shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms)) }
+        // The keyboard comes up while the switch is still moving, and Android doesn't know of the bar yet.
+        v.screenNavigationBar = { 0 }
+        v.keyboardShown()
+        assertEquals(0, v.systemBottom)
+        v.screenNavigationBar = { 48 }
+        wait(450)
+        assertEquals("room for the bar once the switch is over", 48, v.systemBottom)
+        // Closed before the late look: nothing changes while it's away.
+        v.screenNavigationBar = { 0 }
+        v.barsUnder(navBar = 0)
+        v.keyboardShown()
+        v.screenNavigationBar = { 48 }
+        v.keyboardHidden()
+        wait(1500)
+        assertEquals(0, v.systemBottom)
+    }
+
     @Test fun `Android's own keyboard buttons take room only while shown`() {
         val v = keyboard().view
         v.barsUnder(navBar = 63, buttons = 140, buttonsShown = true)

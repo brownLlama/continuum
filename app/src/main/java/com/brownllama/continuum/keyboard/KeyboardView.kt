@@ -220,6 +220,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     fun keyboardShown() {
         // Each time, as Android does for its own buttons under the keyboard: what the window last said may be stale.
         takeSystemBars(rootWindowInsets)
+        // And again once a switch from a full-screen app (the keyboard was already open there) has settled.
+        timer.removeCallbacks(recheckBars)
+        BARS_SETTLE_MS.forEach { timer.postDelayed(recheckBars, it) }
         meadow.regrow()
         // Opened again one-handed: a new forest beside it.
         if (dock != Dock.NONE) forest.reseed()
@@ -228,6 +231,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     }
 
     fun keyboardHidden() {
+        timer.removeCallbacks(recheckBars)
         setCursorMode(false)
         endAnimal(cancel = true)
     }
@@ -574,6 +578,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             requestLayout()
         }
     }
+
+    private val recheckBars = Runnable { takeSystemBars(rootWindowInsets) }
 
     /** The navigation bar at the bottom of the screen as Android counts it now, shown or not; 0 if it can't say. A seam for tests. */
     internal var screenNavigationBar: () -> Int = {
