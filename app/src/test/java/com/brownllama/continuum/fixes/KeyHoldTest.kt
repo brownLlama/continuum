@@ -58,8 +58,10 @@ class KeyHoldTest {
 
     @Test fun `held long enough, a key types its small character`() {
         val k = keyboard()
-        val hint = k.hintOf("q")
-        k.press("q", k.view.keyHoldMs + 50)
+        // A symbol, not a top-row digit: digits go as key presses, which this test's text field doesn't get.
+        val hint = k.hintOf("g")
+        assertEquals("&", hint)
+        k.press("g", k.view.keyHoldMs + 50)
         assertEquals(hint, k.text.trim())
     }
 
