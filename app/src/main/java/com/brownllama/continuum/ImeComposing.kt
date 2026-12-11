@@ -4,6 +4,7 @@ package com.brownllama.continuum
 import android.os.SystemClock
 import com.brownllama.continuum.keyboard.Emoji
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
+import com.brownllama.continuum.prediction.Candidate
 import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
@@ -111,7 +112,10 @@ internal fun ContinuumIME.autocorrectPick(r: DecodeResult?, literalText: String,
     // The end of a joined word ("zazzy'" + "s") is typed as is.
     if (exactField && queryEditor == null) return literalText
     if (!autocorrect || r == null || wordGlue != null || afterNumber != null || taps.any { it.exact >= 0 }) return literalText
-    val best = r.words.firstOrNull() ?: return literalText
+    val best = r.words.firstOrNull()
+    // The last letter left out ("tomorro"): the word one letter longer, when it clearly beats every reading of the taps.
+    finishedWord(r, best)?.let { return applyCase(it.display) }
+    if (best == null) return literalText
     if (best.key == r.literal) {
         // The same letters with an apostrophe, hyphen or space.
         val typedIsWord = r.literalIsWord &&
@@ -120,18 +124,36 @@ internal fun ContinuumIME.autocorrectPick(r: DecodeResult?, literalText: String,
         return if (!typedIsWord && respelled) words.first() else literalText
     }
     if (r.literalIsWord && best.score - r.literalScore < KEEP_REAL_WORD_MARGIN) return literalText
-    if (taps.size == 1) return literalText
+    // One tap: a letter that is a word ("a", "I") stays; one that isn't ("u" for "I") is corrected when that is clear.
+    if (taps.size == 1 && (r.literalIsWord || best.score - r.literalScore < KEEP_REAL_WORD_MARGIN)) return literalText
     return words.first()
 }
 
-/** Commits [choice], or the default suggestion, in place of the composing text, and learns it. */
-internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false) {
+/** Full mode: the word one letter longer than the taps that space commits for a non-word, or null (see [FINISH_MARGIN]). */
+internal fun ContinuumIME.finishedWord(r: DecodeResult, best: Candidate?): Candidate? {
+    if (r.literalIsWord || taps.size < FINISH_MIN_TAPS) return null
+    val c = r.completions.firstOrNull { it.key.length == taps.size + 1 } ?: return null
+    if (c.tentative || ' ' in c.display) return null
+    if (best != null && c.score < best.score + FINISH_MARGIN) return null
+    return c.takeIf { it.score - r.literalScore >= KEEP_REAL_WORD_MARGIN }
+}
+
+/**
+ * Commits [choice], or the default suggestion, in place of the composing text, and learns it; [spaceTap] is the space
+ * that ended it if that landed right under the letters.
+ */
+internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false, spaceTap: Tap? = null) {
     val ic = editor() ?: return
-    val text = if (keepShown && composingText.isNotEmpty()) composingText
+    var text = if (keepShown && composingText.isNotEmpty()) composingText
         else choice ?: slots.getOrNull(defaultSlot)?.takeIf { it.isNotEmpty() }
             ?: applyCase(result?.literal ?: "")
     if (keepShown) { if (!plainWord) ic.finishComposingText() } else commitShownWord(ic, text + if (spaced) " " else "")
     plainWord = false
+    // The word before, read again now that this one is known: fixed, or joined with it into one.
+    val before = previousCommit
+    previousCommit = null
+    afterFix = null
+    if (before != null && !keepShown) fixBefore(ic, before, text, spaced, choice)?.let { text = it }
     // A joined word replaces what was learned for its first part: "zazzy" + "'s" → "zazzy's".
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {
@@ -170,7 +192,10 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
         pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
     }
     deletedTaps.clear()
-    lastCommit = LastCommit(text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before)
+    lastCommit = LastCommit(
+        text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
+        picked = choice != null, spaceTap = spaceTap,
+    )
     wordGlue = null
     taps.clear()
     result = null
@@ -311,8 +336,10 @@ internal fun ContinuumIME.showPredictions() {
         return
     }
     predictionsShown = true
+    // A fix of the words before (see fixBefore) is offered back first, while it stands.
+    val undo = standingFix()?.label
     // Lowercase unless shift is on, like typed words (see applyCase).
-    val words = d.predict(prevWord, sentenceStart = shift != Shift.OFF, limit = MAX_SUGGESTIONS, prev2 = prevWord2).map {
+    val words = listOfNotNull(undo) + d.predict(prevWord, sentenceStart = shift != Shift.OFF, limit = MAX_SUGGESTIONS, prev2 = prevWord2).map {
         val plain = plainCase(it)
         when (shift) {
             Shift.OFF -> plain
@@ -325,19 +352,19 @@ internal fun ContinuumIME.showPredictions() {
     v.setSuggestions(slots, -1)
 }
 
-/** Applies the shift state of the taps to a suggestion. */
-internal fun ContinuumIME.applyCase(word: String): String {
-    if (word.isEmpty() || taps.isEmpty()) return word
+/** Applies the shift state of [with] (the word being typed's taps) to a suggestion. */
+internal fun ContinuumIME.applyCase(word: String, with: List<Tap> = taps): String {
+    if (word.isEmpty() || with.isEmpty()) return word
     val plain = plainCase(word)
-    if (taps.size > 1 && taps.all { it.upper }) return plain.uppercase(Locale.ROOT)
-    if (plain.count { it.isLetter() } == taps.size) {
+    if (with.size > 1 && with.all { it.upper }) return plain.uppercase(Locale.ROOT)
+    if (plain.count { it.isLetter() } == with.size) {
         var t = 0
         return String(CharArray(plain.length) { i ->
             val ch = plain[i]
-            if (ch.isLetter() && taps[t++].upper) ch.uppercaseChar() else ch
+            if (ch.isLetter() && with[t++].upper) ch.uppercaseChar() else ch
         })
     }
-    return if (taps[0].upper) plain.replaceFirstChar { it.uppercaseChar() } else plain
+    return if (with[0].upper) plain.replaceFirstChar { it.uppercaseChar() } else plain
 }
 
 /** How a word is spelled when shift wasn't pressed. */

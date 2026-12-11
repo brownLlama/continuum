@@ -177,6 +177,44 @@ class UserModel(
         if (blocked.remove(display.lowercase())) dirty++
     }
 
+    /**
+     * Runs [block] as if the last [learn] of [key] after [prev] (and [prev2]) hadn't happened, then puts every count
+     * back exactly as it was: a word just typed mustn't vouch for itself when it is read again ([Decoder.recheck]).
+     */
+    fun <T> without(prev: String?, key: String, prev2: String?, block: () -> T): T {
+        loading.await()
+        val word = words[key]
+        val used = lastUsed[key]
+        val total = wordTotal
+        val pairs = prev?.let { bigrams[it] }
+        val pair = pairs?.get(key)
+        val pairTotal = prev?.let { pairTotals[it] }
+        val t = if (prev != null && prev2 != null) tripleKey(prev2, prev) else null
+        val triples = t?.let { trigrams[it] }
+        val triple = triples?.get(key)
+        val tripleTotal = t?.let { tripleTotals[it] }
+        val wasDirty = dirty
+        unlearn(prev, key, prev2)
+        try {
+            return block()
+        } finally {
+            if (word != null) words[key] = word
+            if (used != null) lastUsed[key] = used
+            wordTotal = total
+            if (prev != null && pairs != null && pair != null) {
+                bigrams[prev] = pairs
+                pairs[key] = pair
+                if (pairTotal != null) pairTotals[prev] = pairTotal
+            }
+            if (t != null && triples != null && triple != null) {
+                trigrams[t] = triples
+                triples[key] = triple
+                if (tripleTotal != null) tripleTotals[t] = tripleTotal
+            }
+            dirty = wasDirty
+        }
+    }
+
     /** Undoes one [learn] (e.g. a wrong autocorrection the user went back to fix), with the same words before. */
     fun unlearn(prev: String?, key: String, prev2: String? = null) {
         loading.await()

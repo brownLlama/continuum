@@ -171,6 +171,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var predictionsShown = false
 
     internal var lastCommit: LastCommit? = null
+    /** The word before the one being typed, kept when this one started, to be read again once it is known ([fixBefore]). */
+    internal var previousCommit: LastCommit? = null
+    /** The last fix of a word before ([fixBefore]), which the bar offers to undo while it stands. */
+    internal var afterFix: AfterFix? = null
 
     internal var lastExpansion: Expansion? = null
 
@@ -370,6 +374,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         plainWord = false
         result = null
         lastCommit = null
+        previousCommit = null
+        afterFix = null
         lastExpansion = null
         autoSpace = false
         prevWord = null
@@ -509,7 +515,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onDeleteWord() = handleDeleteWord()
 
     /** Commits the word being typed, or types a space; a second space after a word makes a full stop. */
-    override fun onSpace() = handleSpace()
+    override fun onSpace(tap: Tap?) = handleSpace(tap)
 
     /** Runs the field's action (search, send, go…) if it has one, otherwise types a newline. */
     override fun onEnter() = handleEnter()

@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.Toast
 import androidx.core.content.edit
+import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Mode
@@ -34,6 +35,8 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
     }
     deletedSlots = null
     if (taps.isEmpty()) {
+        // The word just finished is read again once this one is (see fixBefore).
+        previousCommit = lastCommit?.takeIf { it.spaced }
         lastCommit = null
         plainWord = false
         wordStart = if (selStart == selEnd) selEnd else -1
@@ -207,12 +210,14 @@ internal fun ContinuumIME.handleDeleteWord() {
 }
 
 /** Space: commits the word being typed, with a space (after a space, may make it a full stop). */
-internal fun ContinuumIME.handleSpace() {
+internal fun ContinuumIME.handleSpace(tap: Tap? = null) {
     val ic = editor() ?: return
     lastExpansion = null
     pendingGlue = null
     if (taps.isNotEmpty()) {
-        commitWord(spaced = true, choice = null)
+        // A space tapped right under the letters may have been meant for one ("nu ber" for "number", see fixBefore).
+        val slip = tap?.takeIf { tapMode == Mode.FULL && it.y < KeyLayout.SPACE_TOP + SPACE_SLIP_BAND }
+        commitWord(spaced = true, choice = null, spaceTap = slip)
         return
     }
     // A space right after "word " makes it "word. " (not in passwords, emails or numbers).
@@ -297,6 +302,8 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
     if (word.isEmpty()) return
     val ic = editor() ?: return
     lastExpansion = null
+    // The undo of a fix made after the fact ("↶ us"): the words go back to how they were typed.
+    if (taps.isEmpty() && word == afterFix?.label && undoAfterFix()) return
     val replaced = if (replacePeriod) ". " else " "
     if (punctuationBar && taps.isEmpty() && ic.getTextBeforeCursor(2, 0)?.toString()?.endsWith(replaced) == true) {
         // Swap the double-space "." for the picked punctuation: "word. " → "word? ".

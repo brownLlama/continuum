@@ -20,6 +20,10 @@ internal class LastCommit(
     val learned: String, val glue: Glue?, val sentenceStart: Boolean,
     /** The word before [prevBefore] (see [ContinuumIME.prevWord2]). */
     val prev2Before: String? = null,
+    /** Picked from the bar, not typed: not read again once the next word is known ([ContinuumIME.fixBefore]). */
+    val picked: Boolean = false,
+    /** The space tapped after it when that landed right under the letters: it may have been meant for one. */
+    val spaceTap: Tap? = null,
 )
 
 /** A word that ended in an apostrophe or hyphen right before the cursor ("zazzy'"). */

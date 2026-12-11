@@ -16,6 +16,19 @@ internal const val FREQUENT_EMOJI = 32
 internal const val DOUBLE_TAP_MS = 350L
 /** Full-mode autocorrect keeps a real typed word unless a correction scores this much better (log). */
 internal const val KEEP_REAL_WORD_MARGIN = 5f
+/** A word one letter longer than the taps is committed only if it beats the best word of their length by this (log). */
+internal const val FINISH_MARGIN = 0f
+/** ...and only for words of this many taps or more ("becaus", not "th"). */
+internal const val FINISH_MIN_TAPS = 3
+/** The word before is rewritten once the next is known only if another reading fits this much better (log). */
+internal const val AFTER_FIX_MARGIN = 5f
+/** A space tapped this close under the letters (in rows) may have been meant for a letter ("nu ber" for "number"). */
+internal const val SPACE_SLIP_BAND = 0.4f
+/** Two pieces are joined into one word only if it reads this much better than the two (log), and has this many letters. */
+internal const val JOIN_MARGIN = 3f
+internal const val JOIN_MIN_LETTERS = 3
+/** Marks the bar's undo of a fix made after the fact ("↶ us"). */
+internal const val UNDO_MARK = "↶ "
 internal const val STALE_UPDATE_MS = 300L
 /** How long the cursor must rest before the bar's predictions are redone for its new place. */
 internal const val FOLLOW_CURSOR_MS = 150L
