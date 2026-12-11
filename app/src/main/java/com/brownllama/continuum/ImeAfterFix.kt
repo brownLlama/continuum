@@ -1,0 +1,133 @@
+// Fixing the word before once the next one is known: a better reading of it ("us closed" → "is closed"), or a space
+// tapped for a letter between the two ("nu ber" → "number"). The bar then offers the words as typed back.
+package com.brownllama.continuum
+
+import android.view.inputmethod.InputConnection
+import com.brownllama.continuum.prediction.Decoder
+import com.brownllama.continuum.prediction.Dictionary
+import com.brownllama.continuum.prediction.Mode
+
+/** A fix made after the fact: [typed] became [fixed] right before the cursor; the bar shows [label] to undo it. */
+internal class AfterFix(
+    val typed: String, val fixed: String, val label: String,
+    /** The words before the fix and whether a sentence started there, to learn [typed]'s words back on undo. */
+    val prev: String?, val prev2: String?, val sentenceStart: Boolean,
+)
+
+/**
+ * [text] was just committed after [prev], with [spaced] a space after it and [choice] if it was picked from the bar.
+ * Fixes the word before if [text] shows it was misread; returns the one word both became if they were joined, else null.
+ */
+internal fun ContinuumIME.fixBefore(ic: InputConnection, prev: LastCommit, text: String, spaced: Boolean, choice: String?): String? {
+    if (exactField || queryEditor != null || !predict || wordGlue != null || afterNumber != null) return null
+    if (prev.picked || prev.glue != null || ' ' in prev.text || prev.taps.isEmpty() || prev.taps.any { it.exact >= 0 }) return null
+    if (prev.mode == Mode.FULL && !autocorrect) return null
+    val after = if (spaced) " " else ""
+    joinSlip(ic, prev, text, after, choice)?.let { return it }
+    recheckBefore(ic, prev, text, after)
+    return null
+}
+
+/**
+ * Runs [block] as if [prev]'s word hadn't been typed yet: its own count, word pair and place in the conversation, all
+ * learned a moment ago, mustn't vouch for it when it is read again. Everything is as before afterwards.
+ */
+private fun <T> ContinuumIME.asIfUntyped(prev: LastCommit, block: () -> T): T {
+    val d = decoder
+    val run = { if (d != null) d.withoutConversation(block) else block() }
+    val key = Dictionary.keyOf(prev.learned)
+    if (!learning || key == null) return run()
+    return user.without(pairPrev(prev.prevBefore, prev.sentenceStart), key, prev.prevBefore?.let { prev.prev2Before }, run)
+}
+
+/** A space tapped for a letter between [prev] and [text]: the two as one word, if that reads much better (see [JOIN_MARGIN]). */
+private fun ContinuumIME.joinSlip(ic: InputConnection, prev: LastCommit, text: String, after: String, choice: String?): String? {
+    val space = prev.spaceTap ?: return null
+    val d = decoder ?: return null
+    if (choice != null || prev.mode != Mode.FULL || tapMode != Mode.FULL || taps.any { it.exact >= 0 }) return null
+    val firstKey = Dictionary.keyOf(prev.text) ?: return null
+    val secondKey = Dictionary.keyOf(text) ?: return null
+    val start = prev.sentenceStart && prev.prevBefore == null
+    val joined = prev.taps + space + taps
+    val one = asIfUntyped(prev) {
+        val first = d.decode(prev.taps, prev.mode, layout, prev.prevBefore, start = start, prev2 = prev.prev2Before)
+        val second = d.decode(taps, tapMode, layout, firstKey, prev2 = prev.prevBefore)
+        val apart = (Decoder.scoreOf(first, firstKey) ?: return@asIfUntyped null) + (Decoder.scoreOf(second, secondKey) ?: return@asIfUntyped null)
+        val r = d.decode(joined, Mode.FULL, layout, prev.prevBefore, splits = false, start = start, prev2 = prev.prev2Before)
+        r.words.firstOrNull()?.takeIf {
+            !it.tentative && ' ' !in it.display && it.key.length >= JOIN_MIN_LETTERS && it.score - apart >= JOIN_MARGIN
+        }
+    } ?: return null
+    val word = applyCase(one.display, joined)
+    val typed = prev.text + " " + text + after
+    if (!replaceBefore(ic, typed, word + after)) return null
+    // The first piece was learned on its own: the joined word is learned in its place (by commitWord).
+    if (learning) unlearn(pairPrev(prev.prevBefore, prev.sentenceStart), prev.learned, prev.prevBefore?.let { prev.prev2Before })
+    prevWord = prev.prevBefore
+    prevWord2 = prev.prev2Before
+    wordSentenceStart = prev.sentenceStart
+    taps.clear()
+    taps.addAll(joined)
+    pendingTouch = null
+    pendingWord = null
+    afterFix = AfterFix(typed, word + after, UNDO_MARK + prev.text + " " + text, prev.prevBefore, prev.prev2Before, prev.sentenceStart)
+    return word
+}
+
+/** The word before [text] ([prev]), read again with [text] after it; rewritten if another reading fits much better. */
+private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, text: String, after: String) {
+    val d = decoder ?: return
+    val committed = Dictionary.keyOf(prev.text) ?: return
+    val next = Dictionary.keyOf(text) ?: return
+    val start = prev.sentenceStart && prev.prevBefore == null
+    val c = asIfUntyped(prev) {
+        d.recheck(prev.taps, prev.mode, layout, prev.prevBefore, start, prev.prev2Before, committed, next, AFTER_FIX_MARGIN)
+    } ?: return
+    val word = applyCase(c.display, prev.taps)
+    val typed = prev.text + " " + text + after
+    val fixed = word + " " + text + after
+    if (!replaceBefore(ic, typed, fixed)) return
+    // It was learned as typed: now as fixed, and [text] is learned after it (by commitWord).
+    if (learning) unlearn(pairPrev(prev.prevBefore, prev.sentenceStart), prev.learned, prev.prevBefore?.let { prev.prev2Before })
+    prevWord = prev.prevBefore
+    prevWord2 = prev.prev2Before
+    learn(word, prev.sentenceStart)
+    pendingTouch = null
+    afterFix = AfterFix(typed, fixed, UNDO_MARK + prev.text, prev.prevBefore, prev.prev2Before, prev.sentenceStart)
+}
+
+/** Replaces [typed], right before the cursor, with [fixed]; false if the text there isn't [typed]. */
+private fun replaceBefore(ic: InputConnection, typed: String, fixed: String): Boolean {
+    if (ic.getTextBeforeCursor(typed.length, 0)?.toString() != typed) return false
+    ic.beginBatchEdit()
+    ic.deleteSurroundingText(typed.length, 0)
+    ic.commitText(fixed, 1)
+    ic.endBatchEdit()
+    return true
+}
+
+/** The last fix, if the text it made is still right before the cursor (else it can no longer be undone). */
+internal fun ContinuumIME.standingFix(): AfterFix? {
+    val f = afterFix ?: return null
+    if (editor()?.getTextBeforeCursor(f.fixed.length, 0)?.toString() == f.fixed) return f
+    afterFix = null
+    return null
+}
+
+/** The bar's undo was tapped: the words go back to how they were typed, and are learned that way. */
+internal fun ContinuumIME.undoAfterFix(): Boolean {
+    val f = standingFix() ?: return false
+    val ic = editor() ?: return false
+    afterFix = null
+    if (!replaceBefore(ic, f.fixed, f.typed)) return false
+    if (learning) unlearn(pairPrev(f.prev, f.sentenceStart), f.fixed.trim(), f.prev?.let { f.prev2 })
+    prevWord = f.prev
+    prevWord2 = f.prev2
+    learn(f.typed.trim(), f.sentenceStart, picked = true)
+    lastCommit = null
+    previousCommit = null
+    autoSpace = f.typed.endsWith(' ')
+    updateAutoShift()
+    showPredictions()
+    return true
+}

@@ -164,8 +164,8 @@ internal fun KeyboardView.bottomRow(w: Float, y: Float, first: Kind, firstLabel:
     val y1 = y + fullRowH
     keys += Key(first, RectF(0f, y, 1.5f * kw, y1), firstLabel)
     keys += Key(Kind.TEXT, RectF(1.5f * kw, y, 2.5f * kw, y1), if (emailField) "@" else ",", Layouts.EMOJI_SLOT)
-    keys += Key(Kind.SPACE, RectF(2.5f * kw, y, 7.5f * kw, y1))
-    keys += Key(Kind.TEXT, RectF(7.5f * kw, y, 8.5f * kw, y1), ".", PERIOD_ALTS)
+    keys += Key(Kind.SPACE, RectF(KeyLayout.SPACE_LEFT * kw, y, KeyLayout.SPACE_RIGHT * kw, y1))
+    keys += Key(Kind.TEXT, RectF(KeyLayout.SPACE_RIGHT * kw, y, 8.5f * kw, y1), ".", PERIOD_ALTS)
     keys += Key(Kind.ENTER, RectF(8.5f * kw, y, w, y1))
 }
 

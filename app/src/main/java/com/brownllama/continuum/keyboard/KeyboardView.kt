@@ -78,8 +78,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onSelectionAction(cut: Boolean)
         /** Selecting is over: moves are plain cursor moves again. */
         fun onSelectionEnd(collapse: Boolean)
-        /** Space key or swipe right. */
-        fun onSpace()
+        /** Space key (with where it was tapped, in full mode's key units, see [Tap]) or swipe right (no [tap]). */
+        fun onSpace(tap: Tap? = null)
         /** Enter key or swipe up and right. */
         fun onEnter()
         /** Swipe up and left (a wide sector, see [gesture]): switch between English and German. */

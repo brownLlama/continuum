@@ -43,6 +43,11 @@ class KeyLayout(val id: String, val top: String, val mid: String, val bot: Strin
         const val MINI_ROW_TOP = 0.26f
         const val MINI_ROW_STEP = 0.18f
 
+        /** Full mode's space bar in key units: its left and right edges, and its top (the bottom of the letter rows). */
+        const val SPACE_LEFT = 2.5f
+        const val SPACE_RIGHT = 7.5f
+        const val SPACE_TOP = 3f
+
         // Long-press characters shown on the full keyboard's keys.
         private const val TOP_HINTS = "1234567890"
         private const val MID_HINTS = "@#€_&*()-"

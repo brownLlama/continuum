@@ -2,6 +2,7 @@
 package com.brownllama.continuum.keyboard
 
 import com.brownllama.continuum.keyboard.KeyboardView.Panel
+import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 
 /** Between the letters and the number and symbol keys. */
@@ -43,7 +44,7 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
             }
         }
         Kind.BACKSPACE -> {} // handled on touch down, with auto-repeat
-        Kind.SPACE -> listener.onSpace()
+        Kind.SPACE -> listener.onSpace(if (mode == Mode.FULL) Tap(p.downX / (kbWidth / 10f), (p.downY - barH) / fullRowH) else null)
         Kind.ENTER -> listener.onEnter()
         Kind.SYMBOLS -> showPanel(Panel.SYMBOLS)
         Kind.MORE -> showPanel(if (panel == Panel.SYMBOLS) Panel.SYMBOLS2 else Panel.SYMBOLS)

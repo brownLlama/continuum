@@ -188,7 +188,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val fixes = if (n < MIN_CORRECTION_TAPS || taps.any { it.exact >= 0 }) emptyList() else {
             val gate = maxOf(top.firstOrNull()?.score ?: MISS, unfinished) - CORRECTION_WINDOW
             val typos = corrections(table, n, userPrev, gate, boosted.mapTo(HashSet()) { it.key }, ctx, minOf(limit, MAX_CORRECTIONS))
-            val pairs = if (splits) twoWords(table, n, gate, ctx) else emptyList()
+            val pairs = if (splits) twoWords(table, n, gate, ctx, taps.takeIf { mode == Mode.FULL }) else emptyList()
             if (pairs.isEmpty()) typos else (typos + pairs).sortedByDescending { it.score }
         }
         // A correction becomes the default only when it clearly beats the best exact match.
@@ -203,6 +203,38 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             top, boostedComp.take(limit), literal, literalIsWord, literalSpatial + literalLm, fixes,
         )
     }
+
+    /**
+     * The word [committed], typed with [taps] after [prev] and [prev2], seen again now that [next] follows it: a reading
+     * of the taps that fits much better before [next] (by [margin]), or null.
+     */
+    fun recheck(
+        taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
+        committed: String, next: String, margin: Float,
+    ): Candidate? {
+        val nextIdx = dict.indexOf(next)
+        // Only a real word is rechecked (a word autocorrect left as typed was kept for a reason), and not a pair the user writes.
+        val known = dict.indexOf(committed).let { it >= 0 && !dict.isMisspelling(it) } || user.count(committed) > 0
+        if (nextIdx < 0 || !known || user.bigramCount(committed, next) > 0) return null
+        val r = decode(taps, mode, layout, prev, start = start, prev2 = prev2)
+        val mine = scoreOf(r, committed) ?: return null
+        var best: Candidate? = null
+        var bestTotal = mine + follow(committed, prev, nextIdx) + margin
+        for (c in r.words + r.corrections) {
+            if (c.key == committed || c.tentative || ' ' in c.display) continue
+            val total = c.score + follow(c.key, prev, nextIdx)
+            if (total >= bestTotal) {
+                best = c
+                bestTotal = total
+            }
+        }
+        return best
+    }
+
+    /** How well entry [nextIdx] follows [key] (with [prev] before it): the next-word models and the user's own pairs. */
+    private fun follow(key: String, prev: String?, nextIdx: Int): Float =
+        (dict.context(key, false, CONTEXT_WEIGHT, prev)?.of(nextIdx) ?: 0f) +
+            BIGRAM_WEIGHT * ln(1f + user.bigramCount(key, dict.key(nextIdx)))
 
     /** Words within [MAX_EDITS] edits of the taps (see [edited]) that score at least [gate], best first. */
     private fun corrections(
@@ -276,30 +308,49 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return out.take(limit)
     }
 
-    /** Two words typed without the space between them ("thankyou", "inthe"), scoring at least [gate]. */
-    private fun twoWords(table: Array<FloatArray>, n: Int, gate: Float, ctx: NextContext): List<Candidate> {
+    /**
+     * Two words typed without the space between them ("thankyou", "inthe"), scoring at least [gate]; with full mode's
+     * [taps], also two words with a letter tapped for that space, low over the space bar ("thebdog").
+     */
+    private fun twoWords(table: Array<FloatArray>, n: Int, gate: Float, ctx: NextContext, taps: List<Tap>?): List<Candidate> {
         if (n < 2 * MIN_SPLIT_PART) return emptyList()
         val anyBlocked = user.anyBlocked
         val out = ArrayList<Candidate>()
-        for (k in MIN_SPLIT_PART..n - MIN_SPLIT_PART) {
-            // The other word can at best be the most common one, tapped perfectly.
-            val a = bestPart(table, 0, k, gate + SPLIT_COST - dict.maxLogFreq, anyBlocked)
-            if (a < 0) continue
-            val aScore = partScore
-            val b = bestPart(table, k, n - k, gate + SPLIT_COST - aScore, anyBlocked)
-            if (b < 0) continue
-            var score = aScore + partScore - SPLIT_COST
-            val aKey = dict.key(a)
-            val bKey = dict.key(b)
-            score += BIGRAM_WEIGHT * ln(1f + user.bigramCount(aKey, bKey))
-            // How likely the first word is after the previous one, and the second after the first.
-            score += ctx.of(a) + CONTEXT_WEIGHT * dict.nextBonus(a, b)
-            val display = dict.display(a) + " " + dict.display(b)
-            if (score < gate || anyBlocked && user.isBlocked(display)) continue
-            out += Candidate(aKey + bKey, display, score, edited = true)
+        for (k in MIN_SPLIT_PART..n - MIN_SPLIT_PART) pair(table, k, k, n, SPLIT_COST, gate, ctx, anyBlocked)?.let { out += it }
+        if (taps != null) for (k in MIN_SPLIT_PART until n - MIN_SPLIT_PART) {
+            val cost = spaceSlipCost(taps[k]) ?: continue
+            pair(table, k, k + 1, n, SPLIT_COST + cost, gate, ctx, anyBlocked)?.let { out += it }
         }
         out.sortByDescending { it.score }
         return out.take(MAX_SPLITS)
+    }
+
+    /** The best two words for taps 0 until [end1] and [start2] until [n], at [cost], if they score at least [gate]. */
+    private fun pair(
+        table: Array<FloatArray>, end1: Int, start2: Int, n: Int, cost: Float, gate: Float, ctx: NextContext, anyBlocked: Boolean,
+    ): Candidate? {
+        // The other word can at best be the most common one, tapped perfectly.
+        val a = bestPart(table, 0, end1, gate + cost - dict.maxLogFreq, anyBlocked)
+        if (a < 0) return null
+        val aScore = partScore
+        val b = bestPart(table, start2, n - start2, gate + cost - aScore, anyBlocked)
+        if (b < 0) return null
+        var score = aScore + partScore - cost
+        val aKey = dict.key(a)
+        val bKey = dict.key(b)
+        score += BIGRAM_WEIGHT * ln(1f + user.bigramCount(aKey, bKey))
+        // How likely the first word is after the previous one, and the second after the first.
+        score += ctx.of(a) + CONTEXT_WEIGHT * dict.nextBonus(a, b)
+        val display = dict.display(a) + " " + dict.display(b)
+        if (score < gate || anyBlocked && user.isBlocked(display)) return null
+        return Candidate(aKey + bKey, display, score, edited = true)
+    }
+
+    /** What [tap] costs read as the space bar, if it landed low over it (full mode key units); null if it can't have been. */
+    private fun spaceSlipCost(tap: Tap): Float? {
+        if (tap.exact >= 0 || tap.y < SPACE_SLIP_LOW || tap.x <= KeyLayout.SPACE_LEFT || tap.x >= KeyLayout.SPACE_RIGHT) return null
+        val d = (KeyLayout.SPACE_TOP - tap.y) / FULL_SIGMA_Y
+        return SPACE_SLIP_COST + d * d / 2
     }
 
     /** Score of the word [bestPart] last returned. */
@@ -570,9 +621,19 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return best
     }
 
-    /** What the user's history adds to a word scored from log-frequency [freq]. */
     /** The current conversation's words ([recent]; set by the IME for the app being typed in). */
     var recent: ConversationMemory.Recent? = null
+
+    /** Runs [block] without [recent]: a word just typed is part of the conversation, and mustn't vouch for itself. */
+    fun <T> withoutConversation(block: () -> T): T {
+        val r = recent
+        recent = null
+        try {
+            return block()
+        } finally {
+            recent = r
+        }
+    }
 
     /** The lift for [key] from being used in this conversation (none for short words). */
     private fun recentBoost(key: String, freq: Float): Float {
@@ -665,6 +726,10 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     }
 
     companion object {
+        /** The score [r] gives the word with this [key] (a candidate's, or the literal's), or null if it has none. */
+        fun scoreOf(r: DecodeResult, key: String): Float? =
+            (r.words + r.completions + r.corrections).firstOrNull { it.key == key }?.score ?: r.literalScore.takeIf { key == r.literal }
+
         private const val MISS = Float.NEGATIVE_INFINITY
 
         /** The spread of taps around a key's centre, across and (full mode) down; see [TouchModel]. */
@@ -703,9 +768,9 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         private const val USER_COMPLETION_PENALTY = -0.8f
         private const val USER_COMPLETION_PER_LETTER = 0.1f
 
-        /** Typo costs (log scale), in the proportions of AOSP LatinIME's. */
+        /** Typo costs (log scale), in the proportions of AOSP LatinIME's; a left-out letter cheaper (TypingBenchmarkTest). */
         private const val SUBSTITUTION_COST = 3.3f
-        private const val OMISSION_COST = 4.0f
+        private const val OMISSION_COST = 3.0f
         private const val DOUBLE_OMISSION_COST = 3.0f
         private const val TRANSPOSITION_COST = 4.8f
         private const val INSERTION_COST = 6.2f
@@ -731,6 +796,9 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         private const val MIN_SPLIT_PART = 1
         private const val MAX_SPLITS = 2
         private const val SPLIT_MARGIN = 2.5f
+        /** A letter tapped for the space: only a tap this low in the bottom row (key units), at this extra cost. */
+        private const val SPACE_SLIP_LOW = 2.55f
+        private const val SPACE_SLIP_COST = 2.0f
         /** Halves of contractions that word lists count as words; never one of two split words. */
         private val FRAGMENTS = setOf(
             "ll", "re", "ve", "don", "didn", "doesn", "isn", "wasn", "aren", "couldn", "wouldn", "shouldn",
