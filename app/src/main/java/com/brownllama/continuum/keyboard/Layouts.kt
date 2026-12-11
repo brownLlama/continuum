@@ -51,6 +51,7 @@ class KeyLayout(val id: String, val top: String, val mid: String, val bot: Strin
         val QWERTZ = KeyLayout("qwertz", "qwertzuiop", "asdfghjkl", "yxcvbnm")
         val QWERTY = KeyLayout("qwerty", "qwertyuiop", "asdfghjkl", "zxcvbnm")
 
+        /** The layout saved as [id] (QWERTZ if unknown). */
         fun named(id: String?): KeyLayout = if (id == "qwerty") QWERTY else QWERTZ
     }
 }

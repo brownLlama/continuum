@@ -161,6 +161,7 @@ private fun KeyboardView.drawJar(c: Canvas, cx: Float, top: Float, cut: Boolean,
     val u = spritePx
     val left = cx - JAR_W * u / 2f
     val accent = if (cut) CUT_ICON else COPY_ICON
+    // Fills with [argb] at [a], faded by the jar's [alpha].
     fun fillColor(argb: Int, a: Int = 255) { fill.color = ColorUtils.setAlphaComponent(argb, (a * alpha / 255).coerceIn(0, 255)) }
     // The glass: a tint of the jar's colour, brighter when it is lit from inside, with a pale highlight down its left.
     for (r in 3 until JAR_ROWS) {
@@ -216,6 +217,7 @@ private fun KeyboardView.drawJar(c: Canvas, cx: Float, top: Float, cut: Boolean,
 /** The jar, [JAR_W] sprite pixels wide and [JAR_ROWS] high. */
 private val JAR: Array<String> = run {
     val w = JAR_W
+    // [core] in the middle of a row [JAR_W] wide.
     fun centred(core: String) = core.padStart((w + core.length) / 2, '.').padEnd(w, '.')
     val rows = ArrayList<String>()
     val lid = 12

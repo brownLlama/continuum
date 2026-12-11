@@ -20,6 +20,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         var dx = 0f
         var dy = 0f
 
+        /** Takes in one tap's offset, averaging over at most [max]. */
         fun add(x: Float, y: Float, max: Float) {
             n = minOf(n + 1f, max)
             dx += (x - dx) / n
@@ -33,6 +34,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         var mean = 0f
         var variance = 0f
 
+        /** Takes in one tap's height. */
         fun add(y: Float) {
             n = minOf(n + 1f, MAX_ROW_N)
             val d = y - mean
@@ -56,6 +58,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
 
     private val loading = Loading(io) { load() }
 
+    /** How [layout] and [mode] are named in the file. */
     private fun groupKey(layout: KeyLayout, mode: Mode) = layout.id + "/" + mode.name.lowercase(Locale.ROOT)
 
     /** How this user taps on [layout] in [mode], or null while nothing has been learned there. */
@@ -119,11 +122,13 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         return ex * ex + ey * ey <= limit || rx * rx + ry * ry <= limit
     }
 
+    /** Takes in tap [r] on letter [c]. */
     private fun add(group: Group, c: Int, r: FloatArray) {
         group.letters[c].add(r[0], r[1], MAX_LETTER_N)
         group.all.add(r[0], r[1], MAX_ALL_N)
     }
 
+    /** [group] learned something: work its shape out again, save now and then. */
     private fun changed(group: Group) {
         group.shape = null
         if (++dirty >= SAVE_EVERY) save()
@@ -143,6 +148,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         if (dirty == 0) return
         dirty = 0
         val text = buildString {
+            // One line of the file.
             fun line(kind: String, name: String, letter: Char?, m: Mean) {
                 append(kind).append('\t').append(name).append('\t')
                 if (letter != null) append(letter).append('\t')
@@ -160,6 +166,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         DiskIo.write(file, text, io)
     }
 
+    /** Reads what was learned before. */
     private fun load() {
         if (!file.exists()) return
         runCatching {
@@ -214,6 +221,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         return Shape(dx, dy, rowY, maxOf(MIN_ROW_SPREAD, pooled * ROW_SPREAD_FACTOR))
     }
 
+    /** Where letter [c]'s key is across, in [mode]'s units. */
     private fun centreX(layout: KeyLayout, mode: Mode, c: Int) =
         if (mode == Mode.MINI) layout.miniSlot[c].toFloat() else layout.fullX[c]
 

@@ -6,6 +6,7 @@ import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import kotlin.math.max
 
+/** The zoom's letter changed: wait again before offering its German form. */
 internal fun KeyboardView.restartZoomGerman() {
     timer.removeCallbacks(zoomGerman)
     val z = zoom ?: return

@@ -171,7 +171,8 @@ internal fun KeyboardView.drawGifSearchField(c: Canvas, r: RectF) {
     text.typeface = regular
     text.textSize = h * 0.45f
     text.textAlign = Paint.Align.LEFT
-    val fm = text.fontMetrics
+    val fm = metrics
+    text.getFontMetrics(fm)
     val baseline = my - (fm.ascent + fm.descent) / 2
     if (gifQuery.isEmpty() && !gifSearching) {
         text.color = t.dim

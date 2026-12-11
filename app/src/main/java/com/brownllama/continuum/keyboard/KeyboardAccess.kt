@@ -20,11 +20,14 @@ internal fun KeyboardView.buildAccessNodes(): List<AccessNode> {
     val dy = overlayH + gifHeaderH
     // The keyboard's parts are laid out from its own left edge (a one-handed keyboard keeps to a side).
     val dx = kbLeft
+    // Lists an item at l, t, r, b (keyboard coordinates) unless it has no label or size.
     fun add(l: Float, t: Float, r: Float, b: Float, label: String, activate: () -> Unit) {
         val bounds = Rect((l + dx).roundToInt(), (t + dy).roundToInt(), (r + dx).roundToInt(), (b + dy).roundToInt())
         if (label.isNotBlank() && !bounds.isEmpty) out += AccessNode(bounds, label, activate)
     }
+    // The same, for rect [r].
     fun add(r: RectF, label: String, activate: () -> Unit) = add(r.left, r.top, r.right, r.bottom, label, activate)
+    // Lists key [k], tapped as a finger would.
     fun addKey(k: Key) {
         val label = keyLabel(k) ?: return
         add(k.rect, label) { activateKey(k) }
@@ -120,6 +123,7 @@ internal fun KeyboardView.slotLabel(s: String) = when (s) {
 
 /** What a screen reader calls key [k]; null for keys it reaches some other way (the suggestion strip). */
 internal fun KeyboardView.keyLabel(k: Key): String? {
+    // String resource [id].
     fun s(id: Int) = resources.getString(id)
     return when (k.kind) {
         Kind.LETTER -> upper(k.label)

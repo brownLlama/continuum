@@ -20,8 +20,10 @@ class KlipyClient(
     private val customerId: String,
     private val locale: String,
 ) {
+    /** Page [page] of the trending GIFs. */
     fun trending(page: Int): GifPage = fetch("trending", page, null)
 
+    /** Page [page] of the GIFs for [query]. */
     fun search(query: String, page: Int): GifPage = fetch("search", page, query)
 
     /** KLIPY's "share trigger": tells it a GIF was sent, which improves its ranking. */
@@ -35,6 +37,7 @@ class KlipyClient(
         }
     }
 
+    /** Page [page] of KLIPY's [kind] list (for [query] when searching). */
     private fun fetch(kind: String, page: Int, query: String?): GifPage {
         val params = buildString {
             append("page=").append(page).append("&per_page=").append(PER_PAGE)
@@ -55,12 +58,14 @@ class KlipyClient(
         private const val MAX_JSON_BYTES = 2L * 1024 * 1024
         private const val MAX_GIF_BYTES = 15L * 1024 * 1024
 
+        /** [s] encoded for a URL. */
         private fun enc(s: String) = Uri.encode(s)
 
         /** Only https links are ever opened, sent or pasted (no http, file:, content: …). */
         fun isSafeUrl(url: String): Boolean =
             runCatching { URL(url).protocol == "https" && URL(url).host.isNotEmpty() }.getOrDefault(false)
 
+        /** A connection to [url], https only, with timeouts. */
         private fun open(url: String): HttpURLConnection {
             require(isSafeUrl(url)) { "not an https URL" }
             return (URL(url).openConnection() as HttpURLConnection).apply {
@@ -70,6 +75,7 @@ class KlipyClient(
             }
         }
 
+        /** The body of [url], read up to a limit; fails on an HTTP error. */
         private fun get(url: String): String {
             val c = open(url)
             try {

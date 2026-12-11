@@ -29,13 +29,16 @@ class TypingStats(
         /** Typed words: kept, picked or fixed. */
         val words: Long get() = kept + picked + fixed
 
+        /** Adds [o]'s counts to these. */
         internal fun add(o: Counts) {
             kept += o.kept; picked += o.picked; fixed += o.fixed; predictions += o.predictions
             splits += o.splits; splitsUndone += o.splitsUndone; tapsLearned += o.tapsLearned
         }
 
+        /** The counts in the file's order. */
         internal fun values() = longArrayOf(kept, picked, fixed, predictions, splits, splitsUndone, tapsLearned)
 
+        /** Sets the counts from [v], in the file's order. */
         internal fun set(v: List<Long>) {
             kept = v[0]; picked = v[1]; fixed = v[2]; predictions = v[3]; splits = v[4]; splitsUndone = v[5]; tapsLearned = v[6]
         }
@@ -56,6 +59,7 @@ class TypingStats(
             return sinceDay
         }
 
+    /** A word was finished in [mode], kept, picked or fixed. */
     fun word(mode: Mode, outcome: Outcome) = count(mode) {
         when (outcome) {
             Outcome.KEPT -> it.kept++
@@ -64,12 +68,16 @@ class TypingStats(
         }
     }
 
+    /** A predicted word was picked. */
     fun prediction(mode: Mode) = count(mode) { it.predictions++ }
 
+    /** Two words typed as one were split. */
     fun split(mode: Mode) = count(mode) { it.splits++ }
 
+    /** A split was undone. */
     fun splitUndone(mode: Mode) = count(mode) { it.splitsUndone++ }
 
+    /** [n] taps were learned from. */
     fun tapsLearned(mode: Mode, n: Int) = count(mode) { it.tapsLearned += n }
 
     /** The counts per mode over the last [lastDays] days (today included), or since [since] when null. */
@@ -106,6 +114,7 @@ class TypingStats(
         DiskIo.write(file, text, io)
     }
 
+    /** One line of the file. */
     private fun StringBuilder.line(kind: String, day: Int?, m: Mode, c: Counts) {
         append(kind).append('\t')
         if (day != null) append(day).append('\t')
@@ -114,6 +123,7 @@ class TypingStats(
         append('\n')
     }
 
+    /** Changes today's counts for [mode]. */
     private inline fun count(mode: Mode, change: (Counts) -> Unit) {
         loading.await()
         val d = today()
@@ -129,11 +139,13 @@ class TypingStats(
         days.keys.removeAll { it < first }
     }
 
+    /** Reads the counts kept so far. */
     private fun load() {
         if (!file.exists()) return
         runCatching {
             file.forEachLine { line ->
                 val p = line.split('\t')
+                // The counts from field [from] on, or null if any is missing or wrong.
                 fun counts(from: Int): List<Long>? =
                     p.drop(from).takeIf { it.size == VALUES }?.map { it.toLongOrNull()?.takeIf { v -> v >= 0 } ?: return null }
                 when {

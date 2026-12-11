@@ -108,6 +108,7 @@ internal class Tree(private val unit: Float) {
         val trunk: Int, val trunkDark: Int, val trunkLight: Int, val apple: Int,
     )
 
+    /** The tree as a bitmap, painted again only when its size or colours change. */
     private fun imageFor(p: Palette): Bitmap {
         val key = (p.mid.toLong() shl 20) xor (p.trunk.toLong() shl 4) xor (rows.toLong() shl 40) xor cols.toLong()
         image?.takeIf { builtKey == key }?.let { return it }
@@ -165,6 +166,7 @@ internal class Tree(private val unit: Float) {
         /** The picture's width for a tree [rows] tall. */
         fun crownWidth(rows: Int): Int = (rows * 0.78f).roundToInt().let { if (it % 2 == 0) it + 1 else it }.coerceAtLeast(9)
 
+        /** How many of [rows] the crown takes. */
         private fun crownRows(rows: Int) = (rows * 0.66f).roundToInt().coerceIn(5, rows - 3)
 
         /** A repeatable "random" number in 0..1 for [i] and [salt]. */
@@ -175,6 +177,7 @@ internal class Tree(private val unit: Float) {
             val g = IntArray(rows * cols)
             val crown = crownRows(rows)
             val mid = cols / 2
+            // Sets one cell, inside the grid.
             fun put(x: Int, y: Int, slot: Int) { if (x in 0 until cols && y in 0 until rows) g[y * cols + x] = slot }
 
             // ---- trunk, behind the crown: flares at the base, a little crooked, with two branches up into it.
@@ -270,6 +273,7 @@ internal class Tree(private val unit: Float) {
 
             // ---- outline: every empty pixel beside a coloured one.
             val src = g.copyOf()
+            // Whether [x], [y] is part of the tree.
             fun filled(x: Int, y: Int) = x in 0 until cols && y in 0 until rows && src[y * cols + x] != NONE
             for (y in 0 until rows) for (x in 0 until cols) {
                 if (src[y * cols + x] != NONE) continue

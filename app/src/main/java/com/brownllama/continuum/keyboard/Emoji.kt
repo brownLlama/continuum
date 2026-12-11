@@ -27,6 +27,7 @@ object Emoji {
         cached ?: load(context).also { cached = it }
     }
 
+    /** The emoji panel's groups from the asset, only emoji this phone can draw. */
     private fun load(context: Context): List<EmojiGroup> {
         val paint = Paint()
         return context.assets.open(ASSET).bufferedReader().useLines { lines ->
@@ -55,6 +56,7 @@ class EmojiHistory(private val file: File, private val io: Executor? = null) {
         }
     }
 
+    /** Counts one use of [emoji] (saved in the background). */
     fun use(emoji: String) {
         loading.await()
         // Re-inserting moves it to the end, so among equal counts the most recent wins.

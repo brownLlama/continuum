@@ -57,6 +57,7 @@ internal class Meadow(private val random: Random = Random.Default) {
     /** Whether column [col] holds part of a flower (its stem or petals), which grass in front leaves clear. */
     fun covers(col: Int): Boolean = flowers.any { !it.gone && abs(it.col - col) <= 1 }
 
+    /** Plants flowers up to about one per [COLUMNS_PER_FLOWER], apart from each other and the edges. */
     private fun grow() {
         // Room for a whole flower (stem, petals) inside the grass, and away from the edges.
         if (rows < MIN_ROWS || columns < 2 * EDGE + MIN_GAP) return
@@ -72,6 +73,7 @@ internal class Meadow(private val random: Random = Random.Default) {
 
     /** Draws the flowers on grass whose ground is at [bottom], [unit] px per pixel. */
     fun draw(c: Canvas, paint: Paint, unit: Float, bottom: Float, petals: IntArray, centres: IntArray, stem: Int, leaf: Int, sway: Sway? = null) {
+        // Draws [rows] pixels up from [col], [row], leaning with the wind.
         fun pixel(col: Int, row: Int, color: Int, rows: Int = 1) {
             if (rows <= 0) return
             paint.color = color

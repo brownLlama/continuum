@@ -22,6 +22,7 @@ internal fun KeyboardView.isSwipe(p: Pointer): Boolean {
     return dist / ms >= swipeSpeed || dist >= swipeLongDp
 }
 
+/** Every touch, in keyboard coordinates. */
 internal fun KeyboardView.handleTouch(e: MotionEvent) {
     touchTime = e.eventTime
     // Every point, with its own time (batched ones too), for how fast a scroll is flung.

@@ -17,6 +17,7 @@ import com.brownllama.continuum.keyboard.KeyboardView
 val SCREENSHOT_PERMISSION: String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
 
+/** Whether the keyboard may read the photo library (see [SCREENSHOT_PERMISSION]). */
 fun Context.canSeeScreenshots(): Boolean =
     checkSelfPermission(SCREENSHOT_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
@@ -92,6 +93,7 @@ internal fun ContinuumIME.captureScreenshots() {
     }
 }
 
+/** The content Uri of the screenshot with MediaStore [id]. */
 private fun screenshotUri(id: Long) = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
 
 /** A screenshot put in the clipboard: its MediaStore [id], when (seconds), and its file's [version]. */
@@ -100,6 +102,7 @@ private data class Watched(val id: Long, val at: Long, val version: String)
 /** What tells an edited picture from the one copied: when its file last changed, and its size. */
 private val VERSION_COLUMNS = arrayOf(MediaStore.Images.Media.DATE_MODIFIED, MediaStore.Images.Media.SIZE)
 
+/** The version columns read from [c] at [from], as one string. */
 private fun version(c: android.database.Cursor, from: Int) = "${c.getLong(from)}/${c.getLong(from + 1)}"
 
 /** The [version] of each of the screenshots [ids] still in the photo library (those gone are left out). */
@@ -125,6 +128,7 @@ private fun ContinuumIME.watchedScreenshots(): List<Watched> =
         Watched(id, at, parts.getOrNull(2).orEmpty())
     }
 
+/** Remembers [list] as the screenshots being watched (see [watchedScreenshots]). */
 private fun ContinuumIME.watchScreenshots(list: List<Watched>) =
     seenStore().edit { putString(WATCHED, list.joinToString(",") { "${it.id}:${it.at}:${it.version}" }) }
 

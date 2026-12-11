@@ -16,6 +16,7 @@ import com.brownllama.continuum.keyboard.KeyboardView.Panel
 import com.brownllama.continuum.prediction.Mode
 import kotlin.math.min
 
+/** What's shown is about to change: fade it in over [ms], rising [slide] px, and end what was going on. */
 internal fun KeyboardView.markPanelChange(ms: Long = FADE_MS, slide: Float = 0f) {
     panelChangedAt = SystemClock.uptimeMillis()
     fadeMs = ms
@@ -49,6 +50,7 @@ internal fun KeyboardView.shadowOn() {
     fill.setShadowLayer(dpu(8f), 0f, dpu(2f), 0x40000000)
 }
 
+/** Ends [shadowOn]. */
 internal fun KeyboardView.shadowOff() = fill.clearShadowLayer()
 
 /** Everything over the grass. */
@@ -118,6 +120,7 @@ private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
     return true
 }
 
+/** Whether a finger is down on [k]. */
 internal fun KeyboardView.isPressed(k: Key) = pointers.values.any { it.key === k && !it.consumed }
 
 /** Draws one key: its pressed background, then its label or icon. */
@@ -271,7 +274,8 @@ internal fun KeyboardView.drawForgetConfirm(c: Canvas) {
     if (lw > maxW) size *= maxW / lw
     text.textSize = size
     text.color = t.text
-    val fm = text.fontMetrics
+    val fm = metrics
+    text.getFontMetrics(fm)
     c.drawText(label, dpu(10f), barH / 2 - (fm.ascent + fm.descent) / 2, text)
     text.textAlign = Paint.Align.CENTER
     fill.color = t.accent
@@ -281,6 +285,7 @@ internal fun KeyboardView.drawForgetConfirm(c: Canvas) {
     drawText(c, resources.getString(R.string.forget_cancel), cancelRect.centerX(), cancelRect.centerY(), barH * 0.36f, t.text, regular)
 }
 
+/** Fades the bar out between [l] and [r], towards the right if [toRight]. */
 internal fun KeyboardView.drawFade(c: Canvas, l: Float, r: Float, toRight: Boolean) {
     val solid = barFill
     val i = if (toRight) 1 else 0
@@ -320,6 +325,7 @@ internal fun KeyboardView.drawSuggestion(c: Canvas, s: String, highlighted: Bool
 /** Strip entries drawn as icons rather than text: ☺ (emoji panel) and the clipboard. */
 internal fun KeyboardView.isIconSlot(s: String) = s == Layouts.EMOJI_SLOT || s == Layouts.CLIPBOARD_SLOT
 
+/** Draws strip entry [s] as its icon. */
 internal fun KeyboardView.drawSlotIcon(c: Canvas, s: String, cx: Float, cy: Float, size: Float, color: Int) {
     if (s == Layouts.CLIPBOARD_SLOT) icons.clipboard(c, cx, cy, size, color) else icons.smiley(c, cx, cy, size, color)
 }
@@ -329,6 +335,7 @@ internal fun KeyboardView.drawText(c: Canvas, s: String, cx: Float, cy: Float, s
     text.typeface = face
     text.textSize = size
     text.color = color
-    val fm = text.fontMetrics
+    val fm = metrics
+    text.getFontMetrics(fm)
     c.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2, text)
 }

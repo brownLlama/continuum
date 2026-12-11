@@ -21,6 +21,7 @@ class TripleModel private constructor(
     /** The row for [first] then [second] (entries; [first] -1 for the start of a sentence), or -1. */
     fun row(first: Int, second: Int): Int = if (second < 0) -1 else rows.binarySearch(pack(first, second)).coerceAtLeast(-1)
 
+    /** What a word not listed after [row]'s two words scores. */
     fun backoff(row: Int): Float = backoffs[row]
 
     /** Calls [each] with every follower of [row] and its ln(ratio). */
@@ -53,6 +54,7 @@ class TripleModel private constructor(
         private const val MIN_BACKOFF = -3f
         private const val MAX_BACKOFF = 0.5f
 
+        /** Two entries as one sortable key. */
         private fun pack(first: Int, second: Int): Long = ((first + 1).toLong() shl 32) or second.toLong()
 
         /** Reads `w1 w2<TAB>backoff<TAB>w3 ratio w3 ratio …` rows. */
@@ -105,6 +107,7 @@ class TripleModel private constructor(
             )
         }
 
+        /** Reads a model written by [toBytes]. */
         fun fromBytes(bytes: ByteArray): TripleModel {
             val b = ByteBuffer.wrap(bytes)
             require(b.int == FORMAT) { "unknown format" }

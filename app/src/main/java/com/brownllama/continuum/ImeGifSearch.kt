@@ -18,12 +18,14 @@ import com.brownllama.continuum.gif.KlipyClient
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import com.brownllama.continuum.keyboard.leavePicker
 
+/** GIF [index] was tapped: sends it and goes back to the letters. */
 internal fun ContinuumIME.handleGifPicked(index: Int) {
     val gif = gifs.gif(index) ?: return
     sendGif(gif)
     view?.leavePicker()
 }
 
+/** The GIF search field was tapped: typing edits the query until the search closes. */
 internal fun ContinuumIME.handleGifSearchOpen() {
     if (queryEditor != null) return
     finishComposing()
@@ -48,6 +50,7 @@ internal fun ContinuumIME.handleGifSearchOpen() {
     showPredictions()
 }
 
+/** The search keyboard closed: typing goes to the app again, as it was before. */
 internal fun ContinuumIME.handleGifSearchClose() {
     if (queryEditor == null) return
     finishComposing()
@@ -80,6 +83,7 @@ internal fun ContinuumIME.resetWordState() {
     autoSpace = false
 }
 
+/** Sends [gif]: as a picture where the field takes GIFs, else as its link. */
 internal fun ContinuumIME.deliverGif(gif: Gif) {
     // While searching, the word in progress belongs to the query; the app has none.
     if (queryEditor == null) finishComposing()

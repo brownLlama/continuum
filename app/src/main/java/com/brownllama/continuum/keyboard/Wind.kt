@@ -39,7 +39,9 @@ internal object Wind {
         return cachedGust
     }
 
+    /** Slot [k]'s gust, the same every time it is asked for; null for a calm slot. */
     private fun makeGust(k: Long): Gust? {
+        // A repeatable random number in 0..1 for this slot.
         fun n(salt: Int) = GrassField.noise((k xor (k ushr 32)).toInt(), 700 + salt)
         if (n(0) < CALM_SHARE) return null
         val duration = 1_600L + (n(1) * (MAX_GUST_MS - 1_600L)).toLong()
@@ -101,5 +103,6 @@ internal object Wind {
 
 /** What leans where: [at] is how many grass pixels the pixel in [col], [row] is moved right. */
 internal fun interface Sway {
+    /** How many grass pixels the pixel at [col], [row] is moved right (negative: left). */
     fun at(col: Int, row: Int): Int
 }

@@ -192,11 +192,13 @@ internal class Forest {
         /** How far [col] is from the keyboard, 0 at its edge to 1 at the screen's. */
         fun depth(col: Int) = (if (onLeft) col else cols - 1 - col) / max(1, cols - 1).toFloat()
 
+        /** Lays [color] over pixel [i] with opacity [a]. */
         fun blend(i: Int, color: Int, a: Float) {
             if (a > 0f) px[i] = ColorUtils.blendARGB(px[i], color, a.coerceAtMost(1f))
         }
     }
 
+    /** Paints the forest, [cols] × [rows] pixels, beside a keyboard on the left ([onLeft]) or the right. */
     private fun build(cols: Int, rows: Int, background: Int, onLeft: Boolean): Bitmap {
         image?.recycle()
         val pal = Palette(background)
@@ -404,6 +406,7 @@ internal class Forest {
         private val hsl = FloatArray(3).also { ColorUtils.colorToHSL(background, it) }
         private val hue = mixHue(hsl[0], 150f, if (hsl[1] < 0.08f) 0.6f else 0.3f)
         private val sat = (hsl[1] * 0.8f + 0.12f).coerceIn(0.12f, 0.32f)
+        /** The colour of lightness [l] in the forest's hue and saturation. */
         private fun c(l: Float, h: Float = hue, s: Float = sat) = ColorUtils.HSLToColor(floatArrayOf(h, s, l))
         // The sky starts from the keyboard's own darkness (dark at most), so the two meet at the top too.
         val skyTop = c((hsl[2] * 0.75f).coerceIn(0.05f, 0.11f), hsl[0])

@@ -102,6 +102,7 @@ object HttpsTransport : Transport {
         }
     }
 
+    /** Reads [input] whole, failing past [max] bytes. */
     private fun readCapped(input: InputStream, max: Long): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buf = ByteArray(8 * 1024)

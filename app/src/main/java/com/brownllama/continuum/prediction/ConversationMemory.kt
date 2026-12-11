@@ -59,6 +59,7 @@ class ConversationMemory(private val now: () -> Long = { System.currentTimeMilli
     /** Forgets everything (with the learned words, see Settings → Clear learned words). */
     fun clear() = apps.clear()
 
+    /** Adds [w] to [key]'s weight in [r]. */
     private fun add(r: Recent, key: String, w: Float) {
         r.weights[key] = r.weight(key) + w
         r.total += w

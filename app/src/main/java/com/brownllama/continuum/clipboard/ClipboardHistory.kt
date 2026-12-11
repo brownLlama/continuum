@@ -130,6 +130,7 @@ class ClipboardHistory(
         return true
     }
 
+    /** Deletes every clip, pictures too. */
     fun clear() {
         loading.await()
         if (items.isEmpty()) return
@@ -179,6 +180,7 @@ class ClipboardHistory(
         DiskIo.run(Runnable { names.forEach { File(imageDir, it).delete() } }, io)
     }
 
+    /** Writes the history to its file (in the background). */
     private fun save() {
         val text = buildString {
             if (skippedTime != 0L) append(SKIP).append('\t').append(skippedTime).append('\n')
@@ -231,6 +233,7 @@ class ClipboardHistory(
         /** One line per item: backslashes, tabs and line breaks are escaped. */
         private fun escape(s: String) = s.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
 
+        /** Undoes [escape]. */
         private fun unescape(s: String): String {
             val out = StringBuilder(s.length)
             var i = 0

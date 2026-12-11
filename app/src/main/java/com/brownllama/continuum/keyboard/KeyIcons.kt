@@ -24,7 +24,10 @@ class KeyIcons(private val density: Float, fonts: KeyFonts) {
     }
     private val path = Path()
     private val tmp = RectF()
+    /** Scratch for [text]'s font metrics, so a label allocates nothing. */
+    private val metrics = Paint.FontMetrics()
 
+    /** dp → px. */
     private fun dpu(v: Float) = v * density
     private val iconStroke get() = dpu(1.8f)
 
@@ -50,6 +53,7 @@ class KeyIcons(private val density: Float, fonts: KeyFonts) {
         }
     }
 
+    /** Backspace's icon (⌫). */
     fun backspace(c: Canvas, cx: Float, cy: Float, s: Float, color: Int) {
         path.reset()
         path.moveTo(cx - s * 1.1f, cy)
@@ -300,7 +304,8 @@ class KeyIcons(private val density: Float, fonts: KeyFonts) {
         text.typeface = face
         text.textSize = size
         text.color = color
-        val fm = text.fontMetrics
+        val fm = metrics
+        text.getFontMetrics(fm)
         c.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2, text)
     }
 }

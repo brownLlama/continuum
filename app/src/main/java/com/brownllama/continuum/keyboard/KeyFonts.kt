@@ -11,6 +11,7 @@ class KeyFonts(context: Context) {
     val medium = load(context, R.font.maple_mono_medium, Typeface.NORMAL)
     val bold = load(context, R.font.maple_mono_bold, Typeface.BOLD)
 
+    /** Font [id], or the system's monospace in [style] if it can't be read. */
     private fun load(context: Context, id: Int, style: Int): Typeface =
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: Typeface.create(Typeface.MONOSPACE, style)
 }

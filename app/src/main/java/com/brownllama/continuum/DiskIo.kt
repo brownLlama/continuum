@@ -55,6 +55,7 @@ internal class Loading(io: Executor?, load: () -> Unit) {
         )
     }
 
+    /** Waits until the file has been read (at once if it has, or on the thread reading it). */
     fun await() {
         if (done || Thread.currentThread() === loader) return
         var interrupted = false

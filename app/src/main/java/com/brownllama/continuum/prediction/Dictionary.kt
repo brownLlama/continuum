@@ -105,6 +105,7 @@ class Dictionary private constructor(
     /** The most frequent word's log-frequency: the best any word can score before its taps count. */
     val maxLogFreq: Float = if (size == 0) 0f else logFreq.max()
 
+    /** The entries [n] letters long. */
     fun ofLength(n: Int): IntArray = if (n in byLength.indices) byLength[n] else EMPTY
 
     /** Like [ofLength], most frequent first. */
@@ -113,15 +114,19 @@ class Dictionary private constructor(
     /** Where entry [i]'s letter codes start in [letters]; they run for [length] codes. */
     fun offset(i: Int) = start[i]
 
+    /** How many letters entry [i] has. */
     fun length(i: Int) = start[i + 1] - start[i]
 
+    /** Entry [i]'s letters as a string. */
     fun key(i: Int): String {
         val o = start[i]
         return String(CharArray(length(i)) { 'a' + letters[o + it].toInt() })
     }
 
+    /** Entry [i] as it is written ("don't", "iPhone"). */
     fun display(i: Int): String = sparse(displayIdx, displayText, i) ?: key(i)
 
+    /** The emoji offered with entry [i], or null. */
     fun emojiFor(i: Int): String? = sparse(emojiIdx, emojiText, i)
 
     /** Entry [i] is a common misspelling of another entry ("recieve"), not a word in its own right. */
@@ -148,8 +153,10 @@ class Dictionary private constructor(
         }
     }
 
+    /** Whether [key] is an entry. */
     fun contains(key: String): Boolean = indexOf(key) >= 0
 
+    /** [key] as it is written, entry or not. */
     fun displayFor(key: String): String {
         val i = indexOf(key)
         return if (i >= 0) display(i) else displayOverrides(language)[key] ?: key
@@ -240,12 +247,14 @@ class Dictionary private constructor(
         return if (b >= 0) ctxBackoff[b] else 0f
     }
 
+    /** Hash of entry [i]'s letters. */
     private fun hashOf(i: Int): Int {
         var h = 0
         for (j in start[i] until start[i + 1]) h = h * 31 + letters[j]
         return mix(h)
     }
 
+    /** Whether entries [a] and [b] have the same letters. */
     private fun sameKey(a: Int, b: Int): Boolean {
         val n = length(a)
         if (n != length(b)) return false
@@ -260,7 +269,9 @@ class Dictionary private constructor(
         val bytes = ByteArrayOutputStream(letters.size * 4)
         DataOutputStream(bytes).use { o ->
             o.writeInt(FORMAT)
+            // Writes [a] with its size first.
             fun ints(a: IntArray) { o.writeInt(a.size); for (v in a) o.writeInt(v) }
+            // Writes [a] as UTF-8, each with its length first.
             fun strings(a: List<String>) {
                 o.writeInt(a.size)
                 for (s in a) s.toByteArray(Charsets.UTF_8).let { o.writeInt(it.size); o.write(it) }
@@ -296,6 +307,7 @@ class Dictionary private constructor(
         /** Two words often written as one, by their letters ([JOINED] for English). */
         var joined: Map<String, List<String>> = emptyMap()
 
+        /** Adds word [text], seen [count] times, with the words that follow it. */
         fun add(text: String, count: Double, next: List<String>?) {
             val key = keyOf(text) ?: return
             keys += key
@@ -304,6 +316,7 @@ class Dictionary private constructor(
             this.next += next
         }
 
+        /** The dictionary from the words added. */
         fun build(): Dictionary {
             val n = keys.size
             val known = keys.toHashSet()
@@ -380,6 +393,7 @@ class Dictionary private constructor(
         /** Sentence starts offered as predictions when the word list names none. */
         private const val START_WORDS = 8
 
+        /** [lnLift] as a byte, see [LIFT_SCALE]. */
         private fun quantize(lnLift: Float): Byte = (lnLift * LIFT_SCALE).roundToInt().coerceIn(0, 255).toByte()
 
         const val NEXT_ASSET = "next_words.tsv"
@@ -523,10 +537,13 @@ class Dictionary private constructor(
             return t
         }
 
+        /** Reads a dictionary written by [toBytes]. */
         fun fromBytes(bytes: ByteArray): Dictionary {
             val b = ByteBuffer.wrap(bytes)
             require(b.int == FORMAT) { "unknown dictionary format" }
+            // Reads what [toBytes] wrote with ints().
             fun ints() = IntArray(b.int).also { b.asIntBuffer().get(it); b.position(b.position() + it.size * 4) }
+            // Reads what [toBytes] wrote with strings().
             fun strings() = Array(b.int) {
                 val n = b.int
                 String(bytes, b.position(), n, Charsets.UTF_8).also { b.position(b.position() + n) }
@@ -581,6 +598,7 @@ class Dictionary private constructor(
             return out
         }
 
+        /** Reads a local word list (see the class comment). */
         fun loadPrivate(
             input: InputStream,
             misspellings: Map<String, List<String>> = emptyMap(),
@@ -630,6 +648,7 @@ class Dictionary private constructor(
             return out
         }
 
+        /** Reads the bundled word list, with its misspellings, emoji and next-word rows. */
         fun loadOpen(
             input: InputStream,
             misspellings: Map<String, List<String>> = emptyMap(),
@@ -711,6 +730,7 @@ class NextContext internal constructor(capacity: Int, val backoff: Float) {
     /** Every entry whose bonus isn't the [backoff]: the [followers] and the contractions. */
     val entries: List<Int> get() = entryList
 
+    /** Gives entry [idx] bonus [v]; [follower] lists it among the likely next words. */
     internal fun put(idx: Int, v: Float, follower: Boolean) {
         var s = slot(idx)
         while (slots[s] != 0 && slots[s] != idx + 1) s = (s + 1) and mask
@@ -743,6 +763,7 @@ class NextContext internal constructor(capacity: Int, val backoff: Float) {
         }
     }
 
+    /** Where entry [idx] starts looking in the table. */
     private fun slot(idx: Int) = (idx * -0x61c88647) ushr 7 and mask
 
     companion object {

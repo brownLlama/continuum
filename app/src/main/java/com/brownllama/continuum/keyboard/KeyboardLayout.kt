@@ -44,6 +44,7 @@ internal fun KeyboardView.relayout() {
     accessibility.changed()
 }
 
+/** Places every key of the bar and the shown panel for the current mode and size. */
 internal fun KeyboardView.layoutKeys() {
     barKeys.clear()
     headerKeys.clear()
@@ -93,6 +94,7 @@ internal fun KeyboardView.layoutKeys() {
     invalidate()
 }
 
+/** The suggestion strip between [l] and [r], as one key. */
 internal fun KeyboardView.addSuggestionKeys(l: Float, r: Float) {
     suggestionArea.set(l, 0f, r, barH)
     barKeys += Key(Kind.SUGGESTION, RectF(suggestionArea))
@@ -115,6 +117,7 @@ internal fun KeyboardView.layoutMiniNumbers(w: Float) {
     }
 }
 
+/** Full mode's key for letter [c] in [r] (drawn in [face]). */
 internal fun KeyboardView.letterKey(c: Char, r: RectF, face: RectF = r) = Key(Kind.LETTER, r, c.toString(), layout.fullHints[c], face = face)
 
 /** Full mode letters: 10 key widths per row; the home row is offset by half a key, like a real keyboard. */
@@ -166,14 +169,18 @@ internal fun KeyboardView.bottomRow(w: Float, y: Float, first: Kind, firstLabel:
     keys += Key(Kind.ENTER, RectF(8.5f * kw, y, w, y1))
 }
 
+/** Mini mode: the left edge of slot [i]. */
 internal fun KeyboardView.slotLeft(i: Int) = letterRect.left + i * slotW
 
+/** Mini mode: the slot at view x [x], fractional (0 is the middle of the first). */
 internal fun KeyboardView.slotAt(x: Float) = (x - letterRect.left) / slotW - 0.5f
 
+/** Mini mode: the slot nearest to [x]. */
 internal fun KeyboardView.nearestSlot(x: Float) = slotAt(x).roundToInt().coerceIn(0, 25)
 
 /** The mini row's height at view y, in rows of the stagger. */
 internal fun KeyboardView.rowAt(y: Float) =
     (((y - letterRect.top) / miniRowH - KeyLayout.MINI_ROW_TOP) / KeyLayout.MINI_ROW_STEP).coerceIn(-1f, 3f)
 
+/** Mini mode: the middle of slot [i]. */
 internal fun KeyboardView.slotCenter(i: Int) = letterRect.left + (i + 0.5f) * slotW
