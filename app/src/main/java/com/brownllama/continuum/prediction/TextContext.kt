@@ -27,6 +27,7 @@ object TextContext {
     /** The word that ends at or before [from] ([key] null if there is none, or it isn't plain), and where it is. */
     private class Found(val key: String?, val start: Int, val end: Int)
 
+    /** Finds the word that ends at or before [from] in [before]. */
     private fun word(before: CharSequence, from: Int): Found {
         var end = from
         while (true) {
@@ -48,8 +49,10 @@ object TextContext {
     /** What ends a sentence before a word, so that word starts one. */
     private const val SENTENCE_BREAKS = ".!?\n"
 
+    /** Letters, digits and the joiners inside a word (' ’ -). */
     private fun isWordChar(c: Char) = c.isLetterOrDigit() || c in JOINERS
 
+    /** Spaces and the punctuation that doesn't end a sentence (, ; : quotes, brackets). */
     private fun isBetweenWords(c: Char) = c == ' ' || c == '\t' || c in SOFT_PUNCTUATION
 
     /** Characters that are part of a word ("don't", "self-aware"). */

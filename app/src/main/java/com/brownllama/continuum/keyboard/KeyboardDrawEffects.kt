@@ -140,6 +140,7 @@ internal fun KeyboardView.drawZoom(c: Canvas) {
     popIn(c, z.openedAt, slotCenter(z.slot), letterRect.top) { drawZoomPopup(c, z) }
 }
 
+/** The zoom over the mini row: the letters and symbols near the finger, the one under it lit. */
 internal fun KeyboardView.drawZoomPopup(c: Canvas, z: Zoom) {
     val t = theme
     val cellW = zoomCellW
@@ -246,9 +247,10 @@ internal fun KeyboardView.shiftMenuChoice(k: Key, p: Pointer): Int {
     return ((p.x - r.left) / r.height()).toInt().coerceIn(0, SHIFT_MENU.lastIndex)
 }
 
+/** Draws shift's hold menu over key [k], the cell under [p]'s finger lit. */
 internal fun KeyboardView.drawShiftMenu(c: Canvas, k: Key, p: Pointer) {
     val t = theme
-    val r = RectF()
+    val r = menuRect
     shiftMenuRect(k, r)
     val choice = shiftMenuChoice(k, p)
     val s = r.height()

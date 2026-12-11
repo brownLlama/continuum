@@ -123,6 +123,7 @@ internal class Grass(private val unit: Float) : Sway {
         }
     }
 
+    /** The grass as a bitmap, painted again only when its size or colours change. */
     private fun imageFor(width: Int, height: Int, light: Boolean, background: Int): Bitmap {
         image?.takeIf {
             it.width == width && it.height == height && builtLight == light && builtBackground == background
@@ -172,9 +173,11 @@ internal class Grass(private val unit: Float) : Sway {
         fun petalColors(light: Boolean, background: Int): IntArray =
             soften(intArrayOf(0xFFF4F1E8.toInt(), 0xFFF2CB4C.toInt(), 0xFFEE8FB0.toInt(), 0xFFB8A1E6.toInt()), light, background)
 
+        /** The flowers' centre colours, by kind (see [petalColors]). */
         fun centreColors(light: Boolean, background: Int): IntArray =
             soften(intArrayOf(0xFFF2C14E.toInt(), 0xFFA8692E.toInt(), 0xFFF6D75F.toInt(), 0xFFF6D75F.toInt()), light, background)
 
+        /** [colors] blended a little into a dark [background]. */
         private fun soften(colors: IntArray, light: Boolean, background: Int) =
             if (light) colors else colors.map { ColorUtils.blendARGB(it, background, 0.18f) }.toIntArray()
     }

@@ -43,8 +43,10 @@ internal fun KeyboardView.maybeStartAnimal() {
     invalidate()
 }
 
+/** A random time in [range]. */
 internal fun KeyboardView.randomBetween(range: LongRange) = range.first + kotlin.random.Random.nextLong(range.last - range.first)
 
+/** Draws the visiting animal and asks for its next frame (or the next visit once it has gone). */
 internal fun KeyboardView.drawAnimal(c: Canvas) {
     if (!animal.visiting) return
     val next = animal.draw(c, width.toFloat(), SystemClock.uptimeMillis())

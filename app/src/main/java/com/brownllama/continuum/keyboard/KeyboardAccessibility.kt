@@ -29,6 +29,7 @@ internal class KeyboardAccessibility(
         if (manager?.isEnabled == true) invalidateRoot()
     }
 
+    /** Asks for the items again if they changed since last asked. */
     private fun refresh() {
         if (!stale) return
         // A screen reader asking must never be able to take the keyboard down with it.

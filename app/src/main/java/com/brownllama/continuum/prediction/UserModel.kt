@@ -2,8 +2,9 @@ package com.brownllama.continuum.prediction
 
 import com.brownllama.continuum.Loading
 import java.io.File
-import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** Words and word pairs the user has typed, persisted as a small TSV file. */
@@ -45,11 +46,13 @@ class UserModel(
         if (prune()) dirty++
     }
 
+    /** How often [key] has been typed. */
     fun count(key: String): Int {
         loading.await()
         return words[key] ?: 0
     }
 
+    /** How often [key] has been typed after [prev]. */
     fun bigramCount(prev: String?, key: String): Int {
         if (prev == null) return 0
         loading.await()
@@ -146,6 +149,7 @@ class UserModel(
         }
     }
 
+    /** Whether [display] was removed from the suggestions. */
     fun isBlocked(display: String): Boolean {
         loading.await()
         return blocked.isNotEmpty() && display.lowercase() in blocked
@@ -228,6 +232,7 @@ class UserModel(
         return top.map { it.key }
     }
 
+    /** Forgets everything learned, and deletes the file. */
     fun clear() {
         loading.await()
         words.clear()
@@ -296,8 +301,10 @@ class UserModel(
         return pruned
     }
 
+    /** How many word pairs are kept. */
     private fun pairCount() = bigrams.values.sumOf { it.size }
 
+    /** How many word triples are kept. */
     private fun tripleCount() = trigrams.values.sumOf { it.size }
 
     /** Drops words and every pair they are part of (one pass over the pairs). */
@@ -364,6 +371,7 @@ class UserModel(
         runCatching { pending?.get(FLUSH_TIMEOUT_S, TimeUnit.SECONDS) }
     }
 
+    /** Writes the copies taken by [save] to the file (on [WRITER]). */
     private fun write(
         words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, triples: Map<String, Map<String, Int>>, hidden: Set<String>,
         spellings: Map<String, String>, used: Map<String, Int>, day: Int,
@@ -393,6 +401,7 @@ class UserModel(
         }
     }
 
+    /** Reads what was learned before. */
     private fun load() {
         if (!file.exists()) return
         runCatching {
@@ -422,8 +431,10 @@ class UserModel(
     companion object {
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val FLUSH_TIMEOUT_S = 2L
-        /** One background thread for every save, so writes never overlap or run out of order. */
-        private val WRITER = Executors.newSingleThreadExecutor { r -> Thread(r, "user-model").apply { isDaemon = true } }
+        /** One background thread for every save, so writes never overlap or run out of order; it ends when idle. */
+        private val WRITER = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
+            Thread(r, "user-model").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
         /** Stands for the start of a sentence in word pairs. */
         const val START = "<s>"
 

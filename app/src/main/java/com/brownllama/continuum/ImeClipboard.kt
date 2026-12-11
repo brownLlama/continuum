@@ -185,12 +185,14 @@ private fun thumbnail(file: File, w: Int, maxH: Int): Bitmap? {
     return thumb
 }
 
+/** The clipboard panel opened: takes in what was copied or screenshotted meanwhile, then shows the cards. */
 internal fun ContinuumIME.handleClipboardOpen() {
     captureClip()
     captureScreenshots()
     showClips()
 }
 
+/** Clip [index] was tapped: pastes its text or its picture, and goes back to the letters. */
 internal fun ContinuumIME.handleClipPicked(index: Int) {
     if (clipboardBlocked() != 0) return showClips()
     val clip = clipboard.clips().getOrNull(index) ?: return
@@ -240,6 +242,7 @@ private fun ContinuumIME.shareImage(uri: Uri, mime: String) {
     Toast.makeText(this, if (ok) R.string.clip_image_shared else R.string.clip_image_failed, Toast.LENGTH_SHORT).show()
 }
 
+/** The panel's bin: deletes every clip, and keeps what is on the system clipboard now from coming back. */
 internal fun ContinuumIME.handleClipClear() {
     if (clipboardBlocked() == 0) {
         systemClip()?.let { keepOut(it) }

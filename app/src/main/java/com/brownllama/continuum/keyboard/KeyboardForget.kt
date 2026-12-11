@@ -76,6 +76,7 @@ private val KeyboardView.binH get() = BIN_SHUT.size * spritePx
 
 /** The bin's middle, where a dragged word goes in: the middle of the keyboard, bar to bottom. */
 internal fun KeyboardView.trashX() = kbWidth / 2f
+/** The bin's height on the screen: half way down the keyboard. */
 internal fun KeyboardView.trashY() = grassBottom / 2f
 
 /** Where the dragged word is (on its paper, above the finger, so the finger doesn't hide it). */

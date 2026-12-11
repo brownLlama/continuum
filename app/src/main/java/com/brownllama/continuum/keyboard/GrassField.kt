@@ -23,6 +23,7 @@ internal class GrassField(val columns: Int, val rows: Int) {
         if (columns > 0 && rows > 0) grow()
     }
 
+    /** Plants the blades: short dark ones behind, then tufts in the middle and in front. */
     private fun grow() {
         // Back: a short, dark blade in every column.
         for (col in 0 until columns) {
@@ -82,6 +83,7 @@ internal class GrassField(val columns: Int, val rows: Int) {
         }
     }
 
+    /** Colours one pixel with [slot]; [front] marks it as standing before the animals. */
     private fun put(col: Int, row: Int, slot: Int, front: Boolean) {
         if (!inside(col, row)) return
         cells[row * columns + col] = slot.toByte()
@@ -93,6 +95,7 @@ internal class GrassField(val columns: Int, val rows: Int) {
     private fun outline() {
         val grass = cells.copyOf()
         val front = fronts.copyOf()
+        // Whether [a] has a pixel at [c], [r].
         fun filled(a: ByteArray, c: Int, r: Int) = inside(c, r) && a[r * columns + c] != 0.toByte()
         for (r in 0 until rows) for (c in 0 until columns) {
             if (filled(grass, c, r)) continue
@@ -105,6 +108,7 @@ internal class GrassField(val columns: Int, val rows: Int) {
         }
     }
 
+    /** Whether [col], [row] is on the field. */
     private fun inside(col: Int, row: Int) = col in 0 until columns && row in 0 until rows
 
     /** A blade height between [low] and [high] of the grass, by [n] (0..1), at least one pixel. */

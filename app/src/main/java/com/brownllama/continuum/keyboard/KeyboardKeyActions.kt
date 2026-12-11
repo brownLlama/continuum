@@ -4,6 +4,7 @@ package com.brownllama.continuum.keyboard
 import com.brownllama.continuum.keyboard.KeyboardView.Panel
 import com.brownllama.continuum.prediction.Tap
 
+/** Between the letters and the number and symbol keys. */
 internal fun KeyboardView.toggleNumbers() = showPanel(if (panel == Panel.LETTERS) Panel.SYMBOLS else Panel.LETTERS)
 
 /** Types [s], or opens the emoji panel for the smiley and the clipboard panel for its icon. */
@@ -15,6 +16,7 @@ internal fun KeyboardView.text(s: String) {
     }
 }
 
+/** Backspace tapped. */
 internal fun KeyboardView.backspace() = listener.onBackspace()
 
 /** A tap (or a released long press, see [Pointer.longPressed]) on key [k]. */

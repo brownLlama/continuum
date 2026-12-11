@@ -48,6 +48,7 @@ internal object Cars {
         return PAINTS.filter { p -> most.all { distance(p[1], it) > APART } }.ifEmpty { PAINTS }
     }
 
+    /** How far apart colours [a] and [b] are, in RGB. */
     fun distance(a: Int, b: Int): Double {
         var sum = 0.0
         for (shift in intArrayOf(0, 8, 16)) {
@@ -68,6 +69,7 @@ internal object Cars {
         val standing = body.size + 3
         val h = standing + LIFT
         val g = Array(h) { CharArray(W) { '.' } }
+        // Sets one pixel, inside the car's width.
         fun put(r: Int, c: Int, ch: Char) {
             if (r in 0 until h && c in 1..W - 2) g[r][c] = ch
         }
@@ -97,7 +99,9 @@ internal object Cars {
         }
         // The windscreen: a dark frame and blue glass.
         val high = if (style == Style.BUGGY) 3 else 4
+        // The windscreen's slant at row [i] up from the belt (upright in a jeep).
         fun lean(i: Int) = if (style == Style.JEEP) 0 else 1 - (i + 1) / 2
+        // The front-most column of the animal's head in body row [r], or -1.
         fun faceFront(r: Int): Int {
             if (r !in body.indices) return -1
             var f = -1
@@ -108,6 +112,7 @@ internal object Cars {
         for (i in 0..high) ws = maxOf(ws, faceFront(belt - 1 - i) + 2 - lean(i))
         ws = minOf(ws, W - 6)
         val bottom = h - 3
+        // The top of the car's body at column [c].
         fun top(c: Int): Int = when {
             style == Style.JEEP -> belt
             c <= 2 -> belt + 2

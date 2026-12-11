@@ -300,6 +300,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val isReady: Boolean get() = decoder != null
     internal val suggestionSlots: List<String> get() = slots
     internal val gifQuery: String get() = query.toString()
+    /** For tests: how often [word] has been typed in the current language. */
     internal fun learnedCount(word: String): Int = Dictionary.keyOf(word)?.let { user.count(it) } ?: 0
     /** For tests: how [touch] has learned this user taps, in the current layout and mode. */
     internal fun touchShape(): TouchModel.Shape? = touch.shape(layout, mode)

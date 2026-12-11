@@ -266,10 +266,12 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
             fill("stats_all", stats.counts(null))
         }
 
+        /** Fills group [key] with one row per count in [counts]. */
         private fun fill(key: String, counts: Map<Mode, TypingStats.Counts>) {
             val group = findPreference<PreferenceGroup>(key) ?: return
             group.removeAll()
             val n = NumberFormat.getIntegerInstance()
+            // Adds a row that only shows a value.
             fun row(title: String, summary: String?) = group.addPreference(
                 Preference(requireContext()).apply {
                     this.title = title
@@ -298,6 +300,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         /** [part] of [whole] in whole percent; the three shares of a mode add up to about 100. */
         private fun pct(part: Long, whole: Long) = if (whole == 0L) 0 else Math.round(part * 100.0 / whole).toInt()
 
+        /** Asks first, then sets the typing statistics back to zero. */
         private fun confirmStatsReset() {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.stats_reset_confirm_title)
@@ -321,6 +324,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
         private val prefs get() = preferenceManager.sharedPreferences!!
 
+        /** The text key [key] expands to, or null if it has none. */
         private fun shortcutText(key: Char) = prefs.getString(Prefs.shortcut(key), null)?.takeIf(String::isNotEmpty)
 
         /** Lists the saved shortcuts (a–z, then 0–9); "Add shortcut" goes once all keys are used. */
@@ -427,6 +431,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         /** The menu rows show the current values of their page, e.g. "Nord · QWERTZ". */
         private fun updateMenuSummaries() {
             val prefs = preferenceManager.sharedPreferences ?: return
+            // The name shown for [value], from the [names] array beside its [values] array.
             fun label(names: Int, values: Int, value: String?): String {
                 val i = resources.getStringArray(values).indexOf(value).coerceAtLeast(0)
                 return resources.getStringArray(names)[i]
@@ -522,6 +527,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 "guide" to R.xml.prefs_guide,
             )
 
+            /** The page named [screen]. */
             fun of(screen: String) = ScreenFragment().apply { arguments = bundleOf(ARG_SCREEN to screen) }
         }
     }

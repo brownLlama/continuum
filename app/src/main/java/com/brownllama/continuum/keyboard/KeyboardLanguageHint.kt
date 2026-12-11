@@ -10,6 +10,7 @@ import kotlin.math.abs
 /** The label's colour: the accent while the hint shows, else the quiet one. */
 internal fun KeyboardView.languageLabelColor() = if (languageHintShowing) theme.accent else theme.dim
 
+/** The short hint after a language switch, until [LANG_HINT_MS] is over. */
 internal fun KeyboardView.drawLanguageHint(c: Canvas) {
     val to = langTo ?: return
     val from = langFrom ?: to

@@ -13,7 +13,9 @@ class Candidate(
     val key: String, val display: String, val score: Float, val emoji: String? = null, val tentative: Boolean = false,
     val edited: Boolean = false,
 ) {
+    /** This candidate scored [bonus] higher. */
     fun plus(bonus: Float) = Candidate(key, display, score + bonus, emoji, tentative, edited)
+    /** This candidate shown as [form]. */
     fun shownAs(form: String) = Candidate(key, form, score, emoji, tentative, edited)
 }
 
@@ -63,6 +65,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         if (n <= dict.maxLength) {
             // Every word not in the context gets its backoff.
             val backoff = ctx.backoff
+            // Scores dictionary entry [idx] as the whole word, with language score [lm].
             fun word(idx: Int, lm: Float) {
                 val s = spatial(dict.letters, dict.offset(idx), table, 0, n, words.floor() - lm)
                 if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) words.offer(idx, s + lm)
@@ -72,6 +75,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val maxLen = minOf(dict.maxLength, n + MAX_COMPLETION_EXTRA)
             for (len in n + 1..maxLen) {
                 val penalty = COMPLETION_PENALTY - COMPLETION_PER_LETTER * (len - n)
+                // Scores entry [idx] as a completion of the taps so far.
                 fun completion(idx: Int, lm: Float) {
                     val s = spatial(dict.letters, dict.offset(idx), table, 0, n, completions.floor() - lm)
                     if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) completions.offer(idx, s + lm)
@@ -355,12 +359,14 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     /** The least a [len]-letter word can cost in edits against [n] taps. */
     private fun minCost(len: Int, n: Int) = if (len == n) MIN_EDIT_COST else kotlin.math.abs(len - n) * MIN_INDEL_COST
 
+    /** How much better a fix must score than [exact] to replace it (less for a known misspelling). */
     private fun correctionMargin(exact: Candidate): Float = when {
         user.count(exact.key) > 0 -> LEARNED_WORD_MARGIN
         dict.indexOf(exact.key).let { it >= 0 && dict.isMisspelling(it) } -> 0f
         else -> CORRECTION_MARGIN
     }
 
+    /** This candidate, marked as a correction. */
     private fun Candidate.edit() = Candidate(key, display, score, emoji, tentative, edited = true)
 
     /** Three columns of the edit DP ([edited]), reused for every word of one decode. */
@@ -557,6 +563,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return s
     }
 
+    /** The letter (0..25) [row] scores highest. */
     private fun argmax(row: FloatArray): Int {
         var best = 0
         for (c in 1 until 26) if (row[c] > row[best]) best = c
@@ -567,6 +574,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     /** The current conversation's words ([recent]; set by the IME for the app being typed in). */
     var recent: ConversationMemory.Recent? = null
 
+    /** The lift for [key] from being used in this conversation (none for short words). */
     private fun recentBoost(key: String, freq: Float): Float {
         val r = recent ?: return 0f
         // Short words ("ok", "im") are what taps confuse most and hardly ever a topic: none for them.
@@ -577,6 +585,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return minOf(kotlin.math.ln(1.0 + x).toFloat(), RECENT_MAX)
     }
 
+    /** The lift for a word the user has typed [count] times, [bigram] of them after the previous word. */
     private fun userBoost(count: Int, bigram: Int, freq: Float): Float {
         val p = kotlin.math.exp(freq.toDouble())
         var r = 0.0
@@ -598,12 +607,14 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
 
     /** Log penalty for completing a dictionary word / a user's word [extra] letters past the taps. */
     private fun dictPenalty(extra: Int) = if (extra == 0) 0f else COMPLETION_PENALTY - COMPLETION_PER_LETTER * extra
+    /** What completing [extra] more letters of a learned word costs. */
     private fun userPenalty(extra: Int) = if (extra == 0) 0f else USER_COMPLETION_PENALTY - USER_COMPLETION_PER_LETTER * extra
 
     /** A user's word's letter codes and dictionary entry (-1 if none), worked out once, not on every tap. */
     private class UserWord(val codes: ByteArray, val index: Int)
     private val userWords = HashMap<String, UserWord>()
 
+    /** [key]'s letter codes and dictionary index, worked out once. */
     private fun userWord(key: String) = userWords.getOrPut(key) {
         UserWord(ByteArray(key.length) { (key[it] - 'a').toByte() }, dict.indexOf(key))
     }
@@ -618,6 +629,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
 
         val value: Float get() = if (heap.size < k) Float.NEGATIVE_INFINITY else heap.peek()!!
 
+        /** Takes [score] into the best k. */
         fun offer(score: Float) {
             if (heap.size < k) heap.add(score)
             else if (score > heap.peek()!!) {
@@ -633,8 +645,10 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val score = FloatArray(k)
         var size = 0
 
+        /** The lowest score still in, or -∞ until there are k. */
         fun floor(): Float = if (size < k) Float.NEGATIVE_INFINITY else score[size - 1]
 
+        /** Takes entry [i] with score [s] in, in order, if it beats the lowest. */
         fun offer(i: Int, s: Float) {
             if (size == k && s <= score[size - 1]) return
             var p = if (size < k) size++ else k - 1
@@ -644,6 +658,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             idx[p] = i; score[p] = s
         }
 
+        /** The entries kept, best first. */
         fun toCandidates(dict: Dictionary) = (0 until size).map {
             Candidate(dict.key(idx[it]), dict.display(idx[it]), score[it], dict.emojiFor(idx[it]))
         }
@@ -654,6 +669,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
 
         /** The spread of taps around a key's centre, across and (full mode) down; see [TouchModel]. */
         internal fun sigmaX(mode: Mode) = if (mode == Mode.MINI) MINI_SIGMA else FULL_SIGMA_X
+        /** See [sigmaX]. */
         internal fun sigmaY(mode: Mode) = if (mode == Mode.MINI) 1f else FULL_SIGMA_Y
         /** [userWords] is trimmed once it holds this many more words than the user's vocabulary. */
         private const val USER_WORD_SLACK = 256

@@ -84,6 +84,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onEnter()
         /** Swipe up and left (a wide sector, see [gesture]): switch between English and German. */
         fun onLanguageToggle()
+        /** Shift tapped. */
         fun onShift()
         /** Suggestion [slot] (an index into the list given to [setSuggestions]) was tapped. */
         fun onSuggestion(slot: Int)
@@ -230,6 +231,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         scheduleAnimal(randomBetween(animalFrequency.openMs))
     }
 
+    /** The keyboard went away: the cursor mode ends, and so does any animal visit. */
     fun keyboardHidden() {
         timer.removeCallbacks(recheckBars)
         setCursorMode(false)
@@ -333,6 +335,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val gifStripH get() = dpu(GIF_STRIP_DP)
     val gifHeaderH: Float get() = if (gifSearching) barH + gifStripH else 0f
 
+    /** Height of everything below the bar: mini mode's two rows, or four rows (the clipboard taller). */
     internal fun bodyHeight(): Float = when {
         mode == Mode.MINI && !panel.big -> stripH + miniRowH
         panel == Panel.CLIPBOARD -> max(fullRowH * 4, min(fullRowH * 4 * CLIP_PANEL_SCALE, resources.displayMetrics.heightPixels * CLIP_PANEL_MAX_SCREEN))
@@ -545,6 +548,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         for (t in gifTiles) (t.image as? Animatable)?.takeIf { it.isRunning }?.stop()
     }
 
+    /** Asks for the next page of GIFs once the grid is scrolled near its end. */
     private fun maybeLoadMoreGifs() {
         val ahead = if (gifSearching) stripCellW * 2 else gifCellH * 1.5f
         if (gifMoreRequested || gifTiles.isEmpty() || gifScroll < maxGifScroll - ahead) return
@@ -557,11 +561,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         return super.onApplyWindowInsets(insets)
     }
 
-    /**
-     * Makes room under the keys for the system bars (see [systemBottom]), from the window's [insets]. When they show
-     * none, the screen's navigation bar is asked for instead ([screenNavigationBar]): after a full-screen landscape app
-     * (a video) the keyboard's window can say 0 until it is hidden and shown again, keys and grass low.
-     */
+    /** Makes room under the keys for the system bars ([systemBottom]); with none in [insets], asks the screen
+     *  ([screenNavigationBar]): after a full-screen video the window can say 0 until shown again. */
     private fun takeSystemBars(insets: WindowInsets?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         // The navigation bar counts even while a full-screen app hides it.
@@ -901,6 +902,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         override fun onReceive(context: Context, intent: Intent) = readPowerSave()
     }
 
+    /** Reads whether battery saver is on, and redraws if that changed. */
     private fun readPowerSave() {
         val on = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false
         if (on == powerSave) return
@@ -999,9 +1001,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     }
     internal val path = Path()
     internal val tmp = RectF()
+    /** Scratch for [text]'s font metrics: reading `text.fontMetrics` would allocate for every label drawn. */
+    internal val metrics = Paint.FontMetrics()
     /** Scratch rects for hit tests (grid cells, the shift menu), so touches and frames allocate nothing. */
     internal val hitRect = RectF()
     internal val nearRect = RectF()
+    /** Where shift's menu is drawn (its hit test uses [hitRect] meanwhile). */
+    internal val menuRect = RectF()
 
     /** Key labels follow shift. */
     internal fun upper(s: String) = if (shift != Shift.OFF) s.uppercase() else s

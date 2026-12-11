@@ -83,6 +83,7 @@ private fun ContinuumIME.resyncSelection(ic: InputConnection) {
 /** Sliding sideways while selecting. */
 private fun ContinuumIME.stretchSelection(ic: InputConnection, steps: Int) {
     if (selBaseStart < 0 || selBaseEnd < 0) return
+    // The selection's start and end with the finger [off] characters from where selecting began.
     fun lo(off: Int) = if (off >= 0) selBaseStart else selBaseStart + off
     fun hi(off: Int) = if (off >= 0) selBaseEnd + off else selBaseEnd
     val off = selOff + steps

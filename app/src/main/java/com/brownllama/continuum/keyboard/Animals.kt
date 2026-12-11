@@ -48,6 +48,7 @@ internal class Species(
         return out.map { String(it) }
     }
 
+    /** The head rows [top] with the eye shut (filled with the face beside it). */
     private fun closedEyes(top: List<String>): List<String> {
         val r = (0..headTo).first { row -> (headFrom until W).any { top[row][it] == EYE } }
         return top.mapIndexed { y, row ->
@@ -124,6 +125,7 @@ internal class Species(
         return outlined(out.map { String(it) })
     }
 
+    /** The colour of sprite character [ch]. */
     fun color(ch: Char) = if (ch == OUTLINE_CHAR) OUTLINE else Cars.PROPS[ch] ?: colors.getValue(ch)
 
     /** The car paints that don't look like this animal ([Cars.paintsFor]). */
@@ -151,6 +153,7 @@ internal class Species(
             val w = rows.first().length
             require(rows.all { it.length == w }) { "every row must be $w wide" }
             val grid = listOf(".".repeat(w)) + rows + listOf(".".repeat(w))
+            // Whether the pixel at [x], [y] is part of the sprite.
             fun filled(x: Int, y: Int) = grid.getOrNull(y)?.getOrNull(x)?.let { it != '.' } == true
             return grid.mapIndexed { y, row ->
                 String(CharArray(w) { x ->
@@ -444,6 +447,7 @@ internal class Species(
 
         val ALL = listOf(SCHIBU, ALEX, SCHIMBA, NIBU, SCHEEPU)
 
+        /** The species saved as [key], or null. */
         fun named(key: String) = ALL.firstOrNull { it.key == key }
 
         /** The animals of the older versions, as the ones that took their place. */
@@ -471,6 +475,7 @@ internal enum class AnimalFrequency(val key: String, val gapMs: LongRange?, val 
     RARELY("rarely", 45 * 60_000L..75 * 60_000L, 2_000L..6_000L);
 
     companion object {
+        /** The frequency saved as [key] ("always" if unknown). */
         fun named(key: String?) = entries.firstOrNull { it.key == key } ?: ALWAYS
     }
 }
@@ -608,6 +613,7 @@ internal class Animal(private val px: Float) {
         meal = null
     }
 
+    /** Where the next stop is, a little way on across [width]; none once the stops are used up. */
     private fun planStop(width: Float) {
         stopAt = if (stopsLeft-- > 0) x + dir * width * (0.12f + Random.nextFloat() * 0.23f) else null
     }
@@ -639,7 +645,9 @@ internal class Animal(private val px: Float) {
         maybeHurry(now)
     }
 
+    /** Walking speed in sprite pixels a second, at the current pace. */
     private fun speed() = species.speed * pace
+    /** How long each walking frame shows, at the current pace. */
     private fun legMs() = (species.frameMs / pace).toLong()
 
     /** Moves on to [now] and draws. */
@@ -749,6 +757,7 @@ internal class Animal(private val px: Float) {
         val top = feet - (face.size + lift) * px
         for (r in face.indices) {
             val row = face[r]
+            // The row's pixel [col] as seen facing the way it goes.
             fun at(col: Int) = row[if (facing > 0) col else wide - 1 - col]
             var col = 0
             while (col < wide) {
@@ -772,6 +781,7 @@ internal class Animal(private val px: Float) {
         return max(1L, next)
     }
 
+    /** Whether the pose has something floating over the animal (Zz, a heart, a note). */
     private fun Pose.floats() = this == Pose.SLEEP || this == Pose.LOVE || this == Pose.SING
 
     /** A little shape ([art]: '.' empty), its [color] at [alpha], with the outline round it, its top left at [x0], [y0]. */

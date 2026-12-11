@@ -17,6 +17,7 @@ class AppThemes(private val context: Context) {
     /** Brand colour per package (null = none found); computing one draws the app's icon. */
     private val brandCache = HashMap<String, Int?>()
 
+    /** The keyboard theme for app [pkg], from its colour. */
     fun themeFor(pkg: String?): KeyboardTheme {
         val color = pkg?.let { colorFor(it) } ?: return KeyboardTheme.NORD_DARK
         return KeyboardTheme.fromColor(color)
@@ -33,6 +34,7 @@ class AppThemes(private val context: Context) {
         color
     }
 
+    /** App [pkg]'s colour: its icon's, else its theme's; null if neither has one. */
     fun brandColor(pkg: String): Int? = brandCache.getOrPut(pkg) {
         runCatching { iconColor(pkg) }.getOrNull() ?: runCatching { themeColor(pkg) }.getOrNull()
     }
@@ -96,6 +98,7 @@ class AppThemes(private val context: Context) {
         /** Greyer brand colours than this have no hue worth keeping; the app gets [fallbackColor]. */
         private const val MIN_BRAND_SATURATION = 0.12f
 
+        /** How saturated [color] is, 0..1. */
         private fun saturation(color: Int) = FloatArray(3).also { ColorUtils.colorToHSL(color, it) }[1]
 
         /** A steady, made-up colour for an app without one: the same package always gets the same hue. */
@@ -145,6 +148,7 @@ class AppThemes(private val context: Context) {
         private val LIGHT_STEPS = listOf(0f, -0.15f, 0.15f, -0.3f, 0.3f, -0.45f, 0.45f)
         private val SAT_STEPS = listOf(0f, -0.25f, 0.25f, -0.5f)
 
+        /** [color] in CIELAB. */
         private fun lab(color: Int) = DoubleArray(3).also { ColorUtils.colorToLAB(color, it) }
 
         private val STOCK_PRIMARIES = setOf(

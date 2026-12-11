@@ -47,9 +47,6 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
     private var funnelCut = false
     private var funnelAt = 0L
 
-    private fun lastHoverX() = hoverX
-    private fun lastHoverY() = hoverY
-
     /** The whole swarm hovers round ([x], [y]), the middle between the jars. */
     fun hover(x: Float, y: Float) {
         hoverX = x
@@ -139,8 +136,8 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
                 // Waiting, round the spot between the jars (or, in the stagger, still round where they were).
                 val a = phase[i] + now * spin[i] / 1000f
                 val r = unit * (9f + (i % 5) * 1.8f)
-                targetX[i] = (if (funneling) lastHoverX() else hoverX) + cos(a) * r
-                targetY[i] = (if (funneling) lastHoverY() else hoverY) + sin(a) * r * 0.7f
+                targetX[i] = hoverX + cos(a) * r
+                targetY[i] = hoverY + sin(a) * r * 0.7f
             } else if (gather) {
                 val a = phase[i] + now * spin[i] / 1000f
                 targetX[i] = lastFx + cos(a) * orbit[i]

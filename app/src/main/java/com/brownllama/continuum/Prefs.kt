@@ -116,5 +116,6 @@ object Prefs {
     /** Text shortcuts: [SHORTCUT_TRIGGER] then one of [SHORTCUT_KEYS] types the text saved under [shortcut]. */
     const val SHORTCUT_TRIGGER = "##"
     const val SHORTCUT_KEYS = "abcdefghijklmnopqrstuvwxyz0123456789"
+    /** The setting holding key [key]'s text shortcut. */
     fun shortcut(key: Char) = "shortcut_${key.lowercaseChar()}"
 }

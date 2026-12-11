@@ -6,6 +6,7 @@ import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 
+/** Sets shift to [s], and the keys show it. */
 internal fun ContinuumIME.setShift(s: Shift) {
     shift = s
     view?.shift = s

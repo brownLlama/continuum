@@ -34,6 +34,7 @@ class KeyVibration(context: Context) {
         runCatching { v.vibrate(effect) }
     }
 
+    /** The tick at the set strength, by amplitude where the motor has it, else by length. */
     private fun build(v: Vibrator): VibrationEffect {
         val s = strength.coerceIn(1, 100) / 100f
         return if (v.hasAmplitudeControl()) {

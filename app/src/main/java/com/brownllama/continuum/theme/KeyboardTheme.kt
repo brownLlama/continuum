@@ -41,6 +41,7 @@ data class KeyboardTheme(
     }
 
     companion object {
+        /** The colour written as [hex]. */
         private fun c(hex: String) = hex.toColorInt()
 
         /** The home-row letter colour: [color]'s hue as a soft pastel. */

@@ -25,6 +25,7 @@ internal class SettingsCards(private val screen: () -> PreferenceScreen?) : Recy
     /** The page's rows as the list shows them. */
     private fun rows(): List<androidx.preference.Preference> {
         val out = ArrayList<androidx.preference.Preference>()
+        // Every visible row of [group], those in its categories too.
         fun walk(group: PreferenceGroup) {
             for (i in 0 until group.preferenceCount) {
                 val p = group.getPreference(i)
@@ -40,6 +41,7 @@ internal class SettingsCards(private val screen: () -> PreferenceScreen?) : Recy
     /** Where row [i] is on its card: whether it starts and ends it (a heading is on none). */
     private class Place(val heading: Boolean, val first: Boolean, val last: Boolean)
 
+    /** Where row [i] sits on its card (first, last, or a heading); null past the end. */
     private fun place(rows: List<androidx.preference.Preference>, i: Int): Place? {
         val p = rows.getOrNull(i) ?: return null
         if (p is PreferenceCategory) return Place(heading = true, first = false, last = false)

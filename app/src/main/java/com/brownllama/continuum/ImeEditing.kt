@@ -13,6 +13,7 @@ import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.stats.TypingStats
 
+/** A tap on the letters: joins the word being typed (or expands a text shortcut). */
 internal fun ContinuumIME.handleLetterTap(tap: Tap) {
     val upper = shift != Shift.OFF
     val t = tap.copy(upper = upper)
@@ -50,6 +51,7 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
     redecode()
 }
 
+/** Types [text] as it is; a German letter or one picked exactly ([insideWord]) joins the word before it. */
 internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) {
     val ic = editor() ?: return
     lastExpansion = null
@@ -98,6 +100,7 @@ internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) 
     showPredictions()
 }
 
+/** Backspace: takes the last letter off the word being typed, else deletes or undoes what came before. */
 internal fun ContinuumIME.handleBackspace() {
     val ic = editor() ?: return
     if (taps.isNotEmpty()) {
@@ -158,6 +161,7 @@ internal fun ContinuumIME.reopenLastCommit(ic: InputConnection): Boolean {
     return true
 }
 
+/** Deletes the word before the cursor (swipe left, or backspace held). */
 internal fun ContinuumIME.handleDeleteWord() {
     val ic = editor() ?: return
     // A word just committed is reopened first, so its alternatives can be offered once it's gone.
@@ -202,6 +206,7 @@ internal fun ContinuumIME.handleDeleteWord() {
     showDeletedWord()
 }
 
+/** Space: commits the word being typed, with a space (after a space, may make it a full stop). */
 internal fun ContinuumIME.handleSpace() {
     val ic = editor() ?: return
     lastExpansion = null
@@ -247,6 +252,7 @@ internal fun ContinuumIME.deleteBefore(ic: InputConnection) {
     if (queryEditor != null) ic.deleteSurroundingText(1, 0) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
 }
 
+/** Enter: commits the word, then runs the field's action or a new line (searching GIFs: shows the results). */
 internal fun ContinuumIME.handleEnter() {
     val ic = editor() ?: return
     lastExpansion = null
@@ -271,6 +277,7 @@ internal fun ContinuumIME.handleEnter() {
     showPredictions()
 }
 
+/** Shift: off → on → caps lock (a quick second tap) → off. */
 internal fun ContinuumIME.handleShift() {
     val now = SystemClock.uptimeMillis()
     setShift(
@@ -284,6 +291,7 @@ internal fun ContinuumIME.handleShift() {
     if (taps.isEmpty() && !punctuationBar) showPredictions()
 }
 
+/** Suggestion [slot] was tapped: it takes the place of the word being typed, or follows the last one. */
 internal fun ContinuumIME.handleSuggestion(slot: Int) {
     val word = slots.getOrNull(slot).orEmpty()
     if (word.isEmpty()) return
@@ -335,6 +343,7 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
     }
 }
 
+/** Switches between mini and full mode, and remembers which. */
 internal fun ContinuumIME.handleModeToggle() {
     finishComposing()
     val next = if (mode == Mode.MINI) Mode.FULL else Mode.MINI
@@ -345,6 +354,7 @@ internal fun ContinuumIME.handleModeToggle() {
     showPredictions()
 }
 
+/** Full mode's bar switch: autocorrect on or off, said in a toast. */
 internal fun ContinuumIME.handleAutocorrectToggle() {
     autocorrect = !autocorrect
     prefs.edit { putBoolean(Prefs.AUTOCORRECT, autocorrect) }
@@ -353,6 +363,7 @@ internal fun ContinuumIME.handleAutocorrectToggle() {
     if (taps.isNotEmpty()) redecode()
 }
 
+/** Suggestion [slot]'s word is no longer suggested. */
 internal fun ContinuumIME.handleForgetSuggestion(slot: Int) {
     val word = slots.getOrNull(slot).orEmpty()
     if (word.isEmpty()) return
@@ -360,6 +371,7 @@ internal fun ContinuumIME.handleForgetSuggestion(slot: Int) {
     if (taps.isNotEmpty()) redecode() else showPredictions()
 }
 
+/** Types [emoji] and counts it towards the most used. */
 internal fun ContinuumIME.handleEmoji(emoji: String) {
     onText(emoji)
     if (learning) emojiHistory.use(emoji)

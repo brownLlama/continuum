@@ -111,8 +111,10 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         }
     }
 
+    /** GIF [index] of the current results, or null. */
     fun gif(index: Int): Gif? = gifs.getOrNull(index)
 
+    /** Downloads (or takes from the cache) [gif]'s preview and hands it to [tile], unless a newer search began. */
     private fun loadPreview(gif: Gif, tile: KeyboardView.GifTile, gen: Int) {
         background {
             val image = runCatching {
@@ -138,6 +140,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         }
     }
 
+    /** [slug] as a file name. */
     private fun safe(slug: String) = slug.replace(UNSAFE, "_").take(80).ifEmpty { "gif" }
 
     /** An animated drawable (Android 9+), or the first frame on older versions. */
@@ -177,6 +180,7 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
         if (!io.isShutdown) runCatching { io.execute(task) }
     }
 
+    /** Stops the downloads; the keyboard is going away. */
     fun shutdown() {
         io.shutdownNow()
         main.removeCallbacksAndMessages(null)

@@ -27,6 +27,7 @@ class UpdateFlow(
     private var dialog: AlertDialog? = null
     @Volatile private var cancelled = false
 
+    /** Checks for a newer release, with a dialog while it looks. */
     fun start() {
         cancelled = false
         checking()
@@ -36,8 +37,10 @@ class UpdateFlow(
         }
     }
 
+    /** Whether the answer can still be shown. */
     private fun usable() = !cancelled && !activity.isFinishing && !activity.isDestroyed
 
+    /** The latest [release] is known: offers it, or says this is the latest. */
     private fun onLatest(release: Release) {
         dismiss()
         if (!Versions.isNewer(installed, release.version)) {
@@ -58,6 +61,7 @@ class UpdateFlow(
             .show().also { dialog = it }
     }
 
+    /** Says the check didn't work. */
     private fun fail() {
         dismiss()
         MaterialAlertDialogBuilder(activity)
@@ -88,6 +92,7 @@ class UpdateFlow(
             .show()
     }
 
+    /** Closes the dialog showing, if any. */
     private fun dismiss() {
         dialog?.dismiss()
         dialog = null
