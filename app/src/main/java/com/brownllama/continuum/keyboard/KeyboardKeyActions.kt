@@ -63,7 +63,7 @@ internal fun KeyboardView.keyTap(k: Key, p: Pointer) {
         Kind.GIF_BACK -> showPanel(Panel.EMOJI)
         Kind.GIF_SEARCH -> openGifSearch()
         Kind.GIF_CANCEL -> closeGifSearch()
-        Kind.CLIP_CLEAR -> if (clips.isNotEmpty()) listener.onClipClear()
+        Kind.CLIP_CLEAR -> if (clipsToClear) listener.onClipClear()
     }
 }
 

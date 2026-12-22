@@ -4,13 +4,14 @@ package com.brownllama.continuum
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Language
+import com.brownllama.continuum.prediction.NextWordNet
+import com.brownllama.continuum.prediction.TwoLanguages
 import com.brownllama.continuum.prediction.UserModel
-import java.io.File
 import java.util.concurrent.Executors
 
 /** The learned words of [l], read on first use. */
 internal fun ContinuumIME.userFor(l: Language): UserModel = users.getOrPut(l) {
-    UserModel(File(filesDir, l.userFile), background = true).also { m ->
+    LearnedWords.of(this, l).also { m ->
         // New words are written a moment later (and when the keyboard closes), not one write each.
         m.onNewWord = {
             main.removeCallbacks(saveLearned)
@@ -19,14 +20,52 @@ internal fun ContinuumIME.userFor(l: Language): UserModel = users.getOrPut(l) {
     }
 }
 
-/** Reads the word list of [l] (on the loading thread) and, if that is still the language, starts using it. */
-internal fun ContinuumIME.loadDictionaryNow(l: Language) {
+/** The learned words the word with this [key] was last learned in; with one language at a time, always [ContinuumIME.user]. */
+internal fun ContinuumIME.userOf(key: String): UserModel = learnedIn[key]?.takeIf { bothLanguages }?.let(::userFor) ?: user
+
+/** The language a word being learned is of: the one it was read in, else the one it likely is. */
+internal fun ContinuumIME.languageOf(word: String, key: String): Language {
+    val d = decoder as? TwoLanguages ?: return language
+    val read = result?.let { r -> (r.words + r.completions + r.corrections).filter { it.key == key } }.orEmpty()
+    return (read.firstOrNull { it.display.equals(word, ignoreCase = true) } ?: read.firstOrNull())?.language ?: d.languageOf(key)
+}
+
+/** With both languages: a new text is likely in the main one, or in the one last typed in this app. */
+internal fun ContinuumIME.startLanguages() {
+    val d = decoder as? TwoLanguages ?: return
+    val english = appEnglish[currentPackage]?.let { 0.5f + (it - 0.5f) * (2 * APP_LANGUAGE_SHARE - 1) }
+        ?: if (language.english) MAIN_LANGUAGE_SHARE else 1 - MAIN_LANGUAGE_SHARE
+    d.prior = english
+    d.readAfter(emptyList())
+}
+
+/** Leaving a field: remembers which language was typed in it, for the next one in this app. */
+internal fun ContinuumIME.noteAppLanguage() {
+    val d = decoder as? TwoLanguages ?: return
+    val pkg = currentPackage ?: return
+    if (learning && prevWord != null) appEnglish[pkg] = d.share(Language.EN)
+}
+
+/**
+ * Reads the word list of [l], and with [both] the other one's too (on the loading thread), and, if that is still what is
+ * wanted, starts using it.
+ */
+internal fun ContinuumIME.loadDictionaryNow(l: Language, both: Boolean) {
     val d = runCatching { Dictionary.load(this, l) }.getOrNull()
+    val second = if (both) runCatching { Dictionary.load(this, l.other) }.getOrNull() else null
+    val nets = listOfNotNull(l, l.other.takeIf { both }).associateWith { x -> runCatching { assets.open(x.netAsset).use(NextWordNet::read) }.getOrNull() }
     main.post {
         dictLoads--
-        if (d == null || l != language) return@post
-        dict = d
-        decoder = Decoder(d, user)
+        if (d == null || l != language || both != bothLanguages) return@post
+        val first = Decoder(d, userFor(l)).also { it.net = nets[l] }
+        val other = second?.let { Decoder(it, userFor(l.other)).also { o -> o.net = nets[l.other] } }
+        // English is always the first of the two (see [ContinuumIME.appEnglish]).
+        decoder = when {
+            other == null -> first
+            l.english -> TwoLanguages(first, other)
+            else -> TwoLanguages(other, first)
+        }
+        startLanguages()
         applyTouchPrefs()
         if (taps.isNotEmpty()) redecode() else showPredictions()
     }
@@ -36,7 +75,8 @@ internal fun ContinuumIME.loadDictionaryNow(l: Language) {
 internal fun ContinuumIME.loadDictionaryInBackground(l: Language) {
     dictLoads++
     val loader = Executors.newSingleThreadExecutor()
-    loader.execute { loadDictionaryNow(l) }
+    val both = bothLanguages
+    loader.execute { loadDictionaryNow(l, both) }
     loader.shutdown()
 }
 
@@ -44,7 +84,6 @@ internal fun ContinuumIME.loadDictionaryInBackground(l: Language) {
 internal fun ContinuumIME.releaseDictionary() {
     if (typingActive || taps.isNotEmpty() || dictLoads > 0) return
     decoder = null
-    dict = null
     result = null
 }
 
@@ -53,10 +92,11 @@ internal fun ContinuumIME.ensureDictionary() {
     if (decoder == null && dictLoads == 0) loadDictionaryInBackground(language)
 }
 
-/** The language was changed: from here on words are read from, and learned in, the new one. */
+/** The language was changed, or reading both at once: from here on words are read from, and learned in, what is chosen now. */
 internal fun ContinuumIME.applyLanguage() {
     val wanted = Language.named(prefs.getString(Prefs.LANGUAGE, null))
-    if (wanted == language) return
+    val both = prefs.getBoolean(Prefs.BOTH_LANGUAGES, Prefs.BOTH_LANGUAGES_DEFAULT)
+    if (wanted == language && both == bothLanguages) return
     if (taps.isNotEmpty()) {
         finishComposing()
         taps.clear()
@@ -73,10 +113,17 @@ internal fun ContinuumIME.applyLanguage() {
     afterNumber = null
     deletedTaps.clear()
     result = null
-    decoder = null
-    dict = null
-    loadDictionaryInBackground(wanted)
+    appEnglish.clear()
+    if (both && bothLanguages && decoder is TwoLanguages) {
+        // Both lists are in use already: only the main language changes.
+        startLanguages()
+    } else {
+        bothLanguages = both
+        learnedIn.clear()
+        decoder = null
+        loadDictionaryInBackground(wanted)
+    }
     showPredictions()
     // A small animated hint (and the language label) shows which language it is now.
-    view?.showLanguageHint(old, wanted)
+    if (old != wanted) view?.showLanguageHint(old, wanted)
 }

@@ -40,6 +40,9 @@ object Prefs {
     const val ANIMALS_DEFAULT = true
     /** The language typed in, a [com.brownllama.continuum.prediction.Language.code]: "en" or "de". */
     const val LANGUAGE = "language"
+    /** German and English read at once, whichever [LANGUAGE] is chosen. */
+    const val BOTH_LANGUAGES = "both_languages"
+    const val BOTH_LANGUAGES_DEFAULT = false
 
     /** Species keys (Species.key); every one by default. */
     const val ANIMAL_KINDS = "animal_kinds"

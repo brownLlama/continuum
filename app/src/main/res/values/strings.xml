@@ -114,6 +114,8 @@
     <!-- Typing -->
     <string name="pref_language">Language</string>
     <string name="pref_language_summary">English or German, each with its own words and learned words. Also a swipe up and left on the keys.</string>
+    <string name="pref_both_languages">German and English together</string>
+    <string name="pref_both_languages_summary">Reads both languages at once, so you can switch in the middle of a sentence. It goes by the words before; the language above is where a new text starts.</string>
     <string name="pref_autocorrect">Autocorrect</string>
     <string name="pref_autocorrect_summary">Full keyboard only. Off: words are typed exactly and learned. Also the switch in the suggestion bar.</string>
     <string name="pref_autocaps">Auto-capitalisation</string>
@@ -138,6 +140,29 @@
     <string name="pref_clipboard_keep">Keep copies for</string>
     <string name="cat_learned">Learned words</string>
     <string name="pref_clear">Forget learned words</string>
+    <string name="pref_words">Your words</string>
+    <string name="pref_words_summary">Look through what the keyboard learned: correct, add or delete single words.</string>
+    <string name="words_search">Find a word</string>
+    <string name="words_own">Your own</string>
+    <string name="words_all">All typed</string>
+    <string name="words_hidden">Hidden</string>
+    <string name="words_own_empty">Names and other words the keyboard didn\'t know show up here once you have typed them.</string>
+    <string name="words_all_empty">Nothing learned yet.</string>
+    <string name="words_hidden_empty">Words you drag from the suggestions into the bin show up here.</string>
+    <string name="words_none_found">No such word.</string>
+    <string name="words_reading">One moment…</string>
+    <string name="words_add">Add word</string>
+    <string name="words_edit">Edit word</string>
+    <string name="words_save">Save</string>
+    <string name="words_delete">Delete</string>
+    <string name="words_unhide">Suggest again</string>
+    <string name="words_hidden_message">You took this word out of the suggestions.</string>
+    <string name="words_not_a_word">One word, without digits or spaces</string>
+    <!-- How often a word was typed, and its language. -->
+    <plurals name="words_typed">
+        <item quantity="one">typed once · %2$s</item>
+        <item quantity="other">typed %1$d times · %2$s</item>
+    </plurals>
     <string name="pref_touch_adapt">Learn how you tap</string>
     <string name="pref_touch_adapt_summary">Where your thumbs land on each letter is learned from the words you keep, so rough taps are read the way you mean them. Stays on the phone.</string>
     <string name="pref_clear_summary">Clear the words and phrases learned from your typing, and how you tap</string>
@@ -227,17 +252,17 @@
     <string name="guide_numbers_title">Numbers and symbols</string>
     <string name="guide_numbers">123 opens two pages of numbers and symbols. In mini mode, swipe down for the number row; hold on it to zoom in, like the letters.</string>
     <string name="guide_fields_title">Passwords and numbers</string>
-    <string name="guide_fields">Password and number fields always open the full keyboard, type exactly what you tap, and never learn from what you type.</string>
+    <string name="guide_fields">Password and number fields always open the full keyboard, type exactly what you tap, and never learn from what you type. Your password manager\'s suggestions show up in the bar.</string>
     <string name="guide_cat_4">Emoji, clipboard and GIFs</string>
     <string name="guide_emoji_title">Emoji</string>
     <string name="guide_emoji">In mini mode, hold the row, slide up and onto ☺. In the full keyboard, hold the comma. Tabs at the top jump between groups; your most used emoji come first.</string>
     <string name="guide_clipboard_title">Clipboard</string>
-    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it, or tap the bin to clear all. Copied pictures show up too, and so does each new screenshot if you turn that on (Typing → Clipboard → Screenshots in clipboard; it needs access to photos and looks only at the Screenshots folder); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
+    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it; hold it to pin it or delete just that one. The bin at the top clears all but the pinned ones. One-time codes and card numbers disappear by themselves after 10 minutes. Copied pictures show up too, and so does each new screenshot if you turn that on (Typing → Clipboard → Screenshots in clipboard; it needs access to photos and looks only at the Screenshots folder); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
     <string name="guide_gif_title">GIFs</string>
     <string name="guide_gif">In the emoji panel, tap GIF. Tap the search field to type, enter to search, then tap a GIF to send it. Apps that don\'t take GIFs get the link instead. Needs a free KLIPY key (Settings → GIFs), where you can also hide the GIF tab.</string>
     <string name="guide_cat_5">Learning and privacy</string>
     <string name="guide_learning_title">Learning your words</string>
-    <string name="guide_learning">Continuum learns the words you type, how you spell them, and which words follow which. A new word typed once shows up next to the best guess; type it again or pick it from the bar and it becomes a normal suggestion. It also learns where your thumbs land on each letter, from the words you keep (Typing → Learn how you tap). Typing → Forget learned words clears everything learned.</string>
+    <string name="guide_learning">Continuum learns the words you type, how you spell them, and which words follow which. A new word typed once shows up next to the best guess; type it again or pick it from the bar and it becomes a normal suggestion. It also learns where your thumbs land on each letter, from the words you keep (Typing → Learn how you tap). Typing → Forget learned words clears everything learned. Settings → Typing → Your words lists them all, to correct, add or delete.</string>
     <string name="guide_privacy_title">Privacy</string>
     <string name="guide_privacy">Everything you type stays on your phone and is never backed up to the cloud. Email, web address and private (incognito) fields teach it nothing. The only thing that goes online is a GIF search, sent to KLIPY.</string>
     <string name="guide_cat_6">Settings</string>
@@ -299,7 +324,10 @@
     <string name="acc_gifs">GIFs</string>
     <string name="acc_gif">GIF %1$d</string>
     <string name="acc_close_search">Close search</string>
-    <string name="acc_clip_clear">Delete all copied text and pictures</string>
+    <string name="acc_clip_clear">Delete all copied text and pictures that aren\'t pinned</string>
+    <string name="acc_clip_pin">Pin this copy</string>
+    <string name="acc_clip_unpin">Unpin this copy</string>
+    <string name="acc_clip_delete">Delete this copy</string>
 
     <!-- Chameleon takes each app's colour; the rest are KeyboardTheme.PRESETS. -->
     <!-- How long the clipboard history keeps a copy; the values are hours (Prefs.CLIPBOARD_KEEP). -->

@@ -112,8 +112,12 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         fun onClipboardOpen()
         /** Clip [index] (in the order given to [setClips]) was tapped: paste it. */
         fun onClipPicked(index: Int)
-        /** The clipboard panel's bin: delete every clip. */
+        /** The clipboard panel's bin: delete every clip that isn't pinned. */
         fun onClipClear()
+        /** Clip [index] was held, and its pin tapped: pin it, or no longer. */
+        fun onClipPin(index: Int)
+        /** Clip [index] was held, and its bin tapped: delete just this one. */
+        fun onClipDelete(index: Int)
         /** The keyboard was moved to a side or back to full width (the sapling, the mushroom, the forest): remember it. */
         fun onDockChange(dock: Dock)
     }
@@ -225,6 +229,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         timer.removeCallbacks(recheckBars)
         BARS_SETTLE_MS.forEach { timer.postDelayed(recheckBars, it) }
         meadow.regrow()
+        wakeWind()
         // Opened again one-handed: a new forest beside it.
         if (dock != Dock.NONE) forest.reseed()
         if (animalFrequency.gapMs == null) nextAnimalAt = 0L
@@ -411,6 +416,10 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal var clipImages: List<Bitmap?> = emptyList()
     /** Per card, the picture's height ÷ width as kept with it; 0 if not known (then its thumbnail's, or square). */
     internal var clipAspects: List<Float> = emptyList()
+    /** Per card, whether it is pinned. */
+    internal var clipPinned: List<Boolean> = emptyList()
+    /** The card that was held, showing its pin and its bin; -1 for none. */
+    internal var clipMenu = -1
     internal val clipImagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     /** Each thumbnail as a shader, so a picture is drawn with rounded corners in one step (no clip path). */
     internal val clipShaders = HashMap<Bitmap, BitmapShader>()
@@ -443,9 +452,11 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** The copies to show, newest first. */
     fun setClips(
         texts: List<String?>, emptyMessage: String? = null,
-        images: List<Bitmap?> = emptyList(), aspects: List<Float> = emptyList(),
+        images: List<Bitmap?> = emptyList(), aspects: List<Float> = emptyList(), pinned: List<Boolean> = emptyList(),
     ) {
         clips = texts
+        clipPinned = pinned
+        clipMenu = -1
         clipImages = images
         clipAspects = aspects
         clipShaders.keys.retainAll(images.filterNotNullTo(HashSet()))
@@ -610,6 +621,32 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     internal val grassLayer: View = GrassLayer().also { addView(it) }
 
+    /** The password manager's suggestions, over the bar while there are any ([setInlineViews]). */
+    internal val inlineStrip = InlineStrip(context).also { addView(it) }
+    /** How tall such a suggestion is drawn, in px. */
+    internal val inlineHeight: Int get() = (barH - dpu(8f)).roundToInt()
+
+    /** Shows [views] over the suggestion bar; none gives the bar back. */
+    fun setInlineViews(views: List<View>) {
+        if (views.isEmpty() && inlineStrip.views.isEmpty()) return
+        inlineStrip.show(views, pad.roundToInt())
+        placeInlineStrip()
+        accessibility.changed()
+    }
+
+    /** Where [inlineStrip] goes: right over the bar, but not over a panel that has its own. */
+    private fun placeInlineStrip() {
+        val on = inlineStrip.views.isNotEmpty() && !panel.big && !gifSearching
+        inlineStrip.visibility = if (on) VISIBLE else GONE
+        if (!on) return
+        inlineStrip.setBackgroundColor(theme.background)
+        val top = (overlayH + gifHeaderH).roundToInt()
+        inlineStrip.measure(
+            MeasureSpec.makeMeasureSpec(kbWidth.roundToInt(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(barH.roundToInt(), MeasureSpec.EXACTLY),
+        )
+        inlineStrip.layout(kbLeft.roundToInt(), top, (kbLeft + kbWidth).roundToInt(), top + barH.roundToInt())
+    }
+
     /** Where [grassLayer] goes: from the top of the grass to the bottom of the view. */
     private fun placeGrassLayer() {
         val h = grassHeight
@@ -619,7 +656,10 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         grassLayer.layout(0, top, width, height)
     }
 
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = placeGrassLayer()
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        placeGrassLayer()
+        placeInlineStrip()
+    }
 
     /** Redraws the keyboard, its grass layer included. */
     override fun invalidate() {
@@ -630,7 +670,10 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     }
 
     /** Every touch is the keyboard's own: the grass layer only draws. */
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
+    /** Every touch is the keyboard's own, but for those on the password manager's suggestions. */
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+        inlineStrip.visibility != VISIBLE || ev.y < inlineStrip.top || ev.y >= inlineStrip.bottom ||
+            ev.x < inlineStrip.left || ev.x >= inlineStrip.right
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = relayout()
 
@@ -862,6 +905,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** The grass under the keys, where the animals walk ([drawGrass], [drawGrassFront], [animalFeet]). */
     internal val grass = Grass(spritePx)
     internal var lastTouchAt = 0L
+    /** The wind has died down until the next touch ([Wind.REST_AFTER_MS]). */
+    internal var windRests = false
 
     // ---- the language hint ------------------------------------------------------------------
 

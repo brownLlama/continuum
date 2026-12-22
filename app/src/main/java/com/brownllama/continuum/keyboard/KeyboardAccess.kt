@@ -79,7 +79,13 @@ internal fun KeyboardView.buildAccessNodes(): List<AccessNode> {
         panel == Panel.CLIPBOARD -> for ((i, clip) in clips.withIndex()) {
             clipCardRect(i, cell)
             val label = clip?.take(CLIP_PREVIEW_CHARS) ?: resources.getString(R.string.clip_image_label)
-            if (cell.intersect(clipRect)) add(cell, label) { listener.onClipPicked(i) }
+            if (!cell.intersect(clipRect)) continue
+            // A screen reader can't hold a card: its pin and bin are always there, on the card's lower corners.
+            val b = min(dpu(20f), cell.height() / 2)
+            val pin = if (clipPinned.getOrNull(i) == true) R.string.acc_clip_unpin else R.string.acc_clip_pin
+            add(cell.left, cell.top, cell.right, cell.bottom - b, label) { listener.onClipPicked(i) }
+            add(cell.left, cell.bottom - b, cell.centerX(), cell.bottom, resources.getString(pin)) { listener.onClipPin(i) }
+            add(cell.centerX(), cell.bottom - b, cell.right, cell.bottom, resources.getString(R.string.acc_clip_delete)) { listener.onClipDelete(i) }
         }
     }
     if (mode == Mode.MINI && panel == Panel.LETTERS) {

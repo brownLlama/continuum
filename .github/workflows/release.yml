@@ -43,6 +43,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # Before the key is there and anything is published: a tag on a broken state releases nothing.
+      - name: Run unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug
+
       - name: Restore signing key
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}

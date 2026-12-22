@@ -32,6 +32,8 @@ class Keyboard(prefs: Map<String, Any> = emptyMap()) {
     lateinit var view: KeyboardView
 
     init {
+        // The next-word network's work is done at once, so what a test reads is what the keyboard settles on.
+        com.brownllama.continuum.prediction.Decoder.netExecutor = java.util.concurrent.Executor { it.run() }
         val p = PreferenceManager.getDefaultSharedPreferences(context).edit()
         for ((k, v) in prefs) when (v) {
             is Boolean -> p.putBoolean(k, v)

@@ -17,6 +17,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Whether the bin has anything to delete: a clip that isn't pinned. */
+internal val KeyboardView.clipsToClear: Boolean get() = clips.indices.any { clipPinned.getOrNull(it) != true }
+
 /** The clipboard panel: its title in the bar, then the cards (see [layoutClipCards]). */
 internal fun KeyboardView.drawClipboard(c: Canvas) {
     val t = theme
@@ -50,16 +53,43 @@ internal fun KeyboardView.drawClipboard(c: Canvas) {
             c.drawRoundRect(tmp, radius, radius, fill)
             if (clip == null) {
                 clipImages.getOrNull(i)?.let { drawClipImage(c, it, radius) }
-                continue
+            } else {
+                val layout = clipLayout(clip)
+                c.withSave {
+                    c.clipRect(tmp)
+                    c.translate(tmp.left + inset, tmp.top + (tmp.height() - layout.height) / 2)
+                    layout.draw(c)
+                }
             }
-            val layout = clipLayout(clip)
-            c.withSave {
-                c.clipRect(tmp)
-                c.translate(tmp.left + inset, tmp.top + (tmp.height() - layout.height) / 2)
-                layout.draw(c)
-            }
+            clipCardRect(i, tmp)
+            if (i == clipMenu) drawClipMenu(c, radius, pinned = clipPinned.getOrNull(i) == true)
+            else if (clipPinned.getOrNull(i) == true) drawPinnedCorner(c)
         }
     }
+}
+
+/** The held card ([tmp]) covered by its two buttons: the pin on its left half, the bin on its right. */
+private fun KeyboardView.drawClipMenu(c: Canvas, radius: Float, pinned: Boolean) {
+    val t = theme
+    val y = (max(tmp.top, clipRect.top) + min(tmp.bottom, clipRect.bottom)) / 2
+    fill.color = t.keyPressed
+    c.drawRoundRect(tmp, radius, radius, fill)
+    val s = dpu(10f)
+    icons.pin(c, tmp.left + tmp.width() * 0.25f, y, s, if (pinned) t.accent else t.text, filled = pinned)
+    icons.trash(c, tmp.left + tmp.width() * 0.75f, y, s, t.text)
+    fill.color = t.dim
+    c.drawRect(tmp.centerX() - dpu(0.5f), y - s, tmp.centerX() + dpu(0.5f), y + s, fill)
+}
+
+/** A small pin in the top right corner of a pinned card ([tmp]). */
+private fun KeyboardView.drawPinnedCorner(c: Canvas) {
+    val t = theme
+    val r = dpu(9f)
+    val x = tmp.right - r - dpu(2f)
+    val y = tmp.top + r + dpu(2f)
+    fill.color = t.keyPressed
+    c.drawCircle(x, y, r, fill)
+    icons.pin(c, x, y, r * 0.55f, t.accent, filled = true)
 }
 
 /** A copied picture on its card ([tmp]), whole. */

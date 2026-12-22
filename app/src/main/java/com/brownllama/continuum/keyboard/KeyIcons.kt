@@ -7,6 +7,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.inputmethod.EditorInfo
 import kotlin.math.max
+import kotlin.math.min
 
 /** The keyboard's line icons (shift, ⌫, enter, the emoji tabs, ☺ …). */
 class KeyIcons(private val density: Float, fonts: KeyFonts) {
@@ -270,6 +271,26 @@ class KeyIcons(private val density: Float, fonts: KeyFonts) {
         c.drawRoundRect(tmp, s * 0.12f, s * 0.12f, fill)
         c.drawLine(cx - s * 0.4f, cy - s * 0.1f, cx + s * 0.4f, cy - s * 0.1f, stroke)
         c.drawLine(cx - s * 0.4f, cy + s * 0.4f, cx + s * 0.15f, cy + s * 0.4f, stroke)
+    }
+
+    /** A drawing pin, about 2 × [s] tall, [filled] while it holds something. */
+    fun pin(c: Canvas, cx: Float, cy: Float, s: Float, color: Int, filled: Boolean) {
+        stroke.color = color
+        stroke.strokeWidth = min(iconStroke, s * 0.3f)
+        path.reset()
+        path.moveTo(cx - s * 0.45f, cy - s)
+        path.lineTo(cx + s * 0.45f, cy - s)
+        path.lineTo(cx + s * 0.3f, cy - s * 0.25f)
+        path.lineTo(cx + s * 0.65f, cy + s * 0.2f)
+        path.lineTo(cx - s * 0.65f, cy + s * 0.2f)
+        path.lineTo(cx - s * 0.3f, cy - s * 0.25f)
+        path.close()
+        if (filled) {
+            fill.color = color
+            c.drawPath(path, fill)
+        }
+        c.drawPath(path, stroke)
+        c.drawLine(cx, cy + s * 0.2f, cx, cy + s, stroke)
     }
 
     /** A bin, about 2 × [s] across: clears the clipboard. */

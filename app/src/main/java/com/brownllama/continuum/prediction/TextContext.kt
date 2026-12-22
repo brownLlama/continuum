@@ -24,6 +24,28 @@ object TextContext {
         return prev to prev2
     }
 
+    /** The keys of the plain words in [before], first to last; [whole] if it is the text from its very start. */
+    fun words(before: CharSequence, whole: Boolean): List<String> {
+        val out = ArrayList<String>()
+        var from = before.length
+        while (from > 0) {
+            val w = word(before, from)
+            // A word at the very start may be the end of a longer one.
+            if (w.key != null && (whole || w.start > 0)) out += w.key
+            from = if (w.start == w.end) w.start - 1 else w.start
+        }
+        return out.asReversed()
+    }
+
+    /** The keys of the words of the sentence the cursor is in, first to last (none if it can't be told where it starts). */
+    fun sentence(before: CharSequence, whole: Boolean): List<String> {
+        var start = before.length
+        while (start > 0 && before[start - 1] !in SENTENCE_BREAKS) start--
+        // The window cut the sentence off: its first words are missing, and the rest may still say a lot.
+        val begins = start > 0 || whole
+        return words(before.subSequence(start, before.length), whole = begins).takeIf { begins || it.size >= 2 }.orEmpty()
+    }
+
     /** The word that ends at or before [from] ([key] null if there is none, or it isn't plain), and where it is. */
     private class Found(val key: String?, val start: Int, val end: Int)
 

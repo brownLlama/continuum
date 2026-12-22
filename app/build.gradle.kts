@@ -81,6 +81,8 @@ dependencies {
     // ExploreByTouchHelper, which describes the custom-drawn keyboard to screen readers. (The
     // libraries above already bring this version in; it is named because the app uses it itself.)
     implementation("androidx.customview:customview:1.2.0")
+    // The look of password-manager suggestions in the bar (ImeInlineFill.kt): the password app draws them, in this style.
+    implementation("androidx.autofill:autofill:1.3.0")
     // Installs the startup profile (src/main/baseline-prof.txt) on sideloaded installs too.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation("junit:junit:4.13.2")

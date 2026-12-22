@@ -48,6 +48,16 @@ Built by a script (`tools/next_words/build_triples.py`):
 - No text from the sentences is included, only these numbers.
 - `next_words3.tsv` and `next_words3_de.tsv` are shared under CC BY 2.0 FR, with the attribution above.
 
+## Next-word networks: `app/src/main/assets/next_net.bin` and `next_net_de.bin`
+
+Trained by a script (`tools/next_net/train.py`, from the text `tools/next_net/prep.py` collects):
+
+- **Source 1:** English and German film and TV subtitles from the [OpenSubtitles](http://www.opensubtitles.org) collection as published by [OPUS](https://opus.nlpl.eu/OpenSubtitles.php) (OpenSubtitles v2018, monolingual files): P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016. About 60 MB of each language's compressed file was read, past its first 30 MB.
+- **Source 2:** English and German sentences from [Tatoeba](https://tatoeba.org), by the Tatoeba contributors. **Licence:** [Creative Commons Attribution 2.0 France (CC BY 2.0 FR)](https://creativecommons.org/licenses/by/2.0/fr/).
+- **Changes:** lower-cased, letters only (German ä, ö, ü and ß as a, o, u, ss), each line a sentence, only the 20,000 commonest words of `words.txt` / `words_de.txt` by name (the rest as "unknown"), and the sentences of the app's typing tests removed. A small network (word embeddings, one GRU layer) was trained to tell the next word from the words before it; the files hold its weights, rounded to 8 bits, and its 20,000 words.
+- No sentence of either source is in the files, only the network's weights and its list of words.
+- `next_net.bin` and `next_net_de.bin` are shared under CC BY 2.0 FR, with the attributions above.
+
 ## Common misspellings: `app/src/main/assets/misspellings.txt`
 
 - **Source:** Wikipedia, [Lists of common misspellings/For machines](https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines), by Wikipedia contributors.
@@ -109,6 +119,7 @@ authorization of the copyright holder.
 |---|---|
 | [AndroidX AppCompat](https://developer.android.com/jetpack/androidx/releases/appcompat) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | [AndroidX Preference](https://developer.android.com/jetpack/androidx/releases/preference) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| [AndroidX Autofill](https://developer.android.com/jetpack/androidx/releases/autofill) (the look of password-manager suggestions) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | [AndroidX CustomView](https://developer.android.com/jetpack/androidx/releases/customview) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | [Material Components for Android](https://github.com/material-components/material-components-android) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | [Kotlin standard library](https://kotlinlang.org/) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |

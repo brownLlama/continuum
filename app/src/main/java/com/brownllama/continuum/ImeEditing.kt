@@ -10,12 +10,14 @@ import androidx.core.content.edit
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import com.brownllama.continuum.prediction.Dictionary
+import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.stats.TypingStats
 
 /** A tap on the letters: joins the word being typed (or expands a text shortcut). */
 internal fun ContinuumIME.handleLetterTap(tap: Tap) {
+    dismissInline()
     val upper = shift != Shift.OFF
     val t = tap.copy(upper = upper)
     lastExpansion = null
@@ -56,6 +58,7 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
 
 /** Types [text] as it is; a German letter or one picked exactly ([insideWord]) joins the word before it. */
 internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) {
+    dismissInline()
     val ic = editor() ?: return
     lastExpansion = null
     if (taps.isEmpty() && text.length == 1 && !insideWord && expandShortcut(text[0])) return
@@ -375,7 +378,7 @@ internal fun ContinuumIME.handleAutocorrectToggle() {
 internal fun ContinuumIME.handleForgetSuggestion(slot: Int) {
     val word = slots.getOrNull(slot).orEmpty()
     if (word.isEmpty()) return
-    user.forget(Dictionary.keyOf(word), word)
+    for (u in if (bothLanguages) Language.entries.map(::userFor) else listOf(user)) u.forget(Dictionary.keyOf(word), word)
     if (taps.isNotEmpty()) redecode() else showPredictions()
 }
 

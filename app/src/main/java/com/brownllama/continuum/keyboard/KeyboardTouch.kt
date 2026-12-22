@@ -31,6 +31,7 @@ internal fun KeyboardView.handleTouch(e: MotionEvent) {
     when (e.actionMasked) {
         MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
             // An animal walks on (touches go to the keys); a visit only starts in a pause in typing.
+            wakeWind()
             lastTouchAt = e.eventTime
             scheduleAnimal()
             // A new finger landing finishes simple taps still in progress, keeping fast two-thumb typing in order.
@@ -143,7 +144,10 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
         timer.postDelayed(r, REPEAT_DELAY_MS)
     } else if (p.area.scene || p.caught) {
         // The tree, the trackpad and the garden have no hold, nor a touch that stopped a gliding list.
-    } else if (p.area != Area.GRID) {
+    } else if (p.area == Area.GRID) {
+        // A held clip shows its pin and its bin.
+        if (panel == Panel.CLIPBOARD && clips.isNotEmpty()) timer.postDelayed(p.longPress, FORGET_HOLD_MS)
+    } else {
         // A suggestion takes a longer hold (to drag it to the bin), and a key's small character its own:
         // either way a slow tap still does what a tap does.
         val wait = when {
@@ -230,7 +234,12 @@ internal fun KeyboardView.onLongerPress(p: Pointer) {
 internal fun KeyboardView.onLongPress(p: Pointer) {
     if (pointers[p.id] !== p || p.moved) return
     when (p.area) {
-        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM, Area.GRID -> {}
+        Area.TREE, Area.CURSOR, Area.GARDEN, Area.SAPLING, Area.MUSHROOM -> {}
+        Area.GRID -> if (panel == Panel.CLIPBOARD) clipAt(p.downX, p.downY)?.let {
+            p.consumed = true
+            clipMenu = it
+            keyVibration.tap()
+        }
         Area.STRIP, Area.LETTERS -> startZoom(p)
         Area.KEY -> when (p.key!!.kind) {
             Kind.SPACE -> {
@@ -453,7 +462,7 @@ internal fun KeyboardView.tap(p: Pointer) {
         Area.GRID -> if (!p.moved) {
             when {
                 showsGifs -> gifAt(p.downX, p.downY)?.let(listener::onGifPicked)
-                panel == Panel.CLIPBOARD -> clipAt(p.downX, p.downY)?.let(listener::onClipPicked)
+                panel == Panel.CLIPBOARD -> clipTapped(p.downX, p.downY)
                 else -> emojiAt(p.downX, p.downY)?.let(listener::onEmoji)
             }
         }
