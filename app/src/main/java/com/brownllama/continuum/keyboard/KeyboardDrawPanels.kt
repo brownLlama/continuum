@@ -25,15 +25,17 @@ internal fun KeyboardView.drawClipboard(c: Canvas) {
     text.textAlign = Paint.Align.CENTER
     c.withClip(clipRect) {
         if (clips.isEmpty()) {
-            val message = clipMessage ?: resources.getString(R.string.clip_empty)
+            val lines = (clipMessage ?: resources.getString(R.string.clip_empty)).lines()
             // A longer message is shrunk to the panel's width.
             var size = dp(14f)
             text.typeface = regular
             text.textSize = size
             val room = clipRect.width() - 4 * pad
-            val w = text.measureText(message)
+            val w = lines.maxOf { text.measureText(it) }
             if (w > room && w > 0f) size *= room / w
-            drawText(c, message, clipRect.centerX(), clipRect.centerY(), size, t.dim, regular)
+            for ((i, line) in lines.withIndex()) {
+                drawText(c, line, clipRect.centerX(), clipRect.centerY() + (i - (lines.size - 1) / 2f) * size * 1.6f, size, t.dim, regular)
+            }
             return@withClip
         }
         val pressed = pointers.values.firstOrNull { it.area == Area.GRID && !it.moved && !it.consumed }

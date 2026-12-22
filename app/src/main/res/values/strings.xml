@@ -134,10 +134,6 @@
     <string name="pref_screenshots_summary">Each new screenshot shows up in the clipboard panel, ready to send. Continuum only looks at the Screenshots folder, needs access to photos for it, and uses the pictures for nothing else.</string>
     <string name="pref_screenshots_permission">Allow photo access</string>
     <string name="pref_screenshots_permission_summary">Screenshots in clipboard needs it. Choose \"Allow all\": with only selected photos, new screenshots can\'t be seen.</string>
-    <string name="screenshots_ask_title">Screenshots in your clipboard</string>
-    <string name="screenshots_ask_message">Continuum can put every new screenshot in its clipboard panel, so you can send it right away. For that Android asks you to give it access to photos.\n\nIt only looks at the Screenshots folder. The pictures stay on your phone and aren\'t used for anything else.\n\nYou can turn this off any time: Typing → Clipboard → Screenshots in clipboard.</string>
-    <string name="screenshots_ask_allow">Continue</string>
-    <string name="screenshots_ask_later">Not now</string>
     <string name="screenshots_settings">Allow photo access in Permissions → Photos and videos → Allow all</string>
     <string name="pref_clipboard_keep">Keep copies for</string>
     <string name="cat_learned">Learned words</string>
@@ -236,14 +232,14 @@
     <string name="guide_emoji_title">Emoji</string>
     <string name="guide_emoji">In mini mode, hold the row, slide up and onto ☺. In the full keyboard, hold the comma. Tabs at the top jump between groups; your most used emoji come first.</string>
     <string name="guide_clipboard_title">Clipboard</string>
-    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it, or tap the bin to clear all. Copied pictures show up too, and so does each new screenshot (Typing → Clipboard → Screenshots in clipboard; it needs access to photos, looks only at the Screenshots folder and can be turned off); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
+    <string name="guide_clipboard">In mini mode, hold the row, slide up and onto the clipboard at the far left. Tap a clip to paste it, or tap the bin to clear all. Copied pictures show up too, and so does each new screenshot if you turn that on (Typing → Clipboard → Screenshots in clipboard; it needs access to photos and looks only at the Screenshots folder); an app that can\'t take a picture in its text field gets the share menu instead. Continuum keeps up to 30 clips (10 of them pictures) for 7 days (or less: Typing → Clipboard), skips anything copied from password or private fields, and shows none of it while the phone is locked.</string>
     <string name="guide_gif_title">GIFs</string>
     <string name="guide_gif">In the emoji panel, tap GIF. Tap the search field to type, enter to search, then tap a GIF to send it. Apps that don\'t take GIFs get the link instead. Needs a free KLIPY key (Settings → GIFs), where you can also hide the GIF tab.</string>
     <string name="guide_cat_5">Learning and privacy</string>
     <string name="guide_learning_title">Learning your words</string>
     <string name="guide_learning">Continuum learns the words you type, how you spell them, and which words follow which. A new word typed once shows up next to the best guess; type it again or pick it from the bar and it becomes a normal suggestion. It also learns where your thumbs land on each letter, from the words you keep (Typing → Learn how you tap). Typing → Forget learned words clears everything learned.</string>
     <string name="guide_privacy_title">Privacy</string>
-    <string name="guide_privacy">Everything you type stays on your phone and is never backed up to the cloud. Private (incognito) fields teach it nothing. The only thing that goes online is a GIF search, sent to KLIPY.</string>
+    <string name="guide_privacy">Everything you type stays on your phone and is never backed up to the cloud. Email, web address and private (incognito) fields teach it nothing. The only thing that goes online is a GIF search, sent to KLIPY.</string>
     <string name="guide_cat_6">Settings</string>
     <string name="guide_appearance_title">Appearance</string>
     <string name="guide_appearance">Theme: Chameleon (the default) gives each app\'s keyboard that app\'s own colour, with no two apps alike; or pick a fixed theme. Layout: QWERTZ or QWERTY.</string>
@@ -262,6 +258,7 @@
     <string name="gif_error">Couldn\'t reach KLIPY. Check your connection.</string>
     <string name="clip_title">Clipboard</string>
     <string name="clip_empty">Copied text, pictures and screenshots show up here.</string>
+    <string name="clip_empty_no_screenshots">Copied text and pictures show up here.\nFor screenshots too: Continuum → Typing → Clipboard</string>
     <string name="clip_image_label">Copied picture</string>
     <string name="clip_image_failed">Couldn\'t paste that picture</string>
     <string name="clip_image_share_title">Send picture</string>

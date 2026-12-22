@@ -95,9 +95,9 @@ object Prefs {
     /** How long a copy is kept, in hours (a list setting, so stored as text); a week by default. */
     const val CLIPBOARD_KEEP = "clipboard_keep_hours"
     const val CLIPBOARD_KEEP_DEFAULT = 168L
-    /** New screenshots show up in the clipboard panel (needs photo access; see ImeScreenshots). */
+    /** New screenshots show up in the clipboard panel; off until switched on, as it needs photo access (see ImeScreenshots). */
     const val SCREENSHOTS = "clipboard_screenshots"
-    const val SCREENSHOTS_DEFAULT = true
+    const val SCREENSHOTS_DEFAULT = false
 
     /** Learn where the user's taps land for each letter (prediction/TouchModel), and read taps by it. */
     const val TOUCH_ADAPT = "touch_adapt"

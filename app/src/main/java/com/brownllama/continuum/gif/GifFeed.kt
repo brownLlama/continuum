@@ -39,6 +39,9 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
     private var loading = false
     private val gifs = ArrayList<Gif>()
 
+    /** Tells KLIPY a GIF was sent (tests put their own here). */
+    internal var report: (KlipyClient, String) -> Unit = KlipyClient::shared
+
     /** When the cache was last tidied (uptime of this process is enough: it only spaces the tidying out). */
     private var prunedAt = 0L
 
@@ -135,8 +138,9 @@ class GifFeed(private val context: Context, private val prefs: SharedPreferences
                 // A cached GIF counts as fresh again, so tidying the cache can't take it mid-send.
                 if (file.exists()) file.setLastModified(System.currentTimeMillis()) else KlipyClient.download(gif.sendUrl, file)
             }.isSuccess
-            client?.shared(gif.slug)
             main.post { done(if (ok) file else null) }
+            // Only now: on a slow connection this can take many seconds, and the GIF mustn't wait for it.
+            if (ok && client != null) report(client, gif.slug)
         }
     }
 

@@ -73,7 +73,7 @@
             app:title="@string/pref_clipboard_keep"
             app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
-            app:defaultValue="true"
+            app:defaultValue="false"
             app:dependency="clipboard_history"
             app:key="clipboard_screenshots"
             app:summary="@string/pref_screenshots_summary"

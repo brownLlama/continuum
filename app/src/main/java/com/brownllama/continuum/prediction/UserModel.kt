@@ -194,7 +194,7 @@ class UserModel(
         val triple = triples?.get(key)
         val tripleTotal = t?.let { tripleTotals[it] }
         val wasDirty = dirty
-        unlearn(prev, key, prev2)
+        takeBack(prev, key, prev2)
         try {
             return block()
         } finally {
@@ -218,6 +218,13 @@ class UserModel(
     /** Undoes one [learn] (e.g. a wrong autocorrection the user went back to fix), with the same words before. */
     fun unlearn(prev: String?, key: String, prev2: String? = null) {
         loading.await()
+        takeBack(prev, key, prev2)
+        // Never typed after all: how it was spelled goes too.
+        if (key !in words) forms.remove(key)
+    }
+
+    /** The counts' part of [unlearn] (its spelling stays, for [without]). */
+    private fun takeBack(prev: String?, key: String, prev2: String?) {
         val c = words[key] ?: return
         if (c <= 1) {
             words.remove(key)
@@ -464,6 +471,8 @@ class UserModel(
                 }
             }
         }
+        // Older versions left the spelling of a word that was taken back.
+        if (forms.keys.retainAll(words.keys)) dirty++
     }
 
     companion object {
