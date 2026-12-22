@@ -154,6 +154,9 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     previousCommit = null
     afterFix = null
     if (before != null && !keepShown) fixBefore(ic, before, text, spaced, choice)?.let { text = it }
+    // The word before can be read again with this one once the next is known, if it still stands as committed.
+    val earlier = before?.takeIf { afterFix == null && !keepShown }
+    before?.earlier = null
     // A joined word replaces what was learned for its first part: "zazzy" + "'s" → "zazzy's".
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {
@@ -170,8 +173,16 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     val learned = if (g != null) g.prefix + text else text
     val prevBefore = prevWord
     val prev2Before = prevWord2
+    // Another reading of the taps picked than the one the keyboard offered: remembered, so it can lead next time (see
+    // Decoder.corrected). A longer word picked before the taps were done says nothing about how they were read.
+    if (choice != null && learning && g == null && (tapMode == Mode.MINI || autocorrect)) {
+        val offered = slots.getOrNull(defaultSlot)?.takeIf { ' ' !in it }?.let { Dictionary.keyOf(it) }
+        val taken = Dictionary.keyOf(choice)?.takeIf { ' ' !in choice && it.length == taps.size }
+        if (offered != null && taken != null && offered != taken) user.corrected(pairPrev(prevBefore, wordSentenceStart), offered, taken)
+    }
     // An ordinal ending ("th" after "16") isn't a word of its own to learn.
-    if (afterNumber == null) learn(learned, g?.sentenceStart ?: wordSentenceStart, picked = choice != null)
+    if (afterNumber == null) learn(learned, g?.sentenceStart ?: wordSentenceStart, picked = choice != null || spelledOut(text))
+    if (tapMode == Mode.FULL) spellingOut = false
     // Where the taps landed counts once this word is kept (see flushTouch).
     flushTouch()
     val typedKey = Dictionary.keyOf(text)
@@ -194,7 +205,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     deletedTaps.clear()
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
-        picked = choice != null, spaceTap = spaceTap,
+        picked = choice != null, spaceTap = spaceTap, earlier = earlier,
     )
     wordGlue = null
     taps.clear()
@@ -202,6 +213,20 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     autoSpace = spaced
     updateAutoShift()
     showPredictions()
+}
+
+/**
+ * Whether [text], about to be committed, is a new word spelled out on purpose: letter by letter in the full keyboard opened
+ * for it from mini mode, or with letters fixed along the way, or picked letter by letter in mini mode's zoom. Such a word is
+ * the user's own at once, not a candidate that might be a typo kept by mistake (see [UserModel.isConfirmed]).
+ */
+internal fun ContinuumIME.spelledOut(text: String): Boolean {
+    val key = Dictionary.keyOf(text) ?: return false
+    if (key != result?.literal || dict?.indexOf(key)?.let { it >= 0 } != false) return false
+    return when (tapMode) {
+        Mode.FULL -> spellingOut || fixing || deletedTaps.isNotEmpty()
+        Mode.MINI -> taps.all { it.exact >= 0 }
+    }
 }
 
 /** Commits a word in progress as it stands (when the keyboard closes or switches mode). */

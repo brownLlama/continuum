@@ -11,9 +11,12 @@ local.properties
 *.keystore
 keystore.properties
 
+# What the scripts in tools/ download
+tools/.data/
+__pycache__/
+
 # Development only, not needed to build the app (kept locally)...
 app/src/test/**
-tools/
 # ...except the tests in "fixes", which are part of the repository and run in CI.
 !app/src/test/**/
 !app/src/test/java/com/brownllama/continuum/fixes/**

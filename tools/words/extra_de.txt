@@ -1,0 +1,95 @@
+# German words neither film subtitles nor wordfreq (to 2021) have, or that need their own spelling; short ones are only
+# ever added here. Word as shown, then uses per million words (none: as often as wordfreq has it).
+
+# Abkürzungen und Chat
+bzw
+usw
+evtl
+ggf
+etc
+vlt 2
+vllt 4
+MfG
+LG 8
+VG 2
+GLG 2
+hdl 2
+kp 2
+idk 1
+lol
+digga 3
+cringe 1
+joa
+isses 1
+Insta 3
+
+# Handy, Apps und Marken
+WhatsApp 15
+ChatGPT 5
+TikTok 4
+PayPal 5
+YouTube
+LinkedIn
+Spotify
+Netflix
+Instagram
+WLAN 6
+SMS
+PDF
+QR 1
+USB
+TV
+PC
+App 40
+Apps 15
+Screenshot
+Screenshots
+Bluetooth
+Ladekabel
+Powerbank 1
+Handyvertrag
+Homeoffice 5
+Lieferando 1
+Flixbus 0.5
+DHL
+Rewe
+Edeka
+Aldi
+Lidl
+Ikea
+
+# Alltag
+herunterladen
+runterladen
+hochladen
+Krankschreibung 1.5
+Elterngeld
+Weihnachtsmarkt
+Deutschlandticket 2
+Coronatest 1
+Covid 5
+Corona
+Lockdown 3
+Impftermin 1
+Kitaplatz 0.5
+Wocheneinkauf 0.5
+Spieleabend 0.5
+Feierabendbier 0.4
+Balkonkraftwerk 0.4
+
+# "E-Mail" steht in den Untertiteln mit Bindestrich und fehlte daher fast ganz
+Email 15
+Emails 4
+Ubahn 3
+
+# Namen mit eigener Schreibweise
+MacBook
+SpaceX
+EnBW
+RWTH
+DSDS
+Neuss
+CIA
+LKA
+BND
+CDs

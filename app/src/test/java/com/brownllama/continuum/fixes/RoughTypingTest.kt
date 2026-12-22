@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Full mode: one-letter words, a last letter left out, the word before fixed by the next one, and space-bar slips. */
+/** One-letter words, a last letter left out, the word before fixed by the next one (mini mode too), and space-bar slips. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class RoughTypingTest {
@@ -113,6 +113,74 @@ class RoughTypingTest {
         k.focus(k.info(type = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS))
         k.words("the", "shop", "us", "closed")
         assertEquals("the shop us closed ", k.text)
+    }
+
+    // ---- the same in mini mode ----------------------------------------------------------------------------------------
+
+    private fun miniKeyboard(language: String = "en") =
+        Keyboard(mapOf(Prefs.MODE to "mini", Prefs.LAYOUT to "qwertz", Prefs.LANGUAGE to language)).also { it.waitReady() }
+
+    /** Types [word] in mini mode, each tap [share] of the way to the letter of [other] in its place, and commits it. */
+    private fun Keyboard.between(word: String, other: String = word, share: Float = 0.6f) {
+        for ((a, b) in word.zip(other)) {
+            val from = layout.miniSlot[a - 'a']
+            ime.onLetterTap(Tap(from + (layout.miniSlot[b - 'a'] - from) * share, 0f))
+        }
+        ime.onSpace()
+    }
+
+    @Test fun `in mini mode the next word tells short words apart`() {
+        val k = miniKeyboard()
+        for ((meant, read, next) in listOf(Triple("how", "now", "are"), Triple("if", "it", "you"), Triple("so", "do", "much"))) {
+            k.focus()
+            k.between("well"); k.between(meant, read)
+            assertEquals("well $read ", k.text)
+            k.between(next)
+            assertEquals("well $meant $next ", k.text)
+            assertEquals(UNDO_MARK + read, k.bar.first())
+        }
+    }
+
+    @Test fun `in mini mode the next word tells short German words apart`() {
+        val k = miniKeyboard("de")
+        k.focus()
+        k.between("ja"); k.between("mit", "mir")
+        assertEquals("ja mir ", k.text)
+        k.between("dem")
+        assertEquals("ja mit dem ", k.text)
+    }
+
+    @Test fun `in mini mode two words are read again together once the next is known`() {
+        val k = miniKeyboard()
+        k.focus()
+        k.between("oh", "on"); k.between("i")
+        assertEquals("on I ", k.text)
+        k.between("have")
+        assertEquals("oh I have ", k.text)
+        assertEquals(UNDO_MARK + "on I", k.bar.first())
+        k.ime.onSuggestion(0)
+        assertEquals("on I have ", k.text)
+    }
+
+    @Test fun `in mini mode a word the next one fits stays`() {
+        val k = miniKeyboard()
+        for (words in listOf("it was good", "then we go", "do you know", "this is my house", "not a bad idea")) {
+            k.focus()
+            words.split(' ').forEach { k.between(it) }
+            assertEquals(words, k.text.trim())
+        }
+    }
+
+    @Test fun `in mini mode the fix can be undone, and is not made again`() {
+        val k = miniKeyboard()
+        k.focus()
+        k.between("well"); k.between("how", "now"); k.between("are")
+        assertEquals("well how are ", k.text)
+        k.ime.onSuggestion(0)
+        assertEquals("well now are ", k.text)
+        k.focus()
+        k.between("well"); k.between("how", "now"); k.between("are")
+        assertEquals("well now are ", k.text)
     }
 
     // ---- space-bar slips ---------------------------------------------------------------------------------------------

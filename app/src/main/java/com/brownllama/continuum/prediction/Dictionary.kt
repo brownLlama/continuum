@@ -55,9 +55,6 @@ class Dictionary private constructor(
     private val mask: Int
     /** Entries sharing a key with a more frequent one ("it's" with "its"), by that one. */
     private val siblings = HashMap<Int, IntArray>()
-    /** Entries shown with an apostrophe (contractions): the next-word model gives them no backoff. */
-    private val apostrophes: IntArray =
-        displayIdx.indices.filter { '\'' in displayText[it] || '’' in displayText[it] }.map { displayIdx[it] }.toIntArray()
 
     init {
         var maxLen = 0
@@ -223,9 +220,8 @@ class Dictionary private constructor(
             return null
         }
         var cap = 4
-        while (cap < 2 * (2 * (to - from) + apostrophes.size)) cap = cap shl 1
+        while (cap < 4 * (to - from)) cap = cap shl 1
         val ctx = NextContext(cap, weight * backoff)
-        for (a in apostrophes) ctx.put(a, 0f, follower = false)
         for (j in from until to) {
             val idx = ids[j]
             if (idx < 0) continue
@@ -242,7 +238,6 @@ class Dictionary private constructor(
         val pb = indexOf(key(idx))
         if (pa < 0 || pb < 0) return 0f
         for (j in nextStart[pa] until nextStart[pa + 1]) if (nextIds[j] == pb) return (nextLift[j].toInt() and 0xFF) / LIFT_SCALE
-        if (apostrophes.binarySearch(idx) >= 0) return 0f
         val b = ctxIdx.binarySearch(pa)
         return if (b >= 0) ctxBackoff[b] else 0f
     }
@@ -727,7 +722,7 @@ class NextContext internal constructor(capacity: Int, val backoff: Float) {
     /** The listed entries (and the entries sharing their keys). */
     val followers: List<Int> get() = followerList
 
-    /** Every entry whose bonus isn't the [backoff]: the [followers] and the contractions. */
+    /** Every entry whose bonus isn't the [backoff]. */
     val entries: List<Int> get() = entryList
 
     /** Gives entry [idx] bonus [v]; [follower] lists it among the likely next words. */

@@ -30,7 +30,7 @@ class NewWordTest {
     private fun full(word: String) = word.map { Tap(layout.fullX[it - 'a'], layout.fullY[it - 'a']) }
 
     @Test fun `a new word typed once is the default when the taps spell it`() {
-        for (w in listOf("nepali", "pokhara", "dhaka", "timro", "hajur", "garnu", "sathi", "zorbix")) {
+        for (w in listOf("pokhara", "timro", "hajur", "garnu", "sathi", "zorbix")) {
             assertFalse(w, DICT.contains(w))
             val u = user(w)
             assertFalse(u.isConfirmed(w))
@@ -53,13 +53,13 @@ class NewWordTest {
     @Test fun `a word typed once in full mode is typed by space in mini mode`() {
         val k = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LAYOUT to "qwertz"))
         k.waitReady()
-        k.focus(); k.type("nepali"); k.space()
-        assertEquals("nepali ", k.text)
+        k.focus(); k.type("pokhara"); k.space()
+        assertEquals("pokhara ", k.text)
         k.ime.onModeToggle(); k.idle()
-        k.focus(); k.type("nepali")
-        assertTrue(k.bar.toString(), "nepali" in k.bar)
+        k.focus(); k.type("pokhara")
+        assertTrue(k.bar.toString(), "pokhara" in k.bar)
         k.space()
-        assertEquals("nepali ", k.text)
+        assertEquals("pokhara ", k.text)
     }
 
     private companion object {

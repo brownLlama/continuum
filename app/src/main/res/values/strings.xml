@@ -249,7 +249,7 @@
     <string name="guide_reset">On the main settings page. Puts every setting back to its default; your learned words and KLIPY key stay.</string>
     <string name="guide_cat_credits">About</string>
     <string name="guide_credits_title">Credits and licences</string>
-    <string name="guide_credits">Continuum is an independent continuation of Minuum, not affiliated with Whirlscape. Word frequencies: hermitdave/FrequencyWords, from OpenSubtitles (CC BY-SA 4.0). Common misspellings: Wikipedia contributors (CC BY-SA 4.0). Emoji list and emoji suggestions: Unicode, Inc. and Unicode CLDR (Unicode License V3). Keyboard font: Maple Mono (SIL Open Font License 1.1). Libraries: AndroidX, Material Components and Kotlin (Apache 2.0). GIF search by KLIPY. Full notices: github.com/brownLlama/continuum, THIRD_PARTY_NOTICES.md.</string>
+    <string name="guide_credits">Continuum is an independent continuation of Minuum, not affiliated with Whirlscape. Word frequencies: hermitdave/FrequencyWords, from OpenSubtitles, and wordfreq by Robyn Speer (CC BY-SA 4.0). Common misspellings: Wikipedia contributors (CC BY-SA 4.0). Emoji list and emoji suggestions: Unicode, Inc. and Unicode CLDR (Unicode License V3). Keyboard font: Maple Mono (SIL Open Font License 1.1). Libraries: AndroidX, Material Components and Kotlin (Apache 2.0). GIF search by KLIPY. Full notices: github.com/brownLlama/continuum, THIRD_PARTY_NOTICES.md.</string>
 
     <!-- Shown by the keyboard -->
     <string name="gif_search_hint">Search KLIPY</string>

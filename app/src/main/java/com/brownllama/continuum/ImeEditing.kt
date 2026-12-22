@@ -357,6 +357,7 @@ internal fun ContinuumIME.handleModeToggle() {
     prefs.edit { putString(Prefs.MODE, if (next == Mode.FULL) "full" else "mini") }
     prefMode = next
     mode = next
+    spellingOut = next == Mode.FULL
     view?.mode = next
     showPredictions()
 }

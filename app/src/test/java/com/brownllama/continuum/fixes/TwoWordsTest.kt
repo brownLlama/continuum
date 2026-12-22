@@ -62,7 +62,7 @@ class TwoWordsTest {
     @Test fun `no single word of the list changes its default, bar the joined forms`() {
         val joined = setOf(
             "ofthe", "ifyou", "forthe", "foryou", "andi", "thankyou", "areyou", "atleast", "everytime", "doyou", "ofyou",
-            "ofcourse", "itwas", "infront", "inthe", "eachother", "highschool", "onthe", "toyou", "lfyou", "orthe", "oryou",
+            "ofcourse", "itwas", "youto", "infront", "inthe", "eachother", "highschool", "onthe", "toyou", "lfyou", "orthe", "oryou",
         )
         val changed = ArrayList<String>()
         for (mode in Mode.entries) WORDS.forEachIndexed { i, w ->

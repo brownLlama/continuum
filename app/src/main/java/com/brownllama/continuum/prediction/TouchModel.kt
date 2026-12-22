@@ -8,11 +8,19 @@ import java.util.Locale
 import java.util.concurrent.Executor
 import kotlin.math.sqrt
 
-/** Where this user's taps land: for each letter, how far from its key's centre they usually are. */
+/**
+ * Where this user's taps land: for each letter, how far from its key's centre they usually are, and in mini mode how widely
+ * they spread.
+ */
 class TouchModel(private val file: File, private val io: Executor? = null) {
 
-    /** How far each letter's taps land from its key's centre, by letter code: across ([dx]) and down ([dy], full mode). */
-    class Shape(val dx: FloatArray, val dy: FloatArray, val rowY: FloatArray? = null, val rowSpread: Float = 1f)
+    /**
+     * How far each letter's taps land from its key's centre, by letter code: across ([dx]) and down ([dy], full mode), and
+     * how widely they spread around there ([spread], times the usual; mini mode).
+     */
+    class Shape(
+        val dx: FloatArray, val dy: FloatArray, val rowY: FloatArray? = null, val rowSpread: Float = 1f, val spread: Float = 1f,
+    )
 
     /** A running mean of where taps landed, over about the latest [n] of them. */
     private class Mean {
@@ -49,6 +57,9 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         val rows = Array(3) { Height() }
         /** All letters together. */
         val all = Mean()
+        /** How widely taps spread around where they usually land: their mean square distance, over about the latest [MAX_SPREAD_N]. */
+        var spreadN = 0f
+        var spread = 0f
         /** [build]'s result, until the next [learn]. */
         var shape: Shape? = null
     }
@@ -83,6 +94,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         if (used.size < MIN_TAPS) return false
         val group = groups.getOrPut(groupKey(layout, mode)) { Group() }
         for (i in used) {
+            if (mode == Mode.MINI) spread(group, key[i] - 'a', r[i], now)
             add(group, key[i] - 'a', r[i])
             if (mode == Mode.MINI) height(group, layout, key[i] - 'a', taps[i])
         }
@@ -95,8 +107,10 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         loading.await()
         if (tap.exact >= 0 || letter !in 'a'..'z') return false
         val r = FloatArray(2)
-        if (!residual(layout, mode, tap, letter - 'a', shape(layout, mode), r)) return false
+        val now = shape(layout, mode)
+        if (!residual(layout, mode, tap, letter - 'a', now, r)) return false
         val group = groups.getOrPut(groupKey(layout, mode)) { Group() }
+        if (mode == Mode.MINI) spread(group, letter - 'a', r, now)
         add(group, letter - 'a', r)
         if (mode == Mode.MINI) height(group, layout, letter - 'a', tap)
         changed(group)
@@ -120,6 +134,13 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         val ey = ry - (now?.dy?.get(c) ?: 0f) / sy
         val limit = OUTLIER * OUTLIER
         return ex * ex + ey * ey <= limit || rx * rx + ry * ry <= limit
+    }
+
+    /** Mini mode: takes in how far tap [r] on letter [c] is from where [now] says the letter's taps land. */
+    private fun spread(group: Group, c: Int, r: FloatArray, now: Shape?) {
+        val e = r[0] - (now?.dx?.get(c) ?: 0f) / Decoder.sigmaX(Mode.MINI)
+        group.spreadN = minOf(group.spreadN + 1f, MAX_SPREAD_N)
+        group.spread += (e * e - group.spread) / group.spreadN
     }
 
     /** Takes in tap [r] on letter [c]. */
@@ -156,6 +177,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
             }
             for ((name, g) in groups) {
                 line("a", name, null, g.all)
+                if (g.spreadN > 0f) append("s\t").append(name).append('\t').append(g.spreadN).append('\t').append(g.spread).append('\n')
                 g.letters.forEachIndexed { c, m -> if (m.n > 0f) line("l", name, 'a' + c, m) }
                 g.rows.forEachIndexed { r, h ->
                     if (h.n > 0f) append("r\t").append(name).append('\t').append(r).append('\t')
@@ -176,6 +198,11 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
                     val r = p[2].toIntOrNull()?.takeIf { it in 0..2 } ?: return@forEachLine
                     val v = p.subList(3, 6).map { it.toFloatOrNull()?.takeIf { f -> f.isFinite() } ?: return@forEachLine }
                     groups.getOrPut(p[1]) { Group() }.rows[r].apply { n = v[0].coerceIn(0f, MAX_ROW_N); mean = v[1]; variance = maxOf(0f, v[2]) }
+                    return@forEachLine
+                }
+                if (p.size == 4 && p[0] == "s") {
+                    val v = p.subList(2, 4).map { it.toFloatOrNull()?.takeIf { f -> f.isFinite() } ?: return@forEachLine }
+                    groups.getOrPut(p[1]) { Group() }.apply { spreadN = v[0].coerceIn(0f, MAX_SPREAD_N); spread = maxOf(0f, v[1]) }
                     return@forEachLine
                 }
                 val (m, max, at) = when {
@@ -211,14 +238,21 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
             dy[c] = if (mode == Mode.FULL) (gy + (l.dy - gy) * w).coerceIn(-MAX_OFFSET, MAX_OFFSET) * sy else 0f
         }
         if (mode != Mode.MINI) return Shape(dx, dy)
+        val spread = spreadOf(g)
         // Each row's height, from the overall average height toward the row's own as its taps add up.
         val rows = g.rows
         val total = rows.sumOf { it.n.toDouble() }.toFloat()
-        if (total < MIN_ROW_TAPS) return Shape(dx, dy)
+        if (total < MIN_ROW_TAPS) return Shape(dx, dy, spread = spread)
         val all = rows.sumOf { (it.n * it.mean).toDouble() }.toFloat() / total
         val rowY = FloatArray(3) { r -> all + (rows[r].mean - all) * rows[r].n / (rows[r].n + PRIOR_ROW) }
         val pooled = sqrt(rows.sumOf { (it.n * it.variance).toDouble() }.toFloat() / total)
-        return Shape(dx, dy, rowY, maxOf(MIN_ROW_SPREAD, pooled * ROW_SPREAD_FACTOR))
+        return Shape(dx, dy, rowY, maxOf(MIN_ROW_SPREAD, pooled * ROW_SPREAD_FACTOR), spread)
+    }
+
+    /** How widely [g]'s taps spread, times the usual: from 1 toward the user's own as taps add up, never quite as little. */
+    private fun spreadOf(g: Group): Float {
+        val own = (SPREAD_BASE + SPREAD_SHARE * sqrt(g.spread)).coerceIn(MIN_SPREAD, MAX_SPREAD)
+        return 1f + (own - 1f) * g.spreadN / (g.spreadN + PRIOR_SPREAD)
     }
 
     /** Where letter [c]'s key is across, in [mode]'s units. */
@@ -238,6 +272,17 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         const val MAX_LETTER_N = 60f
         /** How far a letter may move, in default spreads (about one slot in mini mode, 0.4 keys in full). */
         const val MAX_OFFSET = 0.75f
+        /** Mini mode: taps before the user's own spread counts half; only about the latest [MAX_SPREAD_N] count. */
+        const val PRIOR_SPREAD = 60f
+        const val MAX_SPREAD_N = 400f
+        /**
+         * The spread reckoned with is a little more than the measured one: whoever taps precisely has rough moments, and a
+         * spread too small costs more words than one too large.
+         */
+        const val SPREAD_BASE = 0.32f
+        const val SPREAD_SHARE = 0.75f
+        const val MIN_SPREAD = 0.64f
+        const val MAX_SPREAD = 1.2f
         /** Mini mode heights: taps of a row before its own average height counts half. */
         const val PRIOR_ROW = 40f
         const val MAX_ROW_N = 400f
