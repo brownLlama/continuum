@@ -244,7 +244,7 @@ All code lives in `app/src/main/java/com/brownllama/continuum/`:
 | `gif/` | KLIPY client and the GIF feed |
 | `clipboard/` | Clipboard history |
 
-The word list is the top 45,000 English words from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords).
+The word lists hold about 50,000 English and 55,000 German words: the commonest in film subtitles ([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)), and the everyday and modern ones subtitles lack ([wordfreq](https://github.com/rspeer/wordfreq)). The scripts that build them are in [`tools/`](tools/README.md).
 </details>
 
 ## How releases are made
@@ -272,7 +272,8 @@ If you find a bug or something that feels off, please [open an issue](https://gi
 Full licence texts and notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - **Minuum** by Whirlscape, the original one-row keyboard this project continues in spirit.
-- Word frequencies from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built from [OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles.php) (word lists under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); `app/src/main/assets/words.txt` is a trimmed copy and stays under the same licence).
+- Word frequencies from [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), built from [OpenSubtitles](https://opus.nlpl.eu/OpenSubtitles.php) (word lists under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); `app/src/main/assets/words.txt` and `words_de.txt` are made from them and stay under the same licence).
+- Modern and everyday words from [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)); German capitals and ß also from [Global Voices](https://globalvoices.org) (CC BY 3.0) and the [German Wiktionary](https://de.wiktionary.org) (CC BY-SA 4.0).
 - Common misspellings from Wikipedia's [Lists of common misspellings](https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines) (CC BY-SA 4.0).
 - Emoji data from Unicode's [emoji-test.txt](https://unicode.org/Public/emoji/16.0/emoji-test.txt) (Unicode License V3).
 - AndroidX, Material Components and the Kotlin standard library (Apache 2.0).

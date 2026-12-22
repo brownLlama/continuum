@@ -184,10 +184,22 @@ class TypingBenchmarkTest {
         line("  rare words typed carefully, changed: $changed of $rareCount")
         val (p1, p3) = predictions(k, en)
         line("  next word: first shown %.1f%%, in first three %.1f%%".format(p1, p3))
+        val modernEn = sentences("modern_sentences.txt")
+        val enCareful = full(k, modernEn, 0.15f, 7)
+        val enNormal = full(k, modernEn, 0.3f, 7)
+        // Every keyboard shares the settings, so all of full mode comes before this one.
         val m = keyboard(full = false)
         val miniRough = mini(m, en, 1.0f, 7)
         line("Words right, mini mode (English): rough %.1f%%".format(miniRough))
+        // Words film subtitles lack: apps, phones, abbreviations (tools/words).
+        line("Modern messages (English): careful %.1f%%, normal %.1f%%, mini mode rough %.1f%%"
+            .format(enCareful, enNormal, mini(m, modernEn, 1.0f, 7)))
+        // From here on every keyboard is German: they share their settings.
         val g = keyboard(full = true, language = "de")
+        val modernDe = sentences("modern_sentences_de.txt")
+        val deCareful = full(g, modernDe, 0.15f, 7)
+        val deModern = full(g, modernDe, 0.3f, 7)
+        line("Modern messages (German): careful %.1f%%, normal %.1f%%".format(deCareful, deModern))
         val deNormal = full(g, de, 0.3f, 7)
         val deRough = full(g, de, 0.45f, 7)
         val (dp1, dp3) = predictions(g, de)
@@ -205,5 +217,6 @@ class TypingBenchmarkTest {
         assertTrue(r, changed <= 20)
         assertTrue(r, p3 >= 37.0 && dp3 >= 37.0)
         assertTrue(r, miniRough >= 94.5 && deNormal >= 96.0 && deRough >= 87.0)
+        assertTrue(r, enCareful >= 98.5 && enNormal >= 93.0 && deCareful >= 97.5 && deModern >= 93.0)
     }
 }

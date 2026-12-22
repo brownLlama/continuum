@@ -1,0 +1,77 @@
+# English words neither film subtitles nor wordfreq (to 2021) have, or that need capitals; short ones are only ever
+# added here. Word as shown, then uses per million words (none: as often as wordfreq has it).
+
+# Chat
+idk
+imo
+imho
+tbh
+smh
+ngl 2
+fyi
+irl
+omw 1.5
+nvm
+thx
+pls
+plz
+brb
+lmao
+ttyl
+tmi
+wfh 1
+eta 3
+tldr 0.5
+wyd
+ily 1.5
+bday
+convo
+rn 2
+
+# Phones, apps and brands
+WhatsApp 4
+ChatGPT 5
+TikTok 4
+PayPal
+YouTube
+LinkedIn
+GitHub
+OpenAI 0.7
+MacBook
+AirPods 1
+AirTag 0.5
+AirDrop 0.6
+iMessage
+iCloud
+iOS
+macOS
+gif
+gifs
+pdf
+pdfs
+url
+faq
+hdmi
+vpn
+nfc
+usbc 0.4
+esim 0.4
+app 40
+apps 15
+chatbot
+chatbots 0.7
+voicemail
+powerbank 0.4
+smartwatch
+airfryer 0.5
+ebike 0.6
+ebikes 0.4
+barista
+covid 15
+lockdown
+deepfake 0.4
+situationship 0.4
+gaslighting
+gluten
+oat
+matcha
