@@ -53,7 +53,9 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Prefs.migrateAnimals(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this))
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        Prefs.migrateAnimals(prefs)
+        keepScreenshotsOn(prefs)
         setContentView(R.layout.activity_settings)
         toolbar = findViewById(R.id.toolbar)
         toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
@@ -68,26 +70,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         }
         supportFragmentManager.addOnBackStackChangedListener { updateToolbar() }
         updateToolbar()
-        if (savedInstanceState == null) offerScreenshots()
     }
 
     /** Where it is noted that photo access was asked for once (shared with the keyboard's screenshot mark). */
     private fun screenshotsStore() = getSharedPreferences("screenshots", MODE_PRIVATE)
-
-    /** "Screenshots in clipboard" is on by default but needs photo access, which only an app screen can ask for. */
-    private fun offerScreenshots() {
-        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-        if (!prefs.getBoolean(Prefs.CLIPBOARD, Prefs.CLIPBOARD_DEFAULT) ||
-            !prefs.getBoolean(Prefs.SCREENSHOTS, Prefs.SCREENSHOTS_DEFAULT) ||
-            canSeeScreenshots() || screenshotsStore().getBoolean(ASKED, false)
-        ) return
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.screenshots_ask_title)
-            .setMessage(R.string.screenshots_ask_message)
-            .setNegativeButton(R.string.screenshots_ask_later) { _, _ -> screenshotsStore().edit { putBoolean(ASKED, true) } }
-            .setPositiveButton(R.string.screenshots_ask_allow) { _, _ -> askForScreenshots() }
-            .show()
-    }
 
     /** Asks Android for photo access. */
     fun askForScreenshots() {
@@ -533,7 +519,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
     }
 
     private companion object {
-        /** Set once photo access was asked for (or the offer turned down), so it is offered only once. */
+        /** Set once Android asked for photo access: refused for good, only its settings page can still give it. */
         const val ASKED = "asked"
     }
 }

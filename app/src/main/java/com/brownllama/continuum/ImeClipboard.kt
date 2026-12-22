@@ -146,7 +146,7 @@ internal fun ContinuumIME.showClips() {
     val files = clips.mapNotNull { it.image }
     clipThumbs.keys.retainAll(files.mapTo(HashSet()) { it.name })
     v.setClips(
-        clips.map { it.text },
+        clips.map { it.text }, getString(if (screenshotsOn) R.string.clip_empty else R.string.clip_empty_no_screenshots),
         images = clips.map { c -> c.image?.let { clipThumbs[it.name] } },
         aspects = clips.map { c -> if (c.width > 0 && c.height > 0) c.height.toFloat() / c.width else 0f },
     )

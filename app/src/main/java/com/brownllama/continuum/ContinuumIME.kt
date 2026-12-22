@@ -218,6 +218,9 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         super.onCreate()
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         Prefs.migrateAnimals(prefs)
+        keepScreenshotsOn(prefs)
+        // As it was when the keyboard last ran: only switching it on starts afresh (see applyClipboardPrefs).
+        screenshotsOn = prefs.getBoolean(Prefs.SCREENSHOTS, Prefs.SCREENSHOTS_DEFAULT)
         prefs.registerOnSharedPreferenceChangeListener(this)
         // The files are read in the background; whoever needs one first waits for the rest of it.
         language = Language.named(prefs.getString(Prefs.LANGUAGE, null))
@@ -397,7 +400,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         capsAllowed = predict && !address
         exactField = predict && cls == InputType.TYPE_CLASS_TEXT &&
             (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
-        learning = predict && !exactField && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+        // Pieces of email and web addresses are not words.
+        learning = predict && !exactField && !address && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
         // Every field opens in the mode last chosen; a screen reader needs full mode's real keys.
         mode = if (!touchExploring()) prefMode else Mode.FULL
         pendingGlue = null

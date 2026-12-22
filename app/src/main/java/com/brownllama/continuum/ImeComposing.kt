@@ -223,7 +223,7 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
     // The words before this one, which it becomes the first of.
     val before = pairPrev(prevWord, sentenceStart)
     val before2 = if (prevWord != null) prevWord2 else null
-    // Fields that ask for no learning (incognito) only track the previous words, for predictions.
+    // Fields that teach nothing (incognito, email and web addresses) only track the previous words, for predictions.
     if (!learning) {
         prevWord = key
         prevWord2 = before

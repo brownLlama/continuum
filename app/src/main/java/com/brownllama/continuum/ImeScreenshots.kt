@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
@@ -20,6 +21,17 @@ val SCREENSHOT_PERMISSION: String =
 /** Whether the keyboard may read the photo library (see [SCREENSHOT_PERMISSION]). */
 fun Context.canSeeScreenshots(): Boolean =
     checkSelfPermission(SCREENSHOT_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+/**
+ * The setting was on by default up to version 1.0.9: who gave photo access then keeps it on. Looked at once, so that
+ * "Reset to defaults" later turns it off like any other setting.
+ */
+internal fun Context.keepScreenshotsOn(prefs: SharedPreferences) {
+    val store = seenStore()
+    if (store.getBoolean(KEPT_ON, false)) return
+    if (!prefs.contains(Prefs.SCREENSHOTS) && canSeeScreenshots()) prefs.edit { putBoolean(Prefs.SCREENSHOTS, true) }
+    store.edit { putBoolean(KEPT_ON, true) }
+}
 
 /** At most this many screenshots are picked up at once (e.g. those taken while the keyboard wasn't running). */
 private const val SCREENSHOTS_AT_ONCE = 3
@@ -151,5 +163,7 @@ private fun Context.seenStore() = getSharedPreferences("screenshots", Context.MO
 
 /** "time:id" of the newest screenshot already looked at (see [captureScreenshots]). */
 private const val SEEN = "seen"
+/** Set once [keepScreenshotsOn] has looked. */
+private const val KEPT_ON = "kept_on"
 /** "id:time:version,…" of the screenshots put in the clipboard lately (see [REPLACED_WINDOW_S]). */
 private const val WATCHED = "watched"
