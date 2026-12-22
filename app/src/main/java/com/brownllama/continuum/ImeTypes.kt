@@ -24,6 +24,8 @@ internal class LastCommit(
     val picked: Boolean = false,
     /** The space tapped after it when that landed right under the letters: it may have been meant for one. */
     val spaceTap: Tap? = null,
+    /** The word typed right before it, as committed, while the two may still be read again together ([ContinuumIME.fixBefore]). */
+    var earlier: LastCommit? = null,
 )
 
 /** A word that ended in an apostrophe or hyphen right before the cursor ("zazzy'"). */

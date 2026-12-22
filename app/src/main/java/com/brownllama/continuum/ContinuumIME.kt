@@ -71,6 +71,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var pendingWord: PendingWord? = null
     /** The next committed word is a fix: a word was taken back or deleted, and this one is typed (or picked) in its place. */
     internal var fixing = false
+    /** The full keyboard was opened from mini mode and no word typed in it yet: the next one is likely spelled out on purpose. */
+    internal var spellingOut = false
     /** The bar shows a deleted word and its alternatives ([showDeletedWord]). */
     internal var deletedShown = false
     internal lateinit var appThemes: AppThemes

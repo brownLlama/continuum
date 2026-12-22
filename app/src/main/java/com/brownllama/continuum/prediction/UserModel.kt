@@ -29,6 +29,8 @@ class UserModel(
     private val trigrams = HashMap<String, HashMap<String, Int>>()
     /** Sum of each [trigrams] row's counts. */
     private val tripleTotals = HashMap<String, Int>()
+    /** The word the keyboard offered and the one the user took instead, by [tripleKey] of the word before and the offered one. */
+    private val fixes = HashMap<String, HashMap<String, Int>>()
     private val blocked = HashSet<String>()
     private val forms = HashMap<String, String>()
     /** Day (since 1970) each word was last typed. */
@@ -136,6 +138,23 @@ class UserModel(
         dirty++
         if (dirty >= 10) save()
         else if (count == 1) onNewWord?.invoke() ?: save()
+    }
+
+    /** After [prev], the keyboard offered [offered] and the user took [taken] instead. */
+    fun corrected(prev: String?, offered: String, taken: String) {
+        if (prev == null || offered == taken) return
+        loading.await()
+        val m = fixes.getOrPut(tripleKey(prev, offered)) { HashMap() }
+        m[taken] = (m[taken] ?: 0) + 1
+        if (fixes.values.sumOf { it.size } > MAX_FIXES * COMPACT_AT) pruneFixes()
+        dirty++
+    }
+
+    /** What the user took instead of [offered] after [prev], and how often ([corrected]); null if never. */
+    fun correctionsOf(prev: String?, offered: String): Map<String, Int>? {
+        if (prev == null) return null
+        loading.await()
+        return fixes[tripleKey(prev, offered)]
     }
 
     /** The user picked the word from the suggestion bar: that's as good as typing it a second time. */
@@ -286,6 +305,7 @@ class UserModel(
         pairTotals.clear()
         trigrams.clear()
         tripleTotals.clear()
+        fixes.clear()
         blocked.clear()
         forms.clear()
         lastUsed.clear()
@@ -342,8 +362,24 @@ class UserModel(
             }
             pruned = true
         }
+        if (pruneFixes()) pruned = true
         if (pruned) recountAll()
         return pruned
+    }
+
+    /** Keeps at most [MAX_FIXES] corrections: those made least often go first. */
+    private fun pruneFixes(): Boolean {
+        val all = ArrayList<Triple<String, String, Int>>()
+        for ((t, m) in fixes) for ((k, c) in m) all += Triple(t, k, c)
+        if (all.size <= MAX_FIXES) return false
+        all.sortBy { it.third }
+        for (i in 0 until all.size - MAX_FIXES) {
+            val (t, k, _) = all[i]
+            val m = fixes[t] ?: continue
+            m.remove(k)
+            if (m.isEmpty()) fixes.remove(t)
+        }
+        return true
     }
 
     /** How many word pairs are kept. */
@@ -369,6 +405,10 @@ class UserModel(
         val emptyRows = ArrayList<String>()
         for ((t, m) in trigrams) if (m.keys.removeAll(keys) && m.isEmpty()) emptyRows += t
         emptyRows.forEach(trigrams::remove)
+        // Corrections to or from the word.
+        fixes.keys.removeAll { t -> t.split(' ').any { it in keys } }
+        fixes.values.forEach { it.keys.removeAll(keys) }
+        fixes.values.removeAll { it.isEmpty() }
         recountAll()
     }
 
@@ -403,11 +443,13 @@ class UserModel(
         for ((p, m) in bigrams) pairs[p] = HashMap(m)
         val triples = HashMap<String, HashMap<String, Int>>(trigrams.size * 2)
         for ((t, m) in trigrams) triples[t] = HashMap(m)
+        val corrections = HashMap<String, HashMap<String, Int>>(fixes.size * 2)
+        for ((t, m) in fixes) corrections[t] = HashMap(m)
         val hidden = HashSet(blocked)
         val spellings = HashMap(forms)
         val used = HashMap(lastUsed)
         val day = today()
-        pending = WRITER.submit { write(words, pairs, triples, hidden, spellings, used, day) }
+        pending = WRITER.submit { write(words, pairs, triples, corrections, hidden, spellings, used, day) }
     }
 
     /** Saves and waits for the write to finish (when the keyboard service is going away). */
@@ -418,8 +460,8 @@ class UserModel(
 
     /** Writes the copies taken by [save] to the file (on [WRITER]). */
     private fun write(
-        words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, triples: Map<String, Map<String, Int>>, hidden: Set<String>,
-        spellings: Map<String, String>, used: Map<String, Int>, day: Int,
+        words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, triples: Map<String, Map<String, Int>>,
+        corrections: Map<String, Map<String, Int>>, hidden: Set<String>, spellings: Map<String, String>, used: Map<String, Int>, day: Int,
     ) {
         runCatching {
             val tmp = File(file.path + ".tmp")
@@ -436,6 +478,13 @@ class UserModel(
                     val (p2, p1) = t.split(' ', limit = 2)
                     for ((k, c) in m) {
                         w.append("t\t").append(p2).append('\t').append(p1).append('\t').append(k).append('\t')
+                            .append(c.toString()).append('\n')
+                    }
+                }
+                for ((t, m) in corrections) {
+                    val (p, o) = t.split(' ', limit = 2)
+                    for ((k, c) in m) {
+                        w.append("c\t").append(p).append('\t').append(o).append('\t').append(k).append('\t')
                             .append(c.toString()).append('\n')
                     }
                 }
@@ -468,6 +517,7 @@ class UserModel(
                     p.size == 3 && p[0] == "f" -> forms[p[1]] = p[2]
                     p.size == 4 && p[0] == "b" -> bigrams.getOrPut(p[1]) { HashMap() }[p[2]] = p[3].toIntOrNull() ?: 0
                     p.size == 5 && p[0] == "t" -> trigrams.getOrPut(tripleKey(p[1], p[2])) { HashMap() }[p[3]] = p[4].toIntOrNull() ?: 0
+                    p.size == 5 && p[0] == "c" -> fixes.getOrPut(tripleKey(p[1], p[2])) { HashMap() }[p[3]] = p[4].toIntOrNull() ?: 0
                 }
             }
         }
@@ -494,6 +544,8 @@ class UserModel(
         const val MAX_PAIRS = 30_000
         /** Word triples kept at most (the rarest go first, see [compact]). */
         const val MAX_TRIPLES = 30_000
+        /** Corrections kept at most ([corrected]; the rarest go first). */
+        const val MAX_FIXES = 3_000
         private const val COMPACT_AT = 1.2
         /** Unused words are forgotten after this many days; candidates sooner. */
         const val FORGET_DAYS = 300

@@ -52,6 +52,9 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val userPrev = prev ?: if (start) UserModel.START else null
         typedTotal = user.total
         prevPairs = user.followers(userPrev)
+        lastPrev = userPrev
+        lastPrev2 = if (prev != null) prev2 else null
+        prevTriples = user.followers2(lastPrev2, prev)
         val shape = if (adapt) touch?.shape(layout, mode) else null
         val table = Array(n) { i -> spatialRow(taps[i], mode, layout, shape) }
 
@@ -102,7 +105,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val di = dict.indexOf(c.key)
             // A word the user typed lately is at least as likely as a new word, however rare in the corpus.
             val lift = if (di >= 0) baseFreq(c.key, di) - dict.logFreq[di] else 0f
-            var b = c.plus(userBoost(count, user.bigramCount(userPrev, c.key), baseFreq(c.key, di)) + lift + userPenalty(extra) - dictPenalty(extra))
+            var b = c.plus(userLift(c.key, count, baseFreq(c.key, di)) + lift + userPenalty(extra) - dictPenalty(extra))
             // Show the word the way the user writes it ("tero"), not the dictionary's "Tero".
             val form = shownForm(c.key)
             if (form != null && Dictionary.sameWord(b.display, form)) b = b.shownAs(form)
@@ -135,7 +138,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val freq = baseFreq(key, di)
             val base = freq + if (di >= 0) bonus(ctx, di) else 0f
             // Words the user has typed are completed much more eagerly than dictionary words.
-            val rest = base + userBoost(count, user.bigramCount(userPrev, key), freq) + recentBoost(key, freq) + userPenalty(extra)
+            val rest = base + userLift(key, count, freq) + recentBoost(key, freq) + userPenalty(extra)
             if (rest < floor.value) continue
             val s = spatial(w.codes, 0, table, 0, n, floor.value - rest)
             if (s == MISS) continue
@@ -180,7 +183,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val literalIsWord = (literalIdx >= 0 && !dict.isMisspelling(literalIdx)) || literalCount > 0
         val literalFreq = if (literalIdx >= 0) dict.logFreq[literalIdx] else Dictionary.UNKNOWN_LOG_FREQ
         val literalLm = literalFreq + (if (literalIdx >= 0) ctx.of(literalIdx) else 0f) +
-            userBoost(literalCount, user.bigramCount(userPrev, literal), literalFreq)
+            userLift(literal, literalCount, literalFreq)
 
         // Typos: only corrections that come close to the best reading without one.
         var top = boosted.take(limit)
@@ -199,6 +202,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                 (first == null || fix.score - first.score > correctionMargin(first) + short + splitMargin(fix, first))
         }
         if (fix != null) top = listOf(fix) + top.take(limit - 1)
+        top = corrected(top, userPrev)
         return DecodeResult(
             top, boostedComp.take(limit), literal, literalIsWord, literalSpatial + literalLm, fixes,
         )
@@ -231,6 +235,45 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             if (total >= bestTotal) {
                 best = c
                 bestTotal = total
+            }
+        }
+        return best
+    }
+
+    /**
+     * Mini mode: the words [one] and [two], typed with [first] and [second] after [prev] and [prev2], seen again together now
+     * that [next] follows them: another reading of [one], with the best reading of [two] after it, that fits better before
+     * [next] by [margin], or null. ([recheck] reads [two] again on its own.) [prevOfTwo] is the word before [one] as [two]'s
+     * decode knows it.
+     */
+    fun recheckTwo(
+        first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
+        prevOfTwo: String?, one: String, two: String, next: String, margin: Float,
+    ): Pair<Candidate, Candidate>? {
+        val nextIdx = dict.indexOf(next)
+        val known = { k: String -> dict.indexOf(k).let { it >= 0 && !dict.isMisspelling(it) } || user.count(k) > 0 }
+        if (nextIdx < 0 || !known(one) || !known(two) || user.bigramCount(one, two) > 0 || user.bigramCount(two, next) > 0) return null
+        val r1 = decode(first, Mode.MINI, layout, prev, start = start, prev2 = prev2)
+        val mine1 = scoreOf(r1, one) ?: return null
+        // Only a close call is read again (and most aren't: the rest costs a decode per reading).
+        val others = r1.words.take(TWO_READINGS).filter {
+            it.key != one && !it.tentative && ' ' !in it.display && it.score - mine1 <= ALREADY_AHEAD && mine1 - it.score <= TWO_WITHIN
+        }
+        if (others.isEmpty()) return null
+        val mine2 = scoreOf(decode(second, Mode.MINI, layout, one, prev2 = prevOfTwo), two) ?: return null
+        var best: Pair<Candidate, Candidate>? = null
+        var bestTotal = mine1 + mine2 + follow(two, one, nextIdx) + margin
+        for (a in others) {
+            val r2 = decode(second, Mode.MINI, layout, a.key, prev2 = prevOfTwo)
+            for (b in r2.words.take(TWO_READINGS)) {
+                if (b.tentative || ' ' in b.display) continue
+                val after = follow(b.key, a.key, nextIdx)
+                if (after < TYPICAL_NEXT) continue
+                val total = a.score + b.score + after
+                if (total >= bestTotal) {
+                    best = a to b
+                    bestTotal = total
+                }
             }
         }
         return best
@@ -283,7 +326,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             if (count == 0 || !isUsersForm(c, spelled)) { out += c.edit(); continue }
             val di = dict.indexOf(c.key)
             val freq = baseFreq(c.key, di)
-            var b = c.plus(userBoost(count, user.bigramCount(userPrev, c.key), freq) + freq - dict.logFreq[di])
+            var b = c.plus(userLift(c.key, count, freq) + freq - dict.logFreq[di])
             val form = shownForm(c.key)
             if (form != null && Dictionary.sameWord(b.display, form)) b = b.shownAs(form)
             out += b.edit()
@@ -298,7 +341,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val w = userWord(key)
             val di = w.index
             val freq = baseFreq(key, di)
-            val rest = freq + (if (di >= 0) bonus(ctx, di) else 0f) + userBoost(count, user.bigramCount(userPrev, key), freq)
+            val rest = freq + (if (di >= 0) bonus(ctx, di) else 0f) + userLift(key, count, freq)
             val min = maxOf(floor.value, gate) - rest
             if (table[0][w.codes[0].toInt()] - minCost(key.length, n) < min) continue
             val s = edited(w.codes, 0, key.length, table, n, min, scratch)
@@ -652,13 +695,40 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return minOf(kotlin.math.ln(1.0 + x).toFloat(), RECENT_MAX)
     }
 
-    /** The lift for a word the user has typed [count] times, [bigram] of them after the previous word. */
-    private fun userBoost(count: Int, bigram: Int, freq: Float): Float {
+    /** [userBoost] for [key], typed [count] times, in the decode in progress (its words before). */
+    private fun userLift(key: String, count: Int, freq: Float): Float = userBoost(
+        count, user.bigramCount(lastPrev, key), freq, if (prevTriples > 0) user.tripleCount(lastPrev2, lastPrev, key) else 0,
+    )
+
+    /** The lift for a word the user has typed [count] times, [bigram] of them after the word before and [triple] after both. */
+    private fun userBoost(count: Int, bigram: Int, freq: Float, triple: Int = 0): Float {
         val p = kotlin.math.exp(freq.toDouble())
         var r = 0.0
         if (count > 0) r += USER_SHARE * count / (typedTotal + USER_PRIOR) / p
         if (bigram > 0) r += PAIR_SHARE * bigram / (prevPairs + PAIR_PRIOR) / p
+        if (triple > 0) r += TRIPLE_SHARE * triple / (prevTriples + TRIPLE_PRIOR) / p
         return kotlin.math.ln(1.0 + r).toFloat()
+    }
+
+    /**
+     * [top] with the word the user took instead of its first one after [prev] in the lead, if they did so at least
+     * [MIN_CORRECTED] times and more often (by [CORRECTED_MARGIN]) than they typed that first word there themselves.
+     */
+    private fun corrected(top: List<Candidate>, prev: String?): List<Candidate> {
+        val first = top.firstOrNull() ?: return top
+        val taken = user.correctionsOf(prev, first.key) ?: return top
+        val kept = user.bigramCount(prev, first.key)
+        var best = -1
+        var most = 0
+        for (i in 1 until top.size) {
+            val n = taken[top[i].key] ?: continue
+            if (n >= MIN_CORRECTED && n > kept + CORRECTED_MARGIN && n > most) {
+                best = i
+                most = n
+            }
+        }
+        if (best < 0) return top
+        return listOf(top[best]) + top.filterIndexed { i, _ -> i != best }
     }
 
     /** The log-frequency a word the user typed is scored from. */
@@ -668,9 +738,12 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         else -> dict.logFreq[di]
     }
 
-    /** The user's totals for the decode in progress (see [userBoost]). */
+    /** The user's totals for the decode in progress, and its words before (see [userBoost], [userLift]). */
     private var typedTotal = 0L
     private var prevPairs = 0
+    private var prevTriples = 0
+    private var lastPrev: String? = null
+    private var lastPrev2: String? = null
 
     /** Log penalty for completing a dictionary word / a user's word [extra] letters past the taps. */
     private fun dictPenalty(extra: Int) = if (extra == 0) 0f else COMPLETION_PENALTY - COMPLETION_PER_LETTER * extra
@@ -761,9 +834,14 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** How much the user's own word shares count against the word list's ([userBoost]). */
         private const val USER_SHARE = 1.0
         private const val PAIR_SHARE = 1.0
+        private const val TRIPLE_SHARE = 1.0
         /** Words added to the totals in [userBoost]. */
         private const val USER_PRIOR = 1000.0
         private const val PAIR_PRIOR = 10.0
+        private const val TRIPLE_PRIOR = 5.0
+        /** [corrected]: how often the user must have taken another word, and how much more often than the first one. */
+        private const val MIN_CORRECTED = 2
+        private const val CORRECTED_MARGIN = 1
         /** Weight of ln(1 + times the second word was typed after the first), for two words typed as one. */
         private const val BIGRAM_WEIGHT = 1.5f
         /** How much the next-word model counts. */
@@ -817,6 +895,9 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** [recheck] in mini mode: how likely the next word must be after a reading (log, against its usual share), and see there. */
         private const val TYPICAL_NEXT = 1f
         private const val ALREADY_AHEAD = 0.5f
+        /** [recheckTwo]: the readings of each word tried, and how far below the first word's its others may be (log). */
+        private const val TWO_READINGS = 4
+        private const val TWO_WITHIN = 3f
 
         /** Next-word predictions ([predict]). */
         private const val PREDICT_TAU = 10.0

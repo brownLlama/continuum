@@ -24,7 +24,7 @@ internal fun ContinuumIME.fixBefore(ic: InputConnection, prev: LastCommit, text:
     if (prev.mode == Mode.FULL && !autocorrect) return null
     val after = if (spaced) " " else ""
     joinSlip(ic, prev, text, after, choice)?.let { return it }
-    recheckBefore(ic, prev, text, after)
+    if (!recheckTwoBefore(ic, prev, text, after)) recheckBefore(ic, prev, text, after)
     return null
 }
 
@@ -95,6 +95,46 @@ private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, te
     learn(word, prev.sentenceStart)
     pendingTouch = null
     afterFix = AfterFix(typed, fixed, UNDO_MARK + prev.text, prev.prevBefore, prev.prev2Before, prev.sentenceStart)
+}
+
+/**
+ * Mini mode: the two words before [text] ([prev] and the one before it), read again together with [text] after them; both
+ * rewritten if another reading of the two fits better (see [Decoder.recheckTwo]). True if they were.
+ */
+private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit, text: String, after: String): Boolean {
+    val first = prev.earlier ?: return false
+    if (prev.mode != Mode.MINI || first.mode != Mode.MINI || first.picked || first.glue != null || ' ' in first.text) return false
+    if (first.taps.isEmpty() || first.taps.any { it.exact >= 0 }) return false
+    val d = decoder ?: return false
+    val one = Dictionary.keyOf(first.text) ?: return false
+    val two = Dictionary.keyOf(prev.text) ?: return false
+    val next = Dictionary.keyOf(text) ?: return false
+    val start = first.sentenceStart && first.prevBefore == null
+    val (a, b) = asIfUntyped(prev) {
+        asIfUntyped(first) {
+            d.recheckTwo(
+                first.taps, prev.taps, layout, first.prevBefore, start, first.prev2Before, prev.prev2Before, one, two, next,
+                AFTER_FIX_MARGIN_TWO,
+            )
+        }
+    } ?: return false
+    val wordA = applyCase(a.display, first.taps)
+    val wordB = applyCase(b.display, prev.taps)
+    val typed = first.text + " " + prev.text + " " + text + after
+    val fixed = wordA + " " + wordB + " " + text + after
+    if (!replaceBefore(ic, typed, fixed)) return false
+    // Both were learned as typed: now as fixed, and [text] is learned after them (by commitWord).
+    if (learning) {
+        unlearn(pairPrev(prev.prevBefore, prev.sentenceStart), prev.learned, prev.prevBefore?.let { prev.prev2Before })
+        unlearn(pairPrev(first.prevBefore, first.sentenceStart), first.learned, first.prevBefore?.let { first.prev2Before })
+    }
+    prevWord = first.prevBefore
+    prevWord2 = first.prev2Before
+    learn(wordA, first.sentenceStart)
+    learn(wordB, prev.sentenceStart)
+    pendingTouch = null
+    afterFix = AfterFix(typed, fixed, UNDO_MARK + first.text + " " + prev.text, first.prevBefore, first.prev2Before, first.sentenceStart)
+    return true
 }
 
 /** Replaces [typed], right before the cursor, with [fixed]; false if the text there isn't [typed]. */

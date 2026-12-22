@@ -150,6 +150,18 @@ class RoughTypingTest {
         assertEquals("ja mit dem ", k.text)
     }
 
+    @Test fun `in mini mode two words are read again together once the next is known`() {
+        val k = miniKeyboard()
+        k.focus()
+        k.between("oh", "on"); k.between("i")
+        assertEquals("on I ", k.text)
+        k.between("have")
+        assertEquals("oh I have ", k.text)
+        assertEquals(UNDO_MARK + "on I", k.bar.first())
+        k.ime.onSuggestion(0)
+        assertEquals("on I have ", k.text)
+    }
+
     @Test fun `in mini mode a word the next one fits stays`() {
         val k = miniKeyboard()
         for (words in listOf("it was good", "then we go", "do you know", "this is my house", "not a bad idea")) {

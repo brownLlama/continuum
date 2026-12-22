@@ -26,6 +26,8 @@ internal const val FINISH_MIN_TAPS = 3
  */
 internal const val AFTER_FIX_MARGIN = 5f
 internal const val AFTER_FIX_MARGIN_MINI = 1f
+/** Mini mode: the two words before are rewritten together only if another reading of both fits this much better (log). */
+internal const val AFTER_FIX_MARGIN_TWO = 1f
 /** A space tapped this close under the letters (in rows) may have been meant for a letter ("nu ber" for "number"). */
 internal const val SPACE_SLIP_BAND = 0.4f
 /** Two pieces are joined into one word only if it reads this much better than the two (log), and has this many letters. */
