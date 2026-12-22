@@ -59,6 +59,39 @@ class TouchModelTest {
         assertEquals(0.3f, s.dy['e' - 'a'], 0.04f)
     }
 
+    @Test fun `mini mode learns how widely the taps spread`() {
+        // [noise] slots of scatter around the letters.
+        fun spread(noise: Float, times: Int): Float {
+            val m = model(File(tmp.root, "spread-$noise-$times.tsv"))
+            val rnd = Random(3)
+            repeat(times) { for (w in words) m.learn(qwerty, Mode.MINI, mini(w, 0f, noise, rnd), w) }
+            return m.shape(qwerty, Mode.MINI)!!.spread
+        }
+        val precise = spread(0.4f, 40)
+        val rough = spread(1.4f, 40)
+        assertTrue("precise $precise", precise in 0.64f..0.72f)
+        assertTrue("rough $rough", rough in 0.9f..1.2f)
+        assertTrue("a few words change little", spread(0.4f, 1) > 0.8f)
+    }
+
+    @Test fun `full mode has no spread of its own, mini mode's is saved`() {
+        val file = File(tmp.root, "touch.tsv")
+        val m = model(file)
+        val rnd = Random(3)
+        repeat(40) {
+            for (w in words) {
+                m.learn(qwerty, Mode.FULL, full(w, 0f, 0f), w)
+                m.learn(qwerty, Mode.MINI, mini(w, 0f, 0.4f, rnd), w)
+            }
+        }
+        m.save()
+        assertEquals(1f, m.shape(qwerty, Mode.FULL)!!.spread, 0f)
+        assertEquals(m.shape(qwerty, Mode.MINI)!!.spread, model(file).shape(qwerty, Mode.MINI)!!.spread, 0f)
+        // What an earlier version saved has no spread: the usual one until some taps are in.
+        file.writeText(file.readLines().filter { !it.startsWith("s\t") }.joinToString("\n"))
+        assertEquals(1f, model(file).shape(qwerty, Mode.MINI)!!.spread, 0f)
+    }
+
     @Test fun `offsets stay within their bounds`() {
         val m = model()
         // Each word a little further off than the last: every tap stays close to where its letter is now expected.

@@ -216,7 +216,7 @@ class TypingBenchmarkTest {
         assertTrue(r, fixed.getValue("letter doubled") >= 91.0 && fixed.getValue("two letters swapped") >= 70.0)
         assertTrue(r, changed <= 20)
         assertTrue(r, p3 >= 37.0 && dp3 >= 37.0)
-        assertTrue(r, miniRough >= 94.5 && deNormal >= 96.0 && deRough >= 87.0)
+        assertTrue(r, miniRough >= 96.0 && deNormal >= 96.0 && deRough >= 87.0)
         assertTrue(r, enCareful >= 98.5 && enNormal >= 93.0 && deCareful >= 97.5 && deModern >= 93.0)
     }
 }

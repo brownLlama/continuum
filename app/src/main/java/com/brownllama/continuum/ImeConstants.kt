@@ -20,8 +20,12 @@ internal const val KEEP_REAL_WORD_MARGIN = 5f
 internal const val FINISH_MARGIN = 0f
 /** ...and only for words of this many taps or more ("becaus", not "th"). */
 internal const val FINISH_MIN_TAPS = 3
-/** The word before is rewritten once the next is known only if another reading fits this much better (log). */
+/**
+ * The word before is rewritten once the next is known only if another reading fits this much better (log). In mini mode the
+ * word was the keyboard's own guess, so less is asked for than against letters tapped one by one.
+ */
 internal const val AFTER_FIX_MARGIN = 5f
+internal const val AFTER_FIX_MARGIN_MINI = 1f
 /** A space tapped this close under the letters (in rows) may have been meant for a letter ("nu ber" for "number"). */
 internal const val SPACE_SLIP_BAND = 0.4f
 /** Two pieces are joined into one word only if it reads this much better than the two (log), and has this many letters. */

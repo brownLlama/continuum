@@ -80,8 +80,9 @@ private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, te
     val committed = Dictionary.keyOf(prev.text) ?: return
     val next = Dictionary.keyOf(text) ?: return
     val start = prev.sentenceStart && prev.prevBefore == null
+    val margin = if (prev.mode == Mode.MINI) AFTER_FIX_MARGIN_MINI else AFTER_FIX_MARGIN
     val c = asIfUntyped(prev) {
-        d.recheck(prev.taps, prev.mode, layout, prev.prevBefore, start, prev.prev2Before, committed, next, AFTER_FIX_MARGIN)
+        d.recheck(prev.taps, prev.mode, layout, prev.prevBefore, start, prev.prev2Before, committed, next, margin)
     } ?: return
     val word = applyCase(c.display, prev.taps)
     val typed = prev.text + " " + text + after

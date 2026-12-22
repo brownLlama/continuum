@@ -206,7 +206,8 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
 
     /**
      * The word [committed], typed with [taps] after [prev] and [prev2], seen again now that [next] follows it: a reading
-     * of the taps that fits much better before [next] (by [margin]), or null.
+     * of the taps that fits better before [next] (by [margin]), or null. In mini mode, where the letters weren't seen and
+     * less is asked for, [next] must also typically follow it.
      */
     fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
@@ -222,7 +223,11 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         var bestTotal = mine + follow(committed, prev, nextIdx) + margin
         for (c in r.words + r.corrections) {
             if (c.key == committed || c.tentative || ' ' in c.display) continue
-            val total = c.score + follow(c.key, prev, nextIdx)
+            // It was the better reading before [next] was known, too: something else spoke against it, and still does.
+            if (mode == Mode.MINI && c.score - mine > ALREADY_AHEAD) continue
+            val after = follow(c.key, prev, nextIdx)
+            if (mode == Mode.MINI && after < TYPICAL_NEXT) continue
+            val total = c.score + after
             if (total >= bestTotal) {
                 best = c
                 bestTotal = total
@@ -586,9 +591,10 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                 // How high the tap landed counts once the user's rows have been learned (see TouchModel).
                 val rowY = shape?.rowY
                 val spread = shape?.rowSpread ?: 1f
+                val sigma = MINI_SIGMA * (shape?.spread ?: 1f)
                 for (c in 0 until 26) {
                     val d = tap.x - layout.miniSlot[c] - (shape?.dx?.get(c) ?: 0f)
-                    row[c] = -(d * d) / (2 * MINI_SIGMA * MINI_SIGMA)
+                    row[c] = -(d * d) / (2 * sigma * sigma)
                     if (rowY != null) {
                         val e = (tap.y - rowY[layout.rowOf[c]]) / spread
                         row[c] -= e * e / 2
@@ -807,6 +813,10 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** Extra margin per tap under [SHORT_WORD_TAPS]: a short word's taps fit many words. */
         private const val SHORT_WORD_MARGIN = 1.5f
         private const val SHORT_WORD_TAPS = 5
+
+        /** [recheck] in mini mode: how likely the next word must be after a reading (log, against its usual share), and see there. */
+        private const val TYPICAL_NEXT = 1f
+        private const val ALREADY_AHEAD = 0.5f
 
         /** Next-word predictions ([predict]). */
         private const val PREDICT_TAU = 10.0

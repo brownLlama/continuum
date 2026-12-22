@@ -96,6 +96,15 @@ class TouchAdaptationTest {
         }
     }
 
+    @Test fun `a precise typist gets more words right in mini mode once that is known`() {
+        val d = decoder()
+        val before = score(d, Mode.MINI, none, 0.5f, 1500)
+        d.touch = touch()
+        train(d, d.touch!!, Mode.MINI, none, 0.5f, 300)
+        val after = score(d, Mode.MINI, none, 0.5f, 1500)
+        assertTrue("mini: $before -> $after of 1500", after >= before + 25)
+    }
+
     @Test fun `with adapt off the decoder reads the key centres`() {
         val d = decoder()
         val t = touch()
