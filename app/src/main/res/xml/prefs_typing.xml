@@ -12,6 +12,11 @@
             app:title="@string/pref_language" />
         <SwitchPreferenceCompat
             app:defaultValue="false"
+            app:key="both_languages"
+            app:summary="@string/pref_both_languages_summary"
+            app:title="@string/pref_both_languages" />
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
             app:key="autocorrect"
             app:summary="@string/pref_autocorrect_summary"
             app:title="@string/pref_autocorrect" />
@@ -91,6 +96,11 @@
             app:key="touch_adapt"
             app:summary="@string/pref_touch_adapt_summary"
             app:title="@string/pref_touch_adapt" />
+        <Preference
+            app:fragment="com.brownllama.continuum.LearnedWordsFragment"
+            app:key="learned_words"
+            app:summary="@string/pref_words_summary"
+            app:title="@string/pref_words" />
         <Preference
             app:icon="@drawable/ic_delete"
             app:key="clear_learned_action"

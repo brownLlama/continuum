@@ -9,6 +9,8 @@ import kotlin.math.sin
 internal object Wind {
     const val SLOT_MS = 6_000L
     const val FRAME_MS = 125L
+    /** The wind dies down this long after the last touch (a keyboard left open costs nothing then); a gust blows to its end. */
+    const val REST_AFTER_MS = 20_000L
     /** Columns that lean together, so neighbours stay joined up and it looks like grass, not static. */
     const val SEGMENT = 10
     private const val MAX_GUST_MS = 3_400L
@@ -83,6 +85,14 @@ internal object Wind {
         val g = gust(k) ?: return false
         val local = now - k * SLOT_MS
         return local >= g.startMs && local < g.endMs
+    }
+
+    /** Whether the wind has died down at [now], the last touch having been at [touched]: only a gust that began before then blows on. */
+    fun rests(now: Long, touched: Long): Boolean {
+        val until = touched + REST_AFTER_MS
+        if (now < until) return false
+        val k = Math.floorDiv(now, SLOT_MS)
+        return !blowing(now) || k * SLOT_MS + (gust(k)?.startMs ?: 0L) >= until
     }
 
     /** Milliseconds until the grass next needs redrawing: the next frame in a gust, else when the next gust starts. */

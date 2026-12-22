@@ -1,6 +1,10 @@
 package com.brownllama.continuum.prediction
 
 import com.brownllama.continuum.keyboard.KeyLayout
+import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.ln
 
 /** A touch on the letters: [x] and [y] say where, [exact] the letter if it was picked by name (else -1). */
@@ -12,11 +16,13 @@ enum class Mode { MINI, FULL }
 class Candidate(
     val key: String, val display: String, val score: Float, val emoji: String? = null, val tentative: Boolean = false,
     val edited: Boolean = false,
+    /** The language it was read in, when two are read together ([TwoLanguages]). */
+    val language: Language? = null,
 ) {
     /** This candidate scored [bonus] higher. */
-    fun plus(bonus: Float) = Candidate(key, display, score + bonus, emoji, tentative, edited)
+    fun plus(bonus: Float) = Candidate(key, display, score + bonus, emoji, tentative, edited, language)
     /** This candidate shown as [form]. */
-    fun shownAs(form: String) = Candidate(key, form, score, emoji, tentative, edited)
+    fun shownAs(form: String) = Candidate(key, form, score, emoji, tentative, edited, language)
 }
 
 /** Everything [Decoder.decode] found for the taps so far. */
@@ -36,15 +42,81 @@ class DecodeResult(
 )
 
 /** Probabilistic decoder: score(word) = Σ log P(tap_i | letter_i) + log P(word | previous word) (+ user boosts). */
-class Decoder(private val dict: Dictionary, private val user: UserModel) {
+class Decoder(internal val dict: Dictionary, internal val user: UserModel) : WordDecoder {
 
     /** Where this user's taps land ([TouchModel]). */
-    var touch: TouchModel? = null
+    override var touch: TouchModel? = null
+
+    /** The next-word network of the list's language ([NextWordNet]); null: the word pairs and triples alone. */
+    var net: NextWordNet? = null
+
+    /** The words of the sentence before the cursor (keys), for [net]: it reads all of them, not just the last two. */
+    override var sentence: List<String> = emptyList()
+
+    /** What [prepare] last set out to work out: a task for an older sentence is dropped. */
+    @Volatile private var wanted: List<String>? = null
+
+    override fun prepare(done: () -> Unit): Boolean {
+        val n = net ?: return false
+        // What [history] gives for the word after the sentence.
+        val words = sentence
+        wanted = words
+        if (n.cached(words) != null) return false
+        netExecutor.execute {
+            if (wanted != words) return@execute
+            n.lifts(words)
+            done()
+        }
+        return true
+    }
+
+    /** [sentence] is what follows words of another language ([TwoLanguages]): the network reads it as a sentence start. */
+    var afterOther = false
+
+    /** The sentence [net] reads before a word typed after [prev] and [prev2]: [sentence] up to them, or just them. */
+    private fun history(prev: String?, prev2: String?, start: Boolean): List<String>? {
+        if (prev == null) return if (start) emptyList() else null
+        val s = sentence
+        for (i in s.indices.reversed()) {
+            if (s[i] != prev) continue
+            val fits = when {
+                // Words of the other language came before [sentence]: it starts there.
+                i == 0 && afterOther -> true
+                else -> when (prev2) {
+                null -> true
+                UserModel.START -> i == 0
+                else -> i > 0 && s[i - 1] == prev2
+                }
+            }
+            if (fits) return s.subList(0, i + 1)
+        }
+        return if (afterOther && s.isEmpty()) emptyList() else listOfNotNull(prev2?.takeIf { it != UserModel.START }, prev)
+    }
+
+    /** The decode in progress: [net]'s lifts for its words, and the word pairs' and triples' context. */
+    private var netLifts: FloatArray? = null
+    private var netCtx = NextContext.NONE
+
+    /** What [net] adds to [key]'s score in the decode in progress, in place of part of the word pairs' say. */
+    private fun netBonus(key: String): Float {
+        val l = netLifts ?: return 0f
+        val n = net ?: return 0f
+        val id = n.id(key)
+        val lift = l[if (id >= 0) id else NextWordNet.UNKNOWN].coerceIn(-NET_MOST, NET_MOST)
+        val di = dict.indexOf(key)
+        return NET_WEIGHT * lift - NET_REPLACES * (if (di >= 0) bonus(netCtx, di) else 0f)
+    }
+
+    /** [list] with [netBonus] added to each word's score (a two-word reading's first word stands for it). */
+    private fun withNet(list: List<Candidate>): List<Candidate> =
+        if (netLifts == null) list else list.map { c -> c.plus(netBonus(Dictionary.keyOf(c.display.substringBefore(' ')) ?: c.key)) }
+
+    override fun knows(key: String) = dict.contains(key)
 
     /** Ranks words for [taps]. */
-    fun decode(
-        taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int = 8, splits: Boolean = true,
-        adapt: Boolean = true, start: Boolean = false, prev2: String? = null,
+    override fun decode(
+        taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,
+        adapt: Boolean, start: Boolean, prev2: String?,
     ): DecodeResult {
         val n = taps.size
         val ctx = context(prev, start, prev2)
@@ -56,13 +128,17 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         lastPrev2 = if (prev != null) prev2 else null
         prevTriples = user.followers2(lastPrev2, prev)
         val shape = if (adapt) touch?.shape(layout, mode) else null
+        netLifts = net?.let { n -> history(prev, prev2, start)?.let(n::lifts) }
+        netCtx = ctx
+        // The network may lift a word the pairs left below the first few: more of them are read.
+        val keep = if (netLifts != null) maxOf(limit, NET_READINGS) else limit
         val table = Array(n) { i -> spatialRow(taps[i], mode, layout, shape) }
 
         val literal = buildString { for (row in table) append('a' + argmax(row)) }
         val literalSpatial = (0 until n).sumOf { i -> table[i][literal[i] - 'a'].toDouble() }.toFloat()
 
-        val words = TopK(limit)
-        val completions = TopK(limit)
+        val words = TopK(keep)
+        val completions = TopK(keep)
         val anyBlocked = user.anyBlocked
 
         if (n <= dict.maxLength) {
@@ -88,8 +164,8 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             }
         }
 
-        val out = words.toCandidates(dict)
-        val comp = completions.toCandidates(dict)
+        val out = withNet(words.toCandidates(dict))
+        val comp = withNet(completions.toCandidates(dict))
 
         // Re-rank with what the user actually types (including words missing from the dictionary).
         val boosted = ArrayList<Candidate>(out)
@@ -146,7 +222,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val display = form ?: dict.displayFor(key)
             if (user.isBlocked(display)) continue
             val tentative = di < 0 && !user.isConfirmed(key)
-            val c = Candidate(key, display, s + rest, if (di >= 0) dict.emojiFor(di) else null, tentative)
+            val c = Candidate(key, display, s + rest + netBonus(key), if (di >= 0) dict.emojiFor(di) else null, tentative)
             if (extra == 0) boosted += c else boostedComp += c
             floor.offer(c.score)
         }
@@ -165,7 +241,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
                 if (s == MISS) continue
                 val display = dict.display(di)
                 if (anyBlocked && user.isBlocked(display)) continue
-                val c = Candidate(key, display, s + rest, dict.emojiFor(di), false)
+                val c = Candidate(key, display, s + rest + netBonus(key), dict.emojiFor(di), false)
                 if (extra == 0) boosted += c else boostedComp += c
                 floor.offer(c.score)
             }
@@ -183,7 +259,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         val literalIsWord = (literalIdx >= 0 && !dict.isMisspelling(literalIdx)) || literalCount > 0
         val literalFreq = if (literalIdx >= 0) dict.logFreq[literalIdx] else Dictionary.UNKNOWN_LOG_FREQ
         val literalLm = literalFreq + (if (literalIdx >= 0) ctx.of(literalIdx) else 0f) +
-            userLift(literal, literalCount, literalFreq)
+            userLift(literal, literalCount, literalFreq) + (if (literalIsWord) netBonus(literal) else 0f)
 
         // Typos: only corrections that come close to the best reading without one.
         var top = boosted.take(limit)
@@ -192,7 +268,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val gate = maxOf(top.firstOrNull()?.score ?: MISS, unfinished) - CORRECTION_WINDOW
             val typos = corrections(table, n, userPrev, gate, boosted.mapTo(HashSet()) { it.key }, ctx, minOf(limit, MAX_CORRECTIONS))
             val pairs = if (splits) twoWords(table, n, gate, ctx, taps.takeIf { mode == Mode.FULL }) else emptyList()
-            if (pairs.isEmpty()) typos else (typos + pairs).sortedByDescending { it.score }
+            withNet(typos + pairs).sortedByDescending { it.score }
         }
         // A correction becomes the default only when it clearly beats the best exact match.
         val first = top.maxByOrNull { it.score }
@@ -203,6 +279,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         }
         if (fix != null) top = listOf(fix) + top.take(limit - 1)
         top = corrected(top, userPrev)
+        netLifts = null
         return DecodeResult(
             top, boostedComp.take(limit), literal, literalIsWord, literalSpatial + literalLm, fixes,
         )
@@ -213,14 +290,13 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      * of the taps that fits better before [next] (by [margin]), or null. In mini mode, where the letters weren't seen and
      * less is asked for, [next] must also typically follow it.
      */
-    fun recheck(
+    override fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
         committed: String, next: String, margin: Float,
     ): Candidate? {
         val nextIdx = dict.indexOf(next)
         // Only a real word is rechecked (a word autocorrect left as typed was kept for a reason), and not a pair the user writes.
-        val known = dict.indexOf(committed).let { it >= 0 && !dict.isMisspelling(it) } || user.count(committed) > 0
-        if (nextIdx < 0 || !known || user.bigramCount(committed, next) > 0) return null
+        if (nextIdx < 0 || !isWord(committed) || user.bigramCount(committed, next) > 0) return null
         val r = decode(taps, mode, layout, prev, start = start, prev2 = prev2)
         val mine = scoreOf(r, committed) ?: return null
         var best: Candidate? = null
@@ -246,13 +322,12 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
      * [next] by [margin], or null. ([recheck] reads [two] again on its own.) [prevOfTwo] is the word before [one] as [two]'s
      * decode knows it.
      */
-    fun recheckTwo(
+    override fun recheckTwo(
         first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
         prevOfTwo: String?, one: String, two: String, next: String, margin: Float,
     ): Pair<Candidate, Candidate>? {
         val nextIdx = dict.indexOf(next)
-        val known = { k: String -> dict.indexOf(k).let { it >= 0 && !dict.isMisspelling(it) } || user.count(k) > 0 }
-        if (nextIdx < 0 || !known(one) || !known(two) || user.bigramCount(one, two) > 0 || user.bigramCount(two, next) > 0) return null
+        if (nextIdx < 0 || !isWord(one) || !isWord(two) || user.bigramCount(one, two) > 0 || user.bigramCount(two, next) > 0) return null
         val r1 = decode(first, Mode.MINI, layout, prev, start = start, prev2 = prev2)
         val mine1 = scoreOf(r1, one) ?: return null
         // Only a close call is read again (and most aren't: the rest costs a decode per reading).
@@ -280,7 +355,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     }
 
     /** How well entry [nextIdx] follows [key] (with [prev] before it): the next-word models and the user's own pairs. */
-    private fun follow(key: String, prev: String?, nextIdx: Int): Float =
+    internal fun follow(key: String, prev: String?, nextIdx: Int): Float =
         (dict.context(key, false, CONTEXT_WEIGHT, prev)?.of(nextIdx) ?: 0f) +
             BIGRAM_WEIGHT * ln(1f + user.bigramCount(key, dict.key(nextIdx)))
 
@@ -572,8 +647,24 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     private var ctxStart = false
     private var ctxLast = NextContext.NONE
 
-    /** Next-word suggestions when nothing is being typed, likeliest first. */
-    fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3, prev2: String? = null): List<String> {
+    /** Whether [key] is a word of the list (not a known misspelling) or one the user has typed. */
+    internal fun isWord(key: String) = dict.indexOf(key).let { it >= 0 && !dict.isMisspelling(it) } || user.count(key) > 0
+
+    override fun predict(prev: String?, sentenceStart: Boolean, limit: Int, prev2: String?): List<String> {
+        val out = ArrayList<String>()
+        for ((shown, _) in likely(prev, sentenceStart, prev2)) {
+            if (out.size >= limit) break
+            if (!user.isBlocked(shown) && out.none { Dictionary.sameWord(it, shown) }) out += shown
+        }
+        val start = sentenceStart || prev == null
+        val defaults = if (start) dict.startWords + dict.language.startWords else dict.language.followWords
+        val frequent = user.mostUsed(limit).map { shownForm(it) ?: dict.displayFor(it) }
+        for (d in defaults + frequent) if (out.size < limit && !user.isBlocked(d) && out.none { Dictionary.sameWord(it, d) }) out += d
+        return out
+    }
+
+    /** The words that may come next, as they are shown, with their probabilities, likeliest first. */
+    internal fun likely(prev: String?, sentenceStart: Boolean, prev2: String?): List<Pair<String, Double>> {
         val start = sentenceStart || prev == null
         val userPrev = prev ?: UserModel.START
         val n = user.followers(userPrev)
@@ -585,6 +676,19 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val v = (1 - lambda) * kotlin.math.exp((dict.logFreq[idx] + ctx.of(idx)).toDouble())
             val k = dict.key(idx)
             if (v > (p[k]?.first ?: 0.0)) p[k] = v to dict.display(idx)
+        }
+        // The network reads the whole sentence: it and the word pairs share what the word list's model says.
+        val nn = net
+        // Only if [prepare] has them ready: the suggestions are shown again when it does.
+        val lifts = nn?.let { history(if (start) null else prev, if (start) null else prev2, start)?.let(it::cached) }
+        if (nn != null && lifts != null) {
+            fun q(id: Int) = if (id < 0) 0.0 else kotlin.math.exp(nn.logProb(lifts, id).toDouble())
+            for (e in p.entries) e.setValue(((1 - NET_PREDICT) * e.value.first + NET_PREDICT * (1 - lambda) * q(nn.id(e.key))) to e.value.second)
+            for (id in nn.likeliest(lifts, NET_PREDICT_WORDS)) {
+                val k = nn.vocab[id]
+                val di = dict.indexOf(k)
+                if (k !in p && di >= 0 && !dict.isMisspelling(di)) p[k] = NET_PREDICT * (1 - lambda) * q(id) to dict.display(di)
+            }
         }
         if (n > 0) for (k in user.following(userPrev, USER_FOLLOWERS)) {
             val di = dict.indexOf(k)
@@ -611,15 +715,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
             val b = recentBoost(e.key, if (di >= 0) dict.logFreq[di] else NEW_WORD_LOG_FREQ)
             if (b > 0f) e.setValue(e.value.first * kotlin.math.exp(b.toDouble()) to e.value.second)
         }
-        val out = ArrayList<String>()
-        for ((_, e) in p.entries.sortedByDescending { it.value.first }) {
-            if (out.size >= limit) break
-            if (!user.isBlocked(e.second) && out.none { Dictionary.sameWord(it, e.second) }) out += e.second
-        }
-        val defaults = if (start) dict.startWords + dict.language.startWords else dict.language.followWords
-        val frequent = user.mostUsed(limit).map { shownForm(it) ?: dict.displayFor(it) }
-        for (d in defaults + frequent) if (out.size < limit && !user.isBlocked(d) && out.none { Dictionary.sameWord(it, d) }) out += d
-        return out
+        return p.values.sortedByDescending { it.first }.map { (v, shown) -> shown to v }
     }
 
     /** Log-likelihood of each letter a..z given one tap: a Gaussian around where that letter's taps land. */
@@ -670,11 +766,9 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         return best
     }
 
-    /** The current conversation's words ([recent]; set by the IME for the app being typed in). */
-    var recent: ConversationMemory.Recent? = null
+    override var recent: ConversationMemory.Recent? = null
 
-    /** Runs [block] without [recent]: a word just typed is part of the conversation, and mustn't vouch for itself. */
-    fun <T> withoutConversation(block: () -> T): T {
+    override fun <T> withoutConversation(block: () -> T): T {
         val r = recent
         recent = null
         try {
@@ -717,7 +811,11 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
     private fun corrected(top: List<Candidate>, prev: String?): List<Candidate> {
         val first = top.firstOrNull() ?: return top
         val taken = user.correctionsOf(prev, first.key) ?: return top
-        val kept = user.bigramCount(prev, first.key)
+        return correctedFirst(top, taken, user.bigramCount(prev, first.key))
+    }
+
+    /** [corrected], with what the user [taken] instead of the first word, and how often they [kept] it. */
+    internal fun correctedFirst(top: List<Candidate>, taken: Map<String, Int>, kept: Int): List<Candidate> {
         var best = -1
         var most = 0
         for (i in 1 until top.size) {
@@ -869,7 +967,7 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         /** Corrections are offered when they score at most this far below the best exact match. */
         private const val CORRECTION_WINDOW = 1.5f
         /** How much a correction must beat the best exact match (a dictionary / the user's word) to lead. */
-        private const val CORRECTION_MARGIN = 2.5f
+        internal const val CORRECTION_MARGIN = 2.5f
         private const val LEARNED_WORD_MARGIN = 5f
         /** How much a new word typed only once must beat the best other word to be the default. */
         private const val TENTATIVE_MARGIN = 6f
@@ -893,11 +991,28 @@ class Decoder(private val dict: Dictionary, private val user: UserModel) {
         private const val SHORT_WORD_TAPS = 5
 
         /** [recheck] in mini mode: how likely the next word must be after a reading (log, against its usual share), and see there. */
-        private const val TYPICAL_NEXT = 1f
-        private const val ALREADY_AHEAD = 0.5f
+        internal const val TYPICAL_NEXT = 1f
+        internal const val ALREADY_AHEAD = 0.5f
         /** [recheckTwo]: the readings of each word tried, and how far below the first word's its others may be (log). */
         private const val TWO_READINGS = 4
         private const val TWO_WITHIN = 3f
+
+        /**
+         * [net]: how much its lift counts (ln), how much of the word pairs' and triples' it takes the place of, the most it
+         * says about one word, and the readings it chooses from.
+         */
+        @JvmField var NET_WEIGHT = 0.6f
+        @JvmField var NET_REPLACES = 0.8f
+        private const val NET_MOST = 8f
+        @JvmField var NET_READINGS = 10
+        /** Where [prepare] has the network's work done: up to two threads (one per language), which end when idle. */
+        @JvmField var netExecutor: Executor = ThreadPoolExecutor(2, 2, 10, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
+            Thread(r, "next-word").apply { isDaemon = true }
+        }.apply { allowCoreThreadTimeOut(true) }
+
+        /** Next-word predictions: [net]'s share of what the word list's model says, and the words it adds. */
+        @JvmField var NET_PREDICT = 0.5
+        private const val NET_PREDICT_WORDS = 20
 
         /** Next-word predictions ([predict]). */
         private const val PREDICT_TAU = 10.0

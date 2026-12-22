@@ -36,6 +36,12 @@ internal fun ContinuumIME.captureClip(fresh: Boolean = false) {
     }
     // Copied anew outside a private field, the same clip is wanted; seen again, it is still the private clip.
     if (!fresh && clipboard.isSkipped(time, hash)) return
+    if (text != null && ClipboardHistory.isQuick(text)) {
+        // A code or card number: in when it is copied, and not again once it has gone, though it may still be on the system clipboard.
+        if (!fresh && (time == 0L || System.currentTimeMillis() - time >= ClipboardHistory.QUICK_MS)) return
+        main.removeCallbacks(expireClips)
+        main.postDelayed(expireClips, ClipboardHistory.QUICK_MS + 1000)
+    }
     when {
         text != null -> clipboard.add(text)
         image != null -> addPicture(image, hash)
@@ -149,6 +155,7 @@ internal fun ContinuumIME.showClips() {
         clips.map { it.text }, getString(if (screenshotsOn) R.string.clip_empty else R.string.clip_empty_no_screenshots),
         images = clips.map { c -> c.image?.let { clipThumbs[it.name] } },
         aspects = clips.map { c -> if (c.width > 0 && c.height > 0) c.height.toFloat() / c.width else 0f },
+        pinned = clips.map { it.pinned },
     )
     val missing = files.filter { it.name !in clipThumbs }
     if (missing.isEmpty()) return
@@ -242,7 +249,24 @@ private fun ContinuumIME.shareImage(uri: Uri, mime: String) {
     Toast.makeText(this, if (ok) R.string.clip_image_shared else R.string.clip_image_failed, Toast.LENGTH_SHORT).show()
 }
 
-/** The panel's bin: deletes every clip, and keeps what is on the system clipboard now from coming back. */
+/** A held card's pin: clip [index] stays, first in the panel, until it is deleted; or no longer. */
+internal fun ContinuumIME.handleClipPin(index: Int) {
+    if (clipboardBlocked() == 0) clipboard.clips().getOrNull(index)?.let { clipboard.setPinned(index, !it.pinned) }
+    showClips()
+}
+
+/** A held card's bin: deletes clip [index], and keeps it from coming back if it is still on the system clipboard. */
+internal fun ContinuumIME.handleClipDelete(index: Int) {
+    val clip = if (clipboardBlocked() == 0) clipboard.clips().getOrNull(index) else null
+    if (clip != null) {
+        systemClip()?.takeIf { if (clip.image != null) it.hash == clip.source else it.text?.take(ClipboardHistory.MAX_LENGTH) == clip.text }
+            ?.let { keepOut(it) }
+        clipboard.remove(index)
+    }
+    showClips()
+}
+
+/** The panel's bin: deletes every clip but the pinned ones, and keeps what is on the system clipboard now from coming back. */
 internal fun ContinuumIME.handleClipClear() {
     if (clipboardBlocked() == 0) {
         systemClip()?.let { keepOut(it) }

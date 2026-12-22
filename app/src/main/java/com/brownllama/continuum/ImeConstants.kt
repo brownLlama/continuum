@@ -49,8 +49,13 @@ internal const val LIVE_SEARCH_MS = 600L
 /** Punctuation that sticks to the previous word, taking the space before it. */
 internal const val ATTACHING_PUNCTUATION = ".,!?;:"
 internal const val SENTENCE_END = ".!?"
-/** "i" as a word of its own (or before an apostrophe: "i'm"), not inside one ("in"). */
-internal val LONE_I = Regex("(?<!\\p{L})i(?!\\p{L})")
+/** German and English together: how much text before the cursor tells the language, and how likely a new text is in the main one. */
+internal const val LANGUAGE_WINDOW = 240
+internal const val MAIN_LANGUAGE_SHARE = 0.8f
+/** The most the language last typed in an app says about the next text there. */
+internal const val APP_LANGUAGE_SHARE = 0.9f
+/** The words whose language is remembered, to take back what they taught ([ContinuumIME.userOf]). */
+internal const val LEARNED_IN_WORDS = 64
 /** Characters that join two parts into one word ("zazzy's", "self-aware"). */
 internal const val JOINERS = "'’-"
 /** Number spellings offered next to a word ("someone" → "some1"). */

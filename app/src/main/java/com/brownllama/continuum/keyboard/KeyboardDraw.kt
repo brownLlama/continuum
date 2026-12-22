@@ -198,7 +198,7 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
         Kind.GIF_BACK -> icons.smiley(c, cx, cy, min(r.width(), r.height()) * 0.22f, t.dim)
         Kind.GIF_SEARCH -> drawGifSearchField(c, r)
         Kind.GIF_CANCEL -> icons.chevronDown(c, cx, cy, min(r.width(), r.height()) * 0.16f, t.dim)
-        Kind.CLIP_CLEAR -> icons.trash(c, cx, cy, min(r.width(), r.height()) * 0.2f, if (clips.isEmpty()) hintColor else t.dim)
+        Kind.CLIP_CLEAR -> icons.trash(c, cx, cy, min(r.width(), r.height()) * 0.2f, if (clipsToClear) t.dim else hintColor)
         Kind.AUTOCORRECT -> icons.autocorrect(c, cx, cy, barH * 0.22f, autocorrectOn, if (autocorrectOn) t.accent else t.dim)
         Kind.SUGGESTION -> {} // drawn by drawSuggestions
     }

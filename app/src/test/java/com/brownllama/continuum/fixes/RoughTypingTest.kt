@@ -117,8 +117,12 @@ class RoughTypingTest {
 
     // ---- the same in mini mode ----------------------------------------------------------------------------------------
 
+    /** Mini mode, its word read again on its own: without the next-word network, which gets most of these right at once. */
     private fun miniKeyboard(language: String = "en") =
-        Keyboard(mapOf(Prefs.MODE to "mini", Prefs.LAYOUT to "qwertz", Prefs.LANGUAGE to language)).also { it.waitReady() }
+        Keyboard(mapOf(Prefs.MODE to "mini", Prefs.LAYOUT to "qwertz", Prefs.LANGUAGE to language)).also {
+            it.waitReady()
+            (it.ime.decoder as com.brownllama.continuum.prediction.Decoder).net = null
+        }
 
     /** Types [word] in mini mode, each tap [share] of the way to the letter of [other] in its place, and commits it. */
     private fun Keyboard.between(word: String, other: String = word, share: Float = 0.6f) {

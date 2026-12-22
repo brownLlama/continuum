@@ -37,7 +37,7 @@ private fun <T> ContinuumIME.asIfUntyped(prev: LastCommit, block: () -> T): T {
     val run = { if (d != null) d.withoutConversation(block) else block() }
     val key = Dictionary.keyOf(prev.learned)
     if (!learning || key == null) return run()
-    return user.without(pairPrev(prev.prevBefore, prev.sentenceStart), key, prev.prevBefore?.let { prev.prev2Before }, run)
+    return userOf(key).without(pairPrev(prev.prevBefore, prev.sentenceStart), key, prev.prevBefore?.let { prev.prev2Before }, run)
 }
 
 /** A space tapped for a letter between [prev] and [text]: the two as one word, if that reads much better (see [JOIN_MARGIN]). */
@@ -92,7 +92,7 @@ private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, te
     if (learning) unlearn(pairPrev(prev.prevBefore, prev.sentenceStart), prev.learned, prev.prevBefore?.let { prev.prev2Before })
     prevWord = prev.prevBefore
     prevWord2 = prev.prev2Before
-    learn(word, prev.sentenceStart)
+    learn(word, prev.sentenceStart, readIn = c.language)
     pendingTouch = null
     afterFix = AfterFix(typed, fixed, UNDO_MARK + prev.text, prev.prevBefore, prev.prev2Before, prev.sentenceStart)
 }
@@ -130,8 +130,8 @@ private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit,
     }
     prevWord = first.prevBefore
     prevWord2 = first.prev2Before
-    learn(wordA, first.sentenceStart)
-    learn(wordB, prev.sentenceStart)
+    learn(wordA, first.sentenceStart, readIn = a.language)
+    learn(wordB, prev.sentenceStart, readIn = b.language)
     pendingTouch = null
     afterFix = AfterFix(typed, fixed, UNDO_MARK + first.text + " " + prev.text, first.prevBefore, first.prev2Before, first.sentenceStart)
     return true

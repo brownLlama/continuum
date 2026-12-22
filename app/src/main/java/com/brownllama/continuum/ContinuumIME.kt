@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -15,9 +17,12 @@ import android.text.SpannableStringBuilder
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -32,13 +37,13 @@ import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import com.brownllama.continuum.prediction.ConversationMemory
 import com.brownllama.continuum.prediction.DecodeResult
-import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.prediction.TouchModel
 import com.brownllama.continuum.prediction.UserModel
+import com.brownllama.continuum.prediction.WordDecoder
 import com.brownllama.continuum.stats.TypingStats
 import com.brownllama.continuum.theme.AppThemes
 import com.brownllama.continuum.theme.KeyboardTheme
@@ -58,6 +63,14 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var language = Language.EN
     internal val users = EnumMap<Language, UserModel>(Language::class.java)
     internal lateinit var user: UserModel
+    /** Setting "German and English together": both word lists are read at once ([TwoLanguages]). */
+    internal var bothLanguages = false
+    /** With [bothLanguages]: the language each of the last words was learned in. */
+    internal val learnedIn = object : LinkedHashMap<String, Language>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Language>?) = size > LEARNED_IN_WORDS
+    }
+    /** With [bothLanguages]: how likely the text last typed in each app was going on in English (in memory only). */
+    internal val appEnglish = HashMap<String, Float>()
     internal lateinit var touch: TouchModel
     /** What the conversation in each app is about (in memory only; see [ConversationMemory]). */
     internal val conversation = ConversationMemory()
@@ -86,7 +99,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** A text field has the keyboard (between [onStartInputView] and [onFinishInputView]). */
     internal var typingActive = false
     /** Saves what was learned, a moment after the last new word (see [SAVE_DELAY_MS]). */
-    internal val saveLearned = Runnable { user.save() }
+    internal val saveLearned = Runnable { users.values.forEach { it.save() } }
     /** Where the app says the cursor (or the ends of the selection) is, as the position in its text; -1 when unknown. */
     internal var selStart = -1
     /** In the cursor mode, after a double tap. */
@@ -97,14 +110,21 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var selUp = 0
     internal var selDown = 0
     internal var selEnd = -1
-    @Volatile internal var decoder: Decoder? = null
-    internal var dict: Dictionary? = null
+    @Volatile internal var decoder: WordDecoder? = null
     internal lateinit var emojiHistory: EmojiHistory
     internal lateinit var clipboard: ClipboardHistory
     /** Thumbnails of the clipboard's pictures, by file name (see [showClips]). */
     internal val clipThumbs = HashMap<String, android.graphics.Bitmap>()
     /** Copied pictures being saved right now, by source (see [captureClip]), so none is saved twice. */
     internal val copyingImages = HashSet<Int>()
+    /** Counts the password manager's answers, so late ones are told apart; and whether they are put away in this field. */
+    internal var inlineTurn = 0
+    internal var inlineDismissed = false
+    /** Drops a copied code when its time is up ([ClipboardHistory.QUICK_MS]). */
+    internal val expireClips = Runnable {
+        clipboard.expire()
+        if (view?.panel == KeyboardView.Panel.CLIPBOARD) showClips()
+    }
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip(fresh = true) }
     private var emojiGroups: List<EmojiGroup> = emptyList()
     /** Every emoji in [emojiGroups], i.e. the ones the font can draw. */
@@ -226,6 +246,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         prefs.registerOnSharedPreferenceChangeListener(this)
         // The files are read in the background; whoever needs one first waits for the rest of it.
         language = Language.named(prefs.getString(Prefs.LANGUAGE, null))
+        bothLanguages = prefs.getBoolean(Prefs.BOTH_LANGUAGES, Prefs.BOTH_LANGUAGES_DEFAULT)
         user = userFor(language)
         touch = TouchModel(File(filesDir, "touch_model.tsv"), DiskIo.executor)
         stats = TypingStats.get(this)
@@ -246,7 +267,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         val loader = Executors.newSingleThreadExecutor()
         dictLoads++
         loader.execute {
-            loadDictionaryNow(language)
+            loadDictionaryNow(language, bothLanguages)
             val groups = Emoji.groups(this)
             val drawable = groups.flatMapTo(HashSet()) { it.emoji }
             main.post {
@@ -277,7 +298,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         flushTouch()
         touch.save()
         stats.save()
-        users.values.forEach { it.flush() }
+        users.values.forEach { LearnedWords.close(it) }
         super.onDestroy()
     }
 
@@ -310,7 +331,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val suggestionSlots: List<String> get() = slots
     internal val gifQuery: String get() = query.toString()
     /** For tests: how often [word] has been typed in the current language. */
-    internal fun learnedCount(word: String): Int = Dictionary.keyOf(word)?.let { user.count(it) } ?: 0
+    internal fun learnedCount(word: String): Int = Dictionary.keyOf(word)?.let { k -> if (bothLanguages) users.values.sumOf { it.count(k) } else user.count(k) } ?: 0
     /** For tests: how [touch] has learned this user taps, in the current layout and mode. */
     internal fun touchShape(): TouchModel.Shape? = touch.shape(layout, mode)
 
@@ -322,6 +343,16 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     /** Where typing goes: the GIF search query while it's open ([onGifSearchOpen]), else the app. */
     internal fun editor(): InputConnection? = queryEditor ?: inputConnection()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? = inlineRequest()
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        // A new field's answer can come right before onStartInput, which puts the old field's away: after that, then.
+        main.post { showInline(response.inlineSuggestions) }
+        return true
+    }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -355,6 +386,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** A field got focus (the keyboard may not be showing yet): note whether it is private. */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        if (!restarting) awaitInline()
         privateField = attribute != null && isPrivate(attribute)
     }
 
@@ -419,6 +451,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         // Caps lock stays on in the next field (it's still shown on shift); anything else starts over.
         if (shift != Shift.LOCK) setShift(Shift.OFF)
         updateAutoShift()
+        startLanguages()
         noteFieldText()
         showPredictions()
     }
@@ -429,7 +462,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         // The app may already have finished the composing text itself (it does on the back gesture).
         finishComposing(keepShown = true)
         typingActive = false
-        user.save()
+        noteAppLanguage()
+        users.values.forEach { it.save() }
         flushTouch()
         touch.save()
         stats.save()
@@ -547,6 +581,10 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onClipPicked(index: Int) = handleClipPicked(index)
 
     override fun onClipClear() = handleClipClear()
+
+    override fun onClipPin(index: Int) = handleClipPin(index)
+
+    override fun onClipDelete(index: Int) = handleClipDelete(index)
 
     override fun onDockChange(dock: KeyboardView.Dock) =
         prefs.edit { putString(Prefs.DOCK, dock.name.lowercase()) }

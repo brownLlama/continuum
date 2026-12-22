@@ -8,9 +8,11 @@ import com.brownllama.continuum.prediction.Candidate
 import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
+import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.prediction.TextContext
+import com.brownllama.continuum.prediction.TwoLanguages
 import com.brownllama.continuum.prediction.UserModel
 import com.brownllama.continuum.stats.TypingStats
 import java.util.Locale
@@ -58,9 +60,10 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     lastEditTime = SystemClock.uptimeMillis()
 
     // A number spelling of the best word ("someone" → "some1") is offered next to it.
-    val speak = if (!language.english) null else TEXT_SPEAK[best.lowercase()]?.let { v -> if (best.first().isUpperCase()) v.replaceFirstChar { it.uppercaseChar() } else v }
+    val english = r?.words?.firstOrNull()?.language?.english ?: language.english
+    val speak = if (!english) null else TEXT_SPEAK[best.lowercase()]?.let { v -> if (best.first().isUpperCase()) v.replaceFirstChar { it.uppercaseChar() } else v }
     // A German noun gets its capital without shift ("haus" → "Haus").
-    val asTyped = if (!language.english && spelled != literal) applyCase(literal) else null
+    val asTyped = if (!english && spelled != literal) applyCase(literal) else null
     val others = (listOfNotNull(best, ordinal, speak, asTyped) + more).distinct().filter { it != composing }
     // The bar shows as many words as fit and scrolls sideways to the rest.
     var list = when {
@@ -161,7 +164,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     val g = wordGlue?.takeIf { Dictionary.keyOf(text) != null }
     if (g != null && !g.absorbed) {
         if (learning) g.learnedKey?.let {
-            user.unlearn(pairPrev(g.prevBefore, g.sentenceStart), it, g.prevBefore?.let { g.prev2Before })
+            userOf(it).unlearn(pairPrev(g.prevBefore, g.sentenceStart), it, g.prevBefore?.let { g.prev2Before })
             conversation.untyped(currentPackage, it)
         }
         g.absorbed = true
@@ -178,7 +181,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     if (choice != null && learning && g == null && (tapMode == Mode.MINI || autocorrect)) {
         val offered = slots.getOrNull(defaultSlot)?.takeIf { ' ' !in it }?.let { Dictionary.keyOf(it) }
         val taken = Dictionary.keyOf(choice)?.takeIf { ' ' !in choice && it.length == taps.size }
-        if (offered != null && taken != null && offered != taken) user.corrected(pairPrev(prevBefore, wordSentenceStart), offered, taken)
+        if (offered != null && taken != null && offered != taken) userFor(languageOf(choice, taken)).corrected(pairPrev(prevBefore, wordSentenceStart), offered, taken)
     }
     // An ordinal ending ("th" after "16") isn't a word of its own to learn.
     if (afterNumber == null) learn(learned, g?.sentenceStart ?: wordSentenceStart, picked = choice != null || spelledOut(text))
@@ -222,7 +225,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
  */
 internal fun ContinuumIME.spelledOut(text: String): Boolean {
     val key = Dictionary.keyOf(text) ?: return false
-    if (key != result?.literal || dict?.indexOf(key)?.let { it >= 0 } != false) return false
+    if (key != result?.literal || decoder?.knows(key) != false) return false
     return when (tapMode) {
         Mode.FULL -> spellingOut || fixing || deletedTaps.isNotEmpty()
         Mode.MINI -> taps.all { it.exact >= 0 }
@@ -236,11 +239,11 @@ internal fun ContinuumIME.finishComposing(keepShown: Boolean = false) {
     lastCommit = null
 }
 
-/** Records a committed word, and how the user spells it. */
-internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Boolean = false) {
+/** Records a committed word, and how the user spells it; [readIn] is its language, if known (see [languageOf]). */
+internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Boolean = false, readIn: Language? = null) {
     // Two words typed as one ("thank you" for "thankyou") are learned one after the other.
     if (' ' in word) {
-        word.split(' ').filter { it.isNotEmpty() }.forEachIndexed { i, w -> learn(w, sentenceStart && i == 0) }
+        word.split(' ').filter { it.isNotEmpty() }.forEachIndexed { i, w -> learn(w, sentenceStart && i == 0, readIn = readIn) }
         return
     }
     // An emoji (or anything without letters) is not learned, and the word before it no longer counts.
@@ -254,6 +257,9 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         prevWord2 = before
         return
     }
+    val l = if (bothLanguages) readIn ?: languageOf(word, key) else language
+    if (bothLanguages) learnedIn[key] = l
+    val user = userFor(l)
     user.unblock(word)
     // null keeps the spelling learned before (or the dictionary's).
     val form = when {
@@ -280,7 +286,7 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = 
     var before2 = prev2
     for (word in text.split(' ')) {
         val key = Dictionary.keyOf(word) ?: continue
-        user.unlearn(before, key, before2)
+        userOf(key).unlearn(before, key, before2)
         conversation.untyped(currentPackage, key)
         before2 = before
         before = key
@@ -311,12 +317,38 @@ internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
 
 /** Sets [prevWord] from the text before the cursor ([TextContext]). */
 internal fun ContinuumIME.refreshContext() {
-    if (textReadable == false) return
+    if (textReadable == false) {
+        // Only the last two words are known.
+        val known = listOfNotNull(prevWord2, prevWord).filter { it != UserModel.START }
+        decoder?.sentence = known
+        (decoder as? TwoLanguages)?.readAfter(known)
+        prepareNext()
+        return
+    }
     val before = editor()?.getTextBeforeCursor(TextContext.WINDOW, 0) ?: return
     if (before.isNotEmpty()) textReadable = true else if (textReadable == null) return
     val (w1, w2) = TextContext.previousWords(before)
     prevWord = w1
     prevWord2 = w2
+    val d = decoder ?: return
+    val text = editor()?.getTextBeforeCursor(LANGUAGE_WINDOW, 0) ?: before
+    val whole = text.length < LANGUAGE_WINDOW
+    d.sentence = TextContext.sentence(text, whole)
+    (d as? TwoLanguages)?.readAfter(TextContext.words(text, whole))
+    prepareNext()
+}
+
+/**
+ * Has the next-word network read the sentence ahead of the next word; once it has, next-word suggestions still on
+ * the bar take it in. Anything else there (the punctuation bar, a word's alternatives, a deleted word) stays.
+ */
+private fun ContinuumIME.prepareNext() {
+    val d = decoder ?: return
+    d.prepare {
+        main.post {
+            if (decoder === d && taps.isEmpty() && predict && predictionsShown && !punctuationBar && !deletedShown) showPredictions()
+        }
+    }
 }
 
 /** Snapshots the word and its alternatives before the first deletion of a run (see [deletedSlots]). */
@@ -393,12 +425,9 @@ internal fun ContinuumIME.applyCase(word: String, with: List<Tap> = taps): Strin
 }
 
 /** How a word is spelled when shift wasn't pressed. */
-internal fun ContinuumIME.plainCase(word: String): String = word.split(' ')
-    .joinToString(" ") { w ->
-        val keep = w.drop(1).any { it.isUpperCase() } || !language.english && w.firstOrNull()?.isUpperCase() == true
-        if (keep) w else w.lowercase(Locale.ROOT)
-    }
-    .let { if (language.english) it.replace(LONE_I, "I") else it }
+internal fun ContinuumIME.plainCase(word: String): String =
+    // With both languages each word comes written as its own language is ([TwoLanguages]).
+    if (decoder is TwoLanguages) word else language.plain(word)
 
 /** The letter (0..25) closest to a tap, ignoring word likelihood. */
 internal fun ContinuumIME.nearestLetter(t: Tap): Int {

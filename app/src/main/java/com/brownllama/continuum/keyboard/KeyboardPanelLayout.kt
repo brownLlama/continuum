@@ -118,6 +118,19 @@ internal fun KeyboardView.clipAt(x: Float, y: Float): Int? {
     return clips.indices.firstOrNull { clipCardRect(it, r); r.contains(x, y) }
 }
 
+/** A tap on the clipboard panel: pastes the card, or with a held card's buttons showing, does what they say or puts them away. */
+internal fun KeyboardView.clipTapped(x: Float, y: Float) {
+    val i = clipAt(x, y)
+    val menu = clipMenu
+    clipMenu = -1
+    when {
+        menu < 0 -> i?.let(listener::onClipPicked)
+        i != menu -> {}
+        x < hitRect.centerX() -> listener.onClipPin(menu)
+        else -> listener.onClipDelete(menu)
+    }
+}
+
 /** The search header above the keyboard's bar: [☺ | search field | ⌄], then the strip of GIFs. */
 internal fun KeyboardView.layoutGifHeader(w: Float) {
     val top = -gifHeaderH

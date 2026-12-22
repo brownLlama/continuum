@@ -296,6 +296,53 @@ class UserModel(
         return top.map { it.key }
     }
 
+    /** A learned word as the settings list it: its [key], how it is written, and how often it was typed. */
+    class Learned(val key: String, val form: String?, val count: Int)
+
+    /** Every learned word, the most typed first. */
+    fun all(): List<Learned> {
+        loading.await()
+        return words.entries.map { (k, c) -> Learned(k, forms[k], c) }.sortedWith(compareBy({ -it.count }, { it.key }))
+    }
+
+    /** The words taken out of the suggestions ([forget]), in alphabetical order. */
+    fun hidden(): List<String> {
+        loading.await()
+        return blocked.sorted()
+    }
+
+    /** Forgets what was learned about [key]; unlike [forget], a word of the word list is still suggested. */
+    fun delete(key: String) {
+        loading.await()
+        remove(setOf(key))
+        dirty++
+        save()
+    }
+
+    /** Teaches a word written as [form] without its being typed, as the user's own. */
+    fun teach(form: String): Boolean {
+        val key = Dictionary.keyOf(form) ?: return false
+        unblock(form)
+        if (count(key) == 0) learn(null, key, form) else forms[key] = form
+        confirm(key)
+        dirty++
+        save()
+        return true
+    }
+
+    /** The word [key] is written [form] from now on: as often typed as before, though with other letters it starts without pairs. */
+    fun rewrite(key: String, form: String): Boolean {
+        val to = Dictionary.keyOf(form) ?: return false
+        val typed = count(key)
+        if (to != key) {
+            remove(setOf(key))
+            words[to] = maxOf(words[to] ?: 0, typed, CONFIRMED_COUNT)
+            lastUsed[to] = today()
+            recountAll()
+        }
+        return teach(form)
+    }
+
     /** Forgets everything learned, and deletes the file. */
     fun clear() {
         loading.await()

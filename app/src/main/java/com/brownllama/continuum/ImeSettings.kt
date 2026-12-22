@@ -94,7 +94,7 @@ internal fun ContinuumIME.applyClipboardPrefs() {
     clipboardOn = prefs.getBoolean(Prefs.CLIPBOARD, Prefs.CLIPBOARD_DEFAULT)
     clipboard.keepMs = (prefs.getString(Prefs.CLIPBOARD_KEEP, null)?.toLongOrNull() ?: Prefs.CLIPBOARD_KEEP_DEFAULT)
         .coerceIn(1L, Prefs.CLIPBOARD_KEEP_DEFAULT) * HOUR_MS
-    if (!clipboardOn) clipboard.clear()
+    if (!clipboardOn) clipboard.clear(pinned = true)
     val screenshots = prefs.getBoolean(Prefs.SCREENSHOTS, Prefs.SCREENSHOTS_DEFAULT)
     // Switched on: from now on, not the screenshots taken while it was off.
     if (screenshots && !screenshotsOn) startScreenshotsFrom()
