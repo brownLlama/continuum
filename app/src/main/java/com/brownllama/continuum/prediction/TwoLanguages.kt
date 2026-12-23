@@ -97,6 +97,9 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
 
     override fun knows(key: String) = a.knows(key) || b.knows(key)
 
+    override fun lesson(key: String, prev: String?, prev2: String?, start: Boolean, language: Language) =
+        (if (language == a.dict.language) a else b).lesson(key, prev, prev2, start, language)
+
     override fun decode(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,
         adapt: Boolean, start: Boolean, prev2: String?,

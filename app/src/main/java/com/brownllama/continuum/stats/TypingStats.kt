@@ -169,7 +169,8 @@ class TypingStats(
         /** Days kept by day (the page shows the last 7). */
         const val DAYS = 30
         private const val VALUES = 7
-        private const val SAVE_EVERY = 20
+        /** Words counted between saves (and the keyboard saves when it closes, or typing stops). */
+        private const val SAVE_EVERY = 100
         private const val DAY_MS = 24L * 60 * 60 * 1000
 
         @Volatile private var instance: TypingStats? = null

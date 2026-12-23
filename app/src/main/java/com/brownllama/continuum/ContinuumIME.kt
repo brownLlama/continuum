@@ -40,6 +40,8 @@ import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
+import com.brownllama.continuum.prediction.NetLesson
+import com.brownllama.continuum.prediction.NextWordNet
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.prediction.TouchModel
 import com.brownllama.continuum.prediction.UserModel
@@ -100,6 +102,12 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var typingActive = false
     /** Saves what was learned, a moment after the last new word (see [SAVE_DELAY_MS]). */
     internal val saveLearned = Runnable { users.values.forEach { it.save() } }
+    /** Saves everything learned once typing has stopped for a while (see [SAVE_IDLE_MS]). */
+    internal val saveIdle = Runnable {
+        users.values.forEach { it.save() }
+        touch.save()
+        stats.save()
+    }
     /** Where the app says the cursor (or the ends of the selection) is, as the position in its text; -1 when unknown. */
     internal var selStart = -1
     /** In the cursor mode, after a double tap. */
@@ -111,6 +119,12 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var selDown = 0
     internal var selEnd = -1
     @Volatile internal var decoder: WordDecoder? = null
+    /** The next-word networks read so far, kept when the language changes so what they learned stays with them. */
+    internal val nets = java.util.concurrent.ConcurrentHashMap<Language, NextWordNet>()
+    /** Words waiting to be learned by the next-word networks ([teachNet]), oldest first. */
+    internal val netLessons = ArrayDeque<NetLesson>()
+    /** Counts "forget what was learned": a lesson set out before it is dropped. */
+    @Volatile internal var netEpoch = 0
     internal lateinit var emojiHistory: EmojiHistory
     internal lateinit var clipboard: ClipboardHistory
     /** Thumbnails of the clipboard's pictures, by file name (see [showClips]). */
@@ -238,6 +252,9 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
 
     override fun onCreate() {
         super.onCreate()
+        // A backup restored just before the app started again: in place before anything is read.
+        Backup.applyStaged(filesDir)
+        running = java.lang.ref.WeakReference(this)
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         Prefs.migrateAnimals(prefs)
         keepScreenshotsOn(prefs)
@@ -299,7 +316,13 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         touch.save()
         stats.save()
         users.values.forEach { LearnedWords.close(it) }
+        if (running?.get() === this) running = null
         super.onDestroy()
+    }
+
+    companion object {
+        /** The keyboard while it runs (the settings, in the same process, ask it to save before a backup). */
+        @Volatile internal var running: java.lang.ref.WeakReference<ContinuumIME>? = null
     }
 
     /** Android is short of memory: drop the GIF previews (unless they're on screen). */
@@ -377,6 +400,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         if (key == Prefs.CLEAR_LEARNED) {
             conversation.clear()
             Language.entries.forEach { userFor(it).clear() }
+            forgetNets()
             pendingTouch = null
             touch.clear()
         }
@@ -464,6 +488,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         typingActive = false
         noteAppLanguage()
         users.values.forEach { it.save() }
+        flushNetLessons()
         flushTouch()
         touch.save()
         stats.save()

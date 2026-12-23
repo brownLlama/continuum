@@ -215,8 +215,8 @@ class TypingBenchmarkTest {
         assertTrue(r, fixed.getValue("middle letter left out") >= 74.0 && fixed.getValue("last letter left out") >= 20.0)
         assertTrue(r, fixed.getValue("letter doubled") >= 91.0 && fixed.getValue("two letters swapped") >= 78.0)
         assertTrue(r, changed <= 20)
-        assertTrue(r, p3 >= 40.5 && dp3 >= 42.5)
-        assertTrue(r, miniRough >= 97.5 && deNormal >= 96.0 && deRough >= 87.0)
-        assertTrue(r, enCareful >= 98.5 && enNormal >= 93.0 && deCareful >= 97.5 && deModern >= 93.0)
+        assertTrue(r, p3 >= 43.0 && dp3 >= 43.0)
+        assertTrue(r, miniRough >= 97.5 && deNormal >= 96.0 && deRough >= 88.5)
+        assertTrue(r, enCareful >= 98.5 && enNormal >= 95.0 && deCareful >= 97.5 && deModern >= 95.0)
     }
 }

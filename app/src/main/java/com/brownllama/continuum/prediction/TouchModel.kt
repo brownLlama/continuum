@@ -289,7 +289,7 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         const val MIN_ROW_TAPS = 10f
         const val ROW_SPREAD_FACTOR = 1.3f
         const val MIN_ROW_SPREAD = 0.5f
-        /** Learned words between saves (and the keyboard saves when it closes). */
-        private const val SAVE_EVERY = 10
+        /** Learned words between saves (and the keyboard saves when it closes, or typing stops). */
+        private const val SAVE_EVERY = 50
     }
 }

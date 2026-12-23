@@ -10,7 +10,7 @@ files can be changed. They need Python 3.11 or later and nothing else, and downl
 | `python3 tools/next_words/build.py` | `next_words.tsv`, `next_words_de.tsv` | a minute |
 | `python3 tools/next_words/build_triples.py` | `next_words3.tsv`, `next_words3_de.tsv` | a minute |
 | `python3 tools/make_emoji_asset.py` | `emoji.tsv` | at once |
-| `python3 tools/next_net/prep.py en 60 20000`, then `.data/venv/bin/python tools/next_net/train.py en 64 192 1 app/src/main/assets/next_net.bin` (`de` and `next_net_de.bin` for German) | the next-word networks | 2 minutes, then 40 minutes to an hour on an Apple M2 |
+| `python3 tools/next_net/prep.py en 60 30000 3`, then `.data/venv/bin/python tools/next_net/train.py en 96 320 1 app/src/main/assets/next_net.bin` (for German `de 60 30000 5`, `de 96 320 1` and `next_net_de.bin`) | the next-word networks | 3 minutes, then about an hour and a half on an Apple M2 |
 
 **To add a word:** put it in `tools/words/extra_en.txt` or `extra_de.txt`, written as it should be shown, and run the four
 scripts from the top (the next-word files hold only words of the lists). Then run `./gradlew testDebugUnitTest`:

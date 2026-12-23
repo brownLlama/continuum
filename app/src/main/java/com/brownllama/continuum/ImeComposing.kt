@@ -206,6 +206,13 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
         pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
     }
     deletedTaps.clear()
+    // The word may be read again once the next is known (see fixBefore): the network reads its other readings meanwhile.
+    val r = result
+    val key = Dictionary.keyOf(text)
+    if (r != null && key != null && choice == null && g == null && taps.isNotEmpty() && predict) {
+        val start = wordSentenceStart && prevBefore == null
+        decoder?.prepareReadings(r, prevBefore, prev2Before, start, key)
+    }
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
         picked = choice != null, spaceTap = spaceTap, earlier = earlier,
@@ -270,6 +277,9 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         else -> word
     }
     user.learn(before, key, form, before2)
+    teachNet(l, key, prevWord, prevWord2, sentenceStart)
+    main.removeCallbacks(saveIdle)
+    main.postDelayed(saveIdle, SAVE_IDLE_MS)
     conversation.typed(currentPackage, key)
     // Picking a new word from the bar confirms it, as typing it a second time would.
     if (picked) user.confirm(key)
@@ -287,6 +297,7 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = 
     for (word in text.split(' ')) {
         val key = Dictionary.keyOf(word) ?: continue
         userOf(key).unlearn(before, key, before2)
+        forgetNetLesson(key)
         conversation.untyped(currentPackage, key)
         before2 = before
         before = key

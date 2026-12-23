@@ -41,6 +41,9 @@ internal const val FOLLOW_CURSOR_MS = 150L
 internal const val HOUR_MS = 60L * 60 * 1000
 /** A newly learned word is saved this long after the last one, so typing a few new words is one write. */
 internal const val SAVE_DELAY_MS = 3_000L
+/** Everything learned is saved once typing has stopped this long (and when the keyboard closes). */
+internal const val SAVE_IDLE_MS = 30_000L
+
 
 /** How much of a field's text, before the cursor, counts as the conversation when the keyboard opens for it. */
 internal const val FIELD_TEXT_CHARS = 1_000
@@ -54,6 +57,10 @@ internal const val LANGUAGE_WINDOW = 240
 internal const val MAIN_LANGUAGE_SHARE = 0.8f
 /** The most the language last typed in an app says about the next text there. */
 internal const val APP_LANGUAGE_SHARE = 0.9f
+/** Words a word waits before the next-word network learns it ([teachNet]): one taken back by then is never learned. */
+internal const val NET_LESSON_DELAY = 3
+/** Words the next-word network learns between saves of what it learned (it saves when the field is left, too). */
+internal const val NET_SAVE_EVERY = 100
 /** The words whose language is remembered, to take back what they taught ([ContinuumIME.userOf]). */
 internal const val LEARNED_IN_WORDS = 64
 /** Characters that join two parts into one word ("zazzy's", "self-aware"). */
