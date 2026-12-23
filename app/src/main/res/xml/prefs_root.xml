@@ -32,6 +32,11 @@
             app:icon="@drawable/ic_animation"
             app:key="animation"
             app:title="@string/screen_animation" />
+        <Preference
+            app:fragment="com.brownllama.continuum.SettingsActivity$ScreenFragment"
+            app:icon="@drawable/ic_seasons"
+            app:key="seasons_page"
+            app:title="@string/screen_seasons" />
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/cat_menu_typing">
         <Preference

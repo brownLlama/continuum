@@ -2,6 +2,7 @@ package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.core.graphics.withTranslation
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -11,7 +12,7 @@ import kotlin.random.Random
 /** One kind of animal that visits the keyboard. */
 internal class Species(
     val key: String, val speed: Int, val frameMs: Long, private val colors: Map<Char, Int>,
-    body: List<String>, look: List<String>, legs: List<List<String>>,
+    private val body: List<String>, private val look: List<String>, private val legs: List<List<String>>,
     /** The head, for grazing: the body's pixels from column [headFrom] on, in its rows up to [headTo]. */
     private val headFrom: Int, private val headTo: Int,
 ) {
@@ -41,6 +42,17 @@ internal class Species(
         listOf(false, true).map { outlined(Cars.build(body, headFrom, headTo, style, it)) }
     }
 
+    /** This animal with each outfit it has worn, made when first worn. */
+    private val dressed = HashMap<Outfit, Species>()
+
+    /** This animal wearing [outfit], in every pose (itself, if that isn't for it). */
+    fun wearing(outfit: Outfit): Species = if (!Outfits.fits(key, outfit)) this else dressed.getOrPut(outfit) {
+        Species(
+            key, speed, frameMs, colors + Outfits.COLORS, Outfits.dress(key, body, outfit, look = false),
+            Outfits.dress(key, look, outfit, look = true), legs, headFrom, headTo,
+        )
+    }
+
     /** [rows] with [art] drawn over them from row [top], column [left] (its '.' leave what is there). */
     private fun over(rows: List<String>, art: List<String>, top: Int, left: Int): List<String> {
         val out = rows.map { it.toCharArray() }
@@ -50,7 +62,8 @@ internal class Species(
 
     /** The head rows [top] with the eye shut (filled with the face beside it). */
     private fun closedEyes(top: List<String>): List<String> {
-        val r = (0..headTo).first { row -> (headFrom until W).any { top[row][it] == EYE } }
+        // None to be seen behind sunglasses.
+        val r = (0..headTo).firstOrNull { row -> (headFrom until W).any { top[row][it] == EYE } } ?: return top
         return top.mapIndexed { y, row ->
             if (y != r) row else String(CharArray(W) { c ->
                 // The face beside the eye: the first pixel to its left that isn't eye too.
@@ -445,6 +458,60 @@ internal class Species(
             ),
         )
 
+        /** The cow of Gai Tihar: brown and white, with horns. She comes only that day, so she is not one of [ALL]. */
+        val COW = Species(
+            "cow", speed = 11, frameMs = 150L,
+            headFrom = 13, headTo = 8,
+            colors = mapOf('C' to 0xFF9A5B34.toInt(), 'D' to 0xFF7A4526.toInt(), 'W' to 0xFFF6F0E4.toInt(), 'H' to 0xFFE8D9B0.toInt(), 'E' to 0xFF7A4526.toInt(), 'P' to 0xFFE9A9A0.toInt(), 'K' to 0xFF1C1511.toInt(), 'h' to 0xFF3E2B20.toInt()),
+            body = listOf(
+                "...............H...H....",
+                "...............HH.HH....",
+                ".............EE.CCCC....",
+                ".............EECCWCCC...",
+                "..............CCCWCKC...",
+                "..CCCCCCCCCCCCCCCWWKCC..",
+                ".CCWWWCCCCCWWCCCCCWWPPP.",
+                ".DCWWWWCCCWWWWCCCCWPPKP.",
+                ".D.CWWCCCCWWWCCCCC.PPP..",
+                ".D.CCCCCCCCWCCCCCC......",
+                ".D.CCCCWWCCCCCCCC.......",
+                ".W.CCCWWWCCCCCCC........",
+                "....DDDPPDDDDDD.........",
+            ),
+            look = listOf(
+                "..............H....H....",
+                "..............HH..HH....",
+                "............EE.CCCC.EE..",
+                ".............EECWWCEE...",
+                "..............CKWWKC....",
+                "..CCCCCCCCCCCCCKWWKC....",
+                ".CCWWWCCCCCWWCCCWWCC....",
+                ".DCWWWWCCCWWWWPPPPPP....",
+                ".D.CWWCCCCWWWCPKPPKP....",
+                ".D.CCCCCCCCWCCCPPPPC....",
+                ".D.CCCCWWCCCCCCCC.......",
+                ".W.CCCWWWCCCCCCC........",
+                "....DDDPPDDDDDD.........",
+            ),
+            legs = listOf(
+                listOf(
+                    "....DD.CC...DD.CC.......",
+                    "....DD.WW...DD.WW.......",
+                    "....hh.hh...hh.hh.......",
+                ),
+                listOf(
+                    "....DD.CC...DD.CC.......",
+                    ".....DDWW...DD..WW......",
+                    ".......hh...hh..........",
+                ),
+                listOf(
+                    "....DD.CC...DD.CC.......",
+                    "....DD..WW...DDWW.......",
+                    "....hh.........hh.......",
+                ),
+            ),
+        )
+
         val ALL = listOf(SCHIBU, ALEX, SCHIMBA, NIBU, SCHEEPU)
 
         /** The species saved as [key], or null. */
@@ -509,6 +576,23 @@ internal class AnimalActs(val poses: Set<Pose>, val drive: Boolean, val hurry: B
     }
 }
 
+/** What a season or festival adds to the animals' visits (nothing, most of the time); see [dressAnimals]. */
+internal class Extras(
+    /** What each of them wears. */
+    val outfit: (Species) -> Outfit? = { null },
+    /** The sheep bring a lamb. */
+    val lamb: Boolean = false,
+    /** Alex catches a snowflake on his nose. */
+    val snowflake: Boolean = false,
+    /** The cars wear a marigold garland. */
+    val garland: Boolean = false,
+    /** The grid column Schimba naps at, in the tree's shade (-1: nowhere). */
+    val shade: Int = -1,
+    /** The grid column of a pile of leaves to jump into (-1: none), and what to do when one does. */
+    val heap: () -> Int = { -1 },
+    val onHeap: () -> Unit = {},
+)
+
 /** The animal walking across the keys now and then. */
 internal class Animal(private val px: Float) {
 
@@ -521,6 +605,18 @@ internal class Animal(private val px: Float) {
     /** What it may do (setting "Acts"), and the cars it may drive (setting "Cars"; none: it doesn't drive). */
     var acts = AnimalActs.ALL
     var cars: List<Cars.Style> = Cars.Style.entries
+
+    /** What the season adds. */
+    var extras = Extras()
+    /** This visit's snowflake is on its way or caught, its nap taken; where its lamb is (px). */
+    private var catching = false
+    private var caught = false
+    private var napped = false
+    private var lambX = 0f
+
+    /** Which animal it is, which way it goes and where its feet are, for its prints in the snow. */
+    internal val kind: Species get() = species
+    internal val heading: Int get() = dir
 
     private var species = Species.SCHIBU
     private var x = 0f
@@ -583,11 +679,15 @@ internal class Animal(private val px: Float) {
         kind: Species, width: Float, feetY: Float, now: Long, groundRows: Int = 0,
         drive: Boolean = acts.drive && cars.isNotEmpty() && (!acts.walks || Random.nextInt(DRIVE_ONE_IN) == 0),
     ) {
-        species = kind
+        species = extras.outfit(kind)?.let(kind::wearing) ?: kind
+        catching = false
+        caught = false
+        napped = false
         dir = if (Random.nextBoolean()) 1 else -1
         // Just out of sight: a car is longer than the animal in it.
         x = if (dir > 0) -(W + (if (drive) CAR_MORE else 0)) * px else width + (if (drive) CAR_MORE else 0) * px
         feet = feetY
+        lambX = lambPlace()
         frame = 0
         frameMs = 0L
         // A drive goes straight across: no stops.
@@ -645,6 +745,35 @@ internal class Animal(private val px: Float) {
         maybeHurry(now)
     }
 
+    /** Whether a lamb comes along. */
+    private val lamb get() = extras.lamb && !driving && (species.key == "nibu" || species.key == "scheepu")
+    /** Where the lamb wants to be (px): right behind. */
+    private fun lambPlace() = if (dir > 0) x - (SeasonSprites.LAMB[0].w + 1) * px else x + (W + 1) * px
+
+    /** Stops here and now for [ms], doing [what]. */
+    private fun stopFor(what: Pose, ms: Long, now: Long) {
+        pose = what
+        variant = 0
+        stopStart = now
+        stopUntil = now + ms
+        pace = 1f
+    }
+
+    /** What the season has in its way: a pile of leaves to jump into, or Schimba's place in the shade. */
+    private fun seasonStop(before: Int, now: Long) {
+        if (driving || groundRows <= 0) return
+        val middle = gridLeft + W / 2
+        // Whether it just came past column [col].
+        fun passed(col: Int) = col >= 0 && col in min(before, middle)..max(before, middle) && before != middle
+        if (passed(extras.heap())) {
+            stopFor(Pose.HOP, 2 * HOP_MS, now)
+            extras.onHeap()
+        } else if (!napped && species.key == "schimba" && passed(extras.shade)) {
+            napped = true
+            stopFor(Pose.SLEEP, NAP_MS, now)
+        }
+    }
+
     /** Walking speed in sprite pixels a second, at the current pace. */
     private fun speed() = species.speed * pace
     /** How long each walking frame shows, at the current pace. */
@@ -676,10 +805,12 @@ internal class Animal(private val px: Float) {
         } else {
             if (stopUntil != 0L) {
                 stopUntil = 0L
+                catching = false
                 goOn(width, now)
             }
             if (pace != 1f && now >= paceUntil) pace = 1f
             val mouthBefore = mouthColumn
+            val middleBefore = gridLeft + W / 2
             x += dir * speed() * px * dt / 1000f
             frameMs += dt
             while (frameMs >= legMs()) {
@@ -694,9 +825,17 @@ internal class Animal(private val px: Float) {
                 stopStart = now
                 stopUntil = now + pose.ms.first + Random.nextLong(pose.ms.last - pose.ms.first)
                 pace = 1f
+                // In winter, at his first stop, something cold comes down.
+                if (extras.snowflake && !caught && species.key == "alex") {
+                    caught = true
+                    catching = true
+                    stopFor(Pose.BLINK, CATCH_MS, now)
+                }
+            } else {
+                seasonStop(middleBefore, now)
             }
             // Gone when all of it is out of sight (a car's front and back reach past the animal's).
-            val more = if (driving) CAR_MORE * px else 0f
+            val more = if (driving) CAR_MORE * px else if (lamb) (SeasonSprites.LAMB[0].w + 2) * px else 0f
             if (if (dir > 0) x > width + more else x < -W * px - more) return (-1L).also { visiting = false }
             // Its mouth came to a flower: it stops right there, mouth on it, and eats it (not from the car).
             val flower = if (groundRows > 0 && !driving) meadow?.reached(mouthBefore, mouthColumn, dir) else null
@@ -778,7 +917,54 @@ internal class Animal(private val px: Float) {
             if (pose == Pose.SPIN && t >= stopUntil - stopStart - DIZZY_MS) stars(c, s, left, top, t)
         }
         if (driving && !stopped && meal == null) exhaust(c, left, wide, now - driveStart)
+        if (driving && extras.garland) garland(c, face, left, top, facing)
+        if (stopped && catching) next = min(next, snowflake(c, left, top, t))
+        if (lamb) next = min(next, follow(c, dt))
         return max(1L, next)
+    }
+
+    /** The lamb trots after its mother, catching up whenever it falls behind; ms until it next moves. */
+    private fun follow(c: Canvas, dt: Long): Long {
+        val gap = lambPlace() - lambX
+        val step = species.speed * LAMB_PACE * px * dt / 1000f
+        val moving = kotlin.math.abs(gap) > px
+        if (moving) lambX += gap.coerceIn(-step, step)
+        val art = SeasonSprites.LAMB[if (moving) floor(lambX / px / 3).toInt().mod(2) else 0]
+        c.withTranslation(0f, feet) {
+            art.draw(this, paint, px, lambX / px, -art.h.toFloat(), flip = if (moving) gap < 0 else dir < 0, alpha = ALPHA)
+        }
+        return if (moving) FAST_MS else Long.MAX_VALUE
+    }
+
+    /** A snowflake sinks onto the nose, [t] ms into the stop, stays a while and melts; ms until it next moves. */
+    private fun snowflake(c: Canvas, left: Float, top: Float, t: Long): Long {
+        val down = (t / FLAKE_MS.toFloat()).coerceIn(0f, 1f)
+        val sway = if (down < 1f) (2 * kotlin.math.sin(down * 7f)).roundToInt() else 0
+        val col = (if (dir > 0) NOSE_COL else W - 1 - NOSE_COL) + sway
+        val y = top + (NOSE_ROW - ((1 - down) * 16).roundToInt()) * px
+        val fade = ((CATCH_MS - t) / 500f).coerceIn(0f, 1f)
+        shape(c, STAR, 0xFFF4F8FF.toInt(), (ALPHA * fade).toInt(), left + (col - 1) * px, y - px)
+        return FAST_MS
+    }
+
+    /** Marigolds along the bonnet of the car drawn as [face] at ([left], [top]), and a red tika on its nose. */
+    private fun garland(c: Canvas, face: List<String>, left: Float, top: Float, facing: Int) {
+        val wide = face[0].length
+        var before = -1
+        for (i in 0 until GARLAND_COLS) {
+            val col = wide - 3 - i
+            val r = face.indices.firstOrNull { face[it][col] != '.' } ?: continue
+            // Up to the windscreen, not up it.
+            if (before >= 0 && r < before - 1) break
+            before = r
+            val at = if (facing > 0) col else wide - 1 - col
+            // It hangs down a little in front.
+            for (k in 0..if (i < 2) 2 else 1) {
+                if (r + k >= face.size) break
+                paint.color = if (i == 0 && k == 2) 0xFFD81E2C.toInt() else if ((i + k) % 2 == 0) 0xFFF08A2E.toInt() else 0xFFFFC533.toInt()
+                c.drawRect(left + at * px, top + (r + k) * px, left + (at + 1) * px, top + (r + k + 1) * px, paint)
+            }
+        }
     }
 
     /** Whether the pose has something floating over the animal (Zz, a heart, a note). */
@@ -891,6 +1077,17 @@ internal class Animal(private val px: Float) {
         /** Floating z's, hearts and notes: how long each takes to rise, and how far. */
         const val FLOAT_MS = 1_500L
         const val RISE = 8
+        /** Schimba's nap in the shade. */
+        const val NAP_MS = 5_500L
+        /** Catching a snowflake: how long in all, how long it takes to come down, and where Alex's nose is in his sprite. */
+        const val CATCH_MS = 3_600L
+        const val FLAKE_MS = 1_700L
+        const val NOSE_COL = 21
+        const val NOSE_ROW = 5
+        /** The lamb's top speed, in its mother's. */
+        const val LAMB_PACE = 1.7f
+        /** How much of the car's front the garland covers. */
+        const val GARLAND_COLS = 9
         /** A puff of exhaust's life. */
         const val PUFF_MS = 900L
         private const val OUTLINE_COLOR = 0xFF2B211C.toInt()

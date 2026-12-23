@@ -113,6 +113,10 @@
             app:title="@string/guide_size_title" />
         <Preference
             app:selectable="false"
+            app:summary="@string/guide_seasons"
+            app:title="@string/guide_seasons_title" />
+        <Preference
+            app:selectable="false"
             app:summary="@string/guide_backup"
             app:title="@string/guide_backup_title" />
         <Preference

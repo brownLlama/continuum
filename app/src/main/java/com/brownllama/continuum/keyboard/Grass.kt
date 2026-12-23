@@ -28,6 +28,14 @@ internal class Grass(private val unit: Float) : Sway {
     private var builtWidth = 0
     private var builtHeight = 0
 
+    /** How deep the snow on it is, and how many leaves lie in it (0: none .. 5), see [Scenery]. */
+    internal var snow = 0
+    internal var leaves = 0
+    private var builtSnow = 0
+    private var builtLeaves = 0
+    /** The highest blade's row in each column, for the snow on its tip. */
+    private var tips = IntArray(0)
+
     /** The size of the bitmap last drawn, for tests (0 × 0 before the first). */
     internal val imageWidth get() = image?.width ?: 0
     internal val imageHeight get() = image?.height ?: 0
@@ -109,12 +117,12 @@ internal class Grass(private val unit: Float) : Sway {
         for (col in maxOf(0, fromCol)..minOf(field.columns - 1, toCol)) {
             if (meadow.covers(col)) continue
             if (!blowing) {
-                column(c, col, bottom) { field.frontAt(col, it) }
+                column(c, col, bottom) { covered(col, it, field.frontAt(col, it)) }
                 continue
             }
             // In the wind these tufts lean with the rest of the grass, a pixel at a time.
             for (r in 0 until field.rows) {
-                val slot = field.frontAt(col, r)
+                val slot = covered(col, r, field.frontAt(col, r))
                 if (slot == 0) continue
                 paint.color = colors[slot]
                 val left = (col + at(col, r)) * unit
@@ -126,12 +134,14 @@ internal class Grass(private val unit: Float) : Sway {
     /** The grass as a bitmap, painted again only when its size or colours change. */
     private fun imageFor(width: Int, height: Int, light: Boolean, background: Int): Bitmap {
         image?.takeIf {
-            it.width == width && it.height == height && builtLight == light && builtBackground == background
+            it.width == width && it.height == height && builtLight == light && builtBackground == background &&
+                builtSnow == snow && builtLeaves == leaves
         }?.let { return it }
         val rows = ceil(height / unit).toInt()
         val columns = ceil(width / unit).toInt()
         if (field.columns != columns || field.rows != rows) field = GrassField(columns, rows)
-        colors = grassColors(light, background)
+        colors = grassColors(light, background) + coverColors(light, background)
+        if (snow > 0) tips = IntArray(columns) { col -> (rows - 1 downTo 0).firstOrNull { field.at(col, it) > GrassField.OUTLINE } ?: -1 }
         treePal = null
         petals = petalColors(light, background)
         centres = centreColors(light, background)
@@ -139,12 +149,36 @@ internal class Grass(private val unit: Float) : Sway {
         builtWidth = width
         builtHeight = height
         val c = Canvas(bmp)
-        for (col in 0 until columns) column(c, col, height.toFloat()) { field.at(col, it) }
+        for (col in 0 until columns) column(c, col, height.toFloat()) { covered(col, it, field.at(col, it), ground = true) }
         image = bmp
         builtLight = light
         builtBackground = background
+        builtSnow = snow
+        builtLeaves = leaves
         return bmp
     }
+
+    /**
+     * The colour slot in [col], [row] with the season on it, [slot] being the grass's own (0: none): snow on the blades'
+     * tips and in drifts on the [ground] (which is behind the animals, so not part of the front tufts), or fallen leaves.
+     */
+    private fun covered(col: Int, row: Int, slot: Int, ground: Boolean = false): Int {
+        if (snow > 0) {
+            val drift = drift(col)
+            if (row < drift) return if (!ground) 0 else if (row == drift - 1) SNOW else SNOW_SHADE
+            val tip = tips.getOrElse(col) { -1 }
+            if (slot > GrassField.OUTLINE && row <= tip && row > tip - (snow + 1) / 2 && GrassField.noise(col, 59) < 0.3f + 0.14f * snow) return SNOW
+        }
+        // Leaves lie among the lower blades.
+        if (leaves > 0 && slot != 0 && row in 1..3 + leaves && GrassField.noise(col / 2 * 37 + row, 60) < 0.04f * leaves) {
+            return LEAF + (GrassField.noise(col / 2 + row * 91, 57) * LEAF_KINDS).toInt()
+        }
+        return slot
+    }
+
+    /** How many rows of snow lie on the ground in column [col]. */
+    internal fun drift(col: Int): Int =
+        if (snow == 0) 0 else (snow * 0.8f + 3.2f * GrassField.wave(col, 13f, 58) - 0.8f).toInt().coerceIn(1, 5)
 
     /** Column [col] of pixels on the ground at [bottom], by the slot [slotAt] gives each row (0: none), a rectangle per run. */
     private inline fun column(c: Canvas, col: Int, bottom: Float, slotAt: (Int) -> Int) {
@@ -164,6 +198,16 @@ internal class Grass(private val unit: Float) : Sway {
     }
 
     companion object {
+        /** The colour slots of what the seasons put on the grass, after its own. */
+        private const val SNOW = GrassField.SLOTS
+        private const val SNOW_SHADE = SNOW + 1
+        private const val LEAF = SNOW + 2
+        private const val LEAF_KINDS = 4
+
+        /** The colours of those slots: snow in the light and in the shade, and the leaves. */
+        private fun coverColors(light: Boolean, background: Int): IntArray =
+            soften(intArrayOf(0xFFF4F8FF.toInt(), 0xFFCBDAEE.toInt()) + SeasonSprites.LEAF_COLORS, light, background)
+
         /** The greens by slot: under a dark keyboard pulled a little towards its background, so the grass stays calm. */
         fun grassColors(light: Boolean, background: Int): IntArray =
             GrassField.palette(light).map { if (it == 0) 0 else ColorUtils.blendARGB(it, background, if (light) 0.08f else 0.2f) }

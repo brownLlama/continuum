@@ -59,6 +59,18 @@ object Prefs {
     const val ANIMAL_ACTS = "animal_acts"
     /** Which cars the animals may drive: Cars.Style keys; every one by default. */
     const val ANIMAL_CARS = "animal_cars"
+    /** The seasons and special days on the keyboard (see keyboard/Seasons.kt); each effect's own switch is Effect.pref. */
+    const val SEASONS = "seasons"
+    const val SEASONS_DEFAULT = true
+    /** Season.key, or "auto" (the default): by the date. */
+    const val SEASON = "season"
+    const val SEASON_AUTO = "auto"
+    /** The seasons of the southern hemisphere. */
+    const val SEASON_SOUTH = "season_south"
+    /** SeasonFrequency.key: "often", "sometimes" (the default) or "rarely". */
+    const val SEASON_FREQUENCY = "season_frequency"
+    /** "Try one now": the Effect.key shown the next time the keyboard opens. */
+    const val SEASON_TRY = "season_try"
     const val AUTOCORRECT = "autocorrect"
     const val AUTOCORRECT_DEFAULT = false
     const val AUTOCAPS = "autocaps"

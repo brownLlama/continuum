@@ -14,7 +14,7 @@ internal var nextAnimalAt = 0L
 /** Checks for a visit after a pause in typing of [ANIMAL_IDLE_MS] (or after [delay]). */
 internal fun KeyboardView.scheduleAnimal(delay: Long = ANIMAL_IDLE_MS) {
     timer.removeCallbacks(animalCheck)
-    if (animals.isNotEmpty() && isAttachedToWindow && windowVisibility == View.VISIBLE) timer.postDelayed(animalCheck, delay)
+    if (guests.isNotEmpty() && isAttachedToWindow && windowVisibility == View.VISIBLE) timer.postDelayed(animalCheck, delay)
 }
 
 /** Ends a visit at once (the keyboard changed under it); [cancel] also drops the next check. */
@@ -28,7 +28,7 @@ internal fun KeyboardView.endAnimal(cancel: Boolean = false) {
 
 /** Starts a visit if one is due ([nextAnimalAt]) and the letters are showing in a pause in typing. */
 internal fun KeyboardView.maybeStartAnimal() {
-    if (animals.isEmpty() || !animating || animal.visiting) return
+    if (guests.isEmpty() || !animating || animal.visiting) return
     val now = SystemClock.uptimeMillis()
     // "Every time" and this opening's visit is over: nothing to wait for until the keyboard opens again.
     if (nextAnimalAt == Long.MAX_VALUE) return
@@ -37,7 +37,12 @@ internal fun KeyboardView.maybeStartAnimal() {
         now - lastTouchAt >= ANIMAL_IDLE_MS && listener.animalMayVisit()
     if (!idle) return scheduleAnimal()
     // On the grass under the keys, eating its flowers (without grass, along a row of keys).
-    animal.start(animals.random(), width.toFloat(), animalFeet(), now, groundRows = if (grassHeight > 0) animalFeetRows() else 0)
+    val ground = if (grassHeight > 0) animalFeetRows() else 0
+    val visitor = seasonVisitor() ?: guests.random()
+    when (val drive = seasonDrive(visitor)) {
+        null -> animal.start(visitor, width.toFloat(), animalFeet(), now, ground)
+        else -> animal.start(visitor, width.toFloat(), animalFeet(), now, ground, drive)
+    }
     // "Every time": the next one comes when the keyboard opens again.
     nextAnimalAt = animalFrequency.gapMs?.let { now + randomBetween(it) } ?: Long.MAX_VALUE
     invalidate()
@@ -50,6 +55,7 @@ internal fun KeyboardView.randomBetween(range: LongRange) = range.first + kotlin
 internal fun KeyboardView.drawAnimal(c: Canvas) {
     if (!animal.visiting) return
     val next = animal.draw(c, width.toFloat(), SystemClock.uptimeMillis())
+    leavePrints()
     // Redraw only when it next moves a pixel or changes frame, not every display frame.
     if (next >= 0) postInvalidateDelayed(next) else scheduleAnimal()
 }

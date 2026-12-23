@@ -132,6 +132,51 @@ private fun KeyboardView.drawArt(c: Canvas, art: List<String>, colors: Map<Char,
     }
 }
 
+/**
+ * The northern lights over [w] × [bottom] px: a curtain folding gently across the sky, [shown] (0..1) strong, its rays
+ * [wide] sprite pixels each.
+ */
+internal fun KeyboardView.drawNorthernLights(c: Canvas, w: Float, bottom: Float, now: Long, shown: Float, wide: Int = 1) {
+    val u = spritePx
+    // A faint green haze on the sky where the lights are.
+    val haze = bottom * 0.48f
+    fill.shader = LinearGradient(0f, haze - bottom * 0.4f, 0f, haze + bottom * 0.12f,
+        intArrayOf(0x00000000, ColorUtils.setAlphaComponent(AURORA_GREEN, (34 * shown).toInt()), 0x00000000), null, Shader.TileMode.CLAMP)
+    c.drawRect(0f, haze - bottom * 0.4f, w, haze + bottom * 0.12f, fill)
+    fill.shader = null
+    val t = now / 1000.0
+    val cols = (w / u).toInt() + 1
+    val steps = 12
+    for (col in 0 until cols step wide) {
+        val x = col * u
+        val edge = bottom * 0.5f +
+            bottom * 0.07f * sin(col * 0.028 + t * 0.08).toFloat() +
+            bottom * 0.03f * sin(col * 0.09 - t * 0.05).toFloat()
+        // The curtain is stronger in some stretches than others, and each ray has its own light.
+        val stretch = 0.5f + 0.5f * sin(col * 0.021 - t * 0.06).toFloat()
+        val ray = 0.5f + 0.5f * sin(col * 1.37 + 3 * sin(col * 0.29).toFloat() + t * 0.25).toFloat()
+        val strength = stretch * (0.45f + 0.55f * ray)
+        if (strength < 0.06f) continue
+        val tall = bottom * (0.18f + 0.16f * ray) * (0.6f + 0.4f * stretch)
+        for (step in 0 until steps) {
+            val k = step / steps.toFloat()
+            val y0 = floor((edge - tall * (k + 1f / steps)) / u) * u
+            val y1 = floor((edge - tall * k) / u) * u
+            if (y1 <= y0) continue
+            val color = when {
+                step == 0 -> AURORA_EDGE
+                k < 0.45f -> AURORA_GREEN
+                k < 0.75f -> FROST_0
+                else -> AURORA_PURPLE
+            }
+            // Brightest at the edge, fading as the ray rises.
+            val alpha = strength * (if (step == 0) 150f else 95f * (1f - k) * (1f - k)) * shown
+            fill.color = ColorUtils.setAlphaComponent(color, alpha.toInt().coerceIn(0, 255))
+            c.drawRect(x, y0, x + wide * u, y1, fill)
+        }
+    }
+}
+
 /** While a word is dragged, over the whole keyboard, bar and all, quiet and in Nord's colours. */
 internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     val now = SystemClock.uptimeMillis()
@@ -163,44 +208,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
         fill.color = ColorUtils.setAlphaComponent(SNOW_2, ((60 + 60 * GrassField.noise(k, 513)) * shown).toInt())
         c.drawRect(sx, sy, sx + u, sy + u, fill)
     }
-    // A faint green haze on the sky where the lights are.
-    val haze = bottom * 0.48f
-    fill.shader = LinearGradient(0f, haze - bottom * 0.4f, 0f, haze + bottom * 0.12f,
-        intArrayOf(0x00000000, ColorUtils.setAlphaComponent(AURORA_GREEN, (34 * shown).toInt()), 0x00000000), null, Shader.TileMode.CLAMP)
-    c.drawRect(0f, haze - bottom * 0.4f, w, haze + bottom * 0.12f, fill)
-    fill.shader = null
-    // The northern lights: a curtain folding gently across the sky.
-    val t = now / 1000.0
-    val cols = (w / u).toInt() + 1
-    val steps = 12
-    for (col in 0 until cols) {
-        val x = col * u
-        val edge = bottom * 0.5f +
-            bottom * 0.07f * sin(col * 0.028 + t * 0.08).toFloat() +
-            bottom * 0.03f * sin(col * 0.09 - t * 0.05).toFloat()
-        // The curtain is stronger in some stretches than others, and each ray has its own light.
-        val stretch = 0.5f + 0.5f * sin(col * 0.021 - t * 0.06).toFloat()
-        val ray = 0.5f + 0.5f * sin(col * 1.37 + 3 * sin(col * 0.29).toFloat() + t * 0.25).toFloat()
-        val strength = stretch * (0.45f + 0.55f * ray)
-        if (strength < 0.06f) continue
-        val tall = bottom * (0.18f + 0.16f * ray) * (0.6f + 0.4f * stretch)
-        for (step in 0 until steps) {
-            val k = step / steps.toFloat()
-            val y0 = floor((edge - tall * (k + 1f / steps)) / u) * u
-            val y1 = floor((edge - tall * k) / u) * u
-            if (y1 <= y0) continue
-            val color = when {
-                step == 0 -> AURORA_EDGE
-                k < 0.45f -> AURORA_GREEN
-                k < 0.75f -> FROST_0
-                else -> AURORA_PURPLE
-            }
-            // Brightest at the edge, fading as the ray rises.
-            val alpha = strength * (if (step == 0) 150f else 95f * (1f - k) * (1f - k)) * shown
-            fill.color = ColorUtils.setAlphaComponent(color, alpha.toInt().coerceIn(0, 255))
-            c.drawRect(x, y0, x + u, y1, fill)
-        }
-    }
+    drawNorthernLights(c, w, bottom, now, shown)
     // The forest: a line of pines along the bottom, dark against the sky.
     val ground = bottom - max(grassHeight.toFloat(), dpu(18f))
     fill.color = ColorUtils.setAlphaComponent(PINES, a)

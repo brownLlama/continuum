@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The seasons and special days on the keyboard: whether, which season, how often, and a switch for every effect (Effect.pref). -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <SwitchPreferenceCompat
+        app:defaultValue="true"
+        app:key="seasons"
+        app:summary="@string/pref_seasons_summary"
+        app:title="@string/pref_seasons" />
+    <ListPreference
+        app:defaultValue="sometimes"
+        app:dependency="seasons"
+        app:entries="@array/season_frequency_names"
+        app:entryValues="@array/season_frequency_values"
+        app:key="season_frequency"
+        app:title="@string/pref_season_frequency"
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference
+        app:defaultValue="auto"
+        app:dependency="seasons"
+        app:entries="@array/season_names"
+        app:entryValues="@array/season_values"
+        app:key="season"
+        app:title="@string/pref_season"
+        app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat
+        app:defaultValue="false"
+        app:dependency="seasons"
+        app:key="season_south"
+        app:summary="@string/pref_season_south_summary"
+        app:title="@string/pref_season_south" />
+    <Preference
+        app:key="season_try_now"
+        app:persistent="false"
+        app:summary="@string/pref_season_try_summary"
+        app:title="@string/pref_season_try" />
+    <PreferenceCategory app:title="@string/cat_season_winter">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_snowfall"
+            app:summary="@string/season_snowfall_summary"
+            app:title="@string/season_snowfall" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_snow_settles"
+            app:summary="@string/season_snow_settles_summary"
+            app:title="@string/season_snow_settles" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_snow_keys"
+            app:summary="@string/season_snow_keys_summary"
+            app:title="@string/season_snow_keys" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="season_snow_settles"
+            app:key="season_footprints"
+            app:summary="@string/season_footprints_summary"
+            app:title="@string/season_footprints" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_winter_friends"
+            app:summary="@string/season_winter_friends_summary"
+            app:title="@string/season_winter_friends" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_northern_lights"
+            app:summary="@string/season_northern_lights_summary"
+            app:title="@string/season_northern_lights" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_spring">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_blossom"
+            app:summary="@string/season_blossom_summary"
+            app:title="@string/season_blossom" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_sprouts"
+            app:summary="@string/season_sprouts_summary"
+            app:title="@string/season_sprouts" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_butterfly"
+            app:summary="@string/season_butterfly_summary"
+            app:title="@string/season_butterfly" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_lamb"
+            app:summary="@string/season_lamb_summary"
+            app:title="@string/season_lamb" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_summer">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_dandelions"
+            app:summary="@string/season_dandelions_summary"
+            app:title="@string/season_dandelions" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_bee"
+            app:summary="@string/season_bee_summary"
+            app:title="@string/season_bee" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_shower"
+            app:summary="@string/season_shower_summary"
+            app:title="@string/season_shower" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_sunglasses"
+            app:summary="@string/season_sunglasses_summary"
+            app:title="@string/season_sunglasses" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_autumn">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_autumn_tree"
+            app:summary="@string/season_autumn_tree_summary"
+            app:title="@string/season_autumn_tree" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_gusts"
+            app:summary="@string/season_gusts_summary"
+            app:title="@string/season_gusts" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_leaf_pile"
+            app:summary="@string/season_leaf_pile_summary"
+            app:title="@string/season_leaf_pile" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_mushrooms"
+            app:summary="@string/season_mushrooms_summary"
+            app:title="@string/season_mushrooms" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_dashain">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_jamara"
+            app:summary="@string/season_jamara_summary"
+            app:title="@string/season_jamara" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_fulpati"
+            app:summary="@string/season_fulpati_summary"
+            app:title="@string/season_fulpati" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_ashtami"
+            app:summary="@string/season_ashtami_summary"
+            app:title="@string/season_ashtami" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_navami"
+            app:summary="@string/season_navami_summary"
+            app:title="@string/season_navami" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_dashami"
+            app:summary="@string/season_dashami_summary"
+            app:title="@string/season_dashami" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_kojagrat"
+            app:summary="@string/season_kojagrat_summary"
+            app:title="@string/season_kojagrat" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_kites"
+            app:summary="@string/season_kites_summary"
+            app:title="@string/season_kites" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_swing"
+            app:summary="@string/season_swing_summary"
+            app:title="@string/season_swing" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_tihar">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_kaag"
+            app:summary="@string/season_kaag_summary"
+            app:title="@string/season_kaag" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_kukur"
+            app:summary="@string/season_kukur_summary"
+            app:title="@string/season_kukur" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_laxmi"
+            app:summary="@string/season_laxmi_summary"
+            app:title="@string/season_laxmi" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_gai"
+            app:summary="@string/season_gai_summary"
+            app:title="@string/season_gai" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_bhai_tika"
+            app:summary="@string/season_bhai_tika_summary"
+            app:title="@string/season_bhai_tika" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_diyas"
+            app:summary="@string/season_diyas_summary"
+            app:title="@string/season_diyas" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/cat_season_days">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_christmas"
+            app:summary="@string/season_christmas_summary"
+            app:title="@string/season_christmas" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_new_year"
+            app:summary="@string/season_new_year_summary"
+            app:title="@string/season_new_year" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_halloween"
+            app:summary="@string/season_halloween_summary"
+            app:title="@string/season_halloween" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:dependency="seasons"
+            app:key="season_easter"
+            app:summary="@string/season_easter_summary"
+            app:title="@string/season_easter" />
+    </PreferenceCategory>
+</PreferenceScreen>

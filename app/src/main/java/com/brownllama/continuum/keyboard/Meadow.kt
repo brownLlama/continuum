@@ -7,7 +7,11 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 /** A pixel flower in the grass, on the same grid as the grass and the animals. */
-internal class Flower(val col: Int, val row: Int, val kind: Int, val leafLeft: Boolean) {
+internal class Flower(
+    val col: Int, val row: Int, val kind: Int, val leafLeft: Boolean,
+    /** When it came up as you typed (uptime ms); null for the meadow's own. */
+    val sproutedAt: Long? = null,
+) {
     var bites = 0
     var gone = false
     /** The way the animal eating it faces (1: right, -1: left). */
@@ -43,6 +47,24 @@ internal class Meadow(private val random: Random = Random.Default) {
         grow()
     }
 
+    /** One more flower comes up at [now], unless there are plenty: whether one did. */
+    fun sprout(now: Long): Boolean {
+        if (rows < MIN_ROWS || columns < 2 * EDGE + MIN_GAP || flowers.count { !it.gone && it.sproutedAt != null } >= MOST_SPROUTS) return false
+        val col = EDGE + random.nextInt(columns - 2 * EDGE)
+        if (flowers.any { !it.gone && abs(it.col - col) < SPROUT_GAP }) return false
+        val row = (feet + HEAD_ABOVE_FEET + random.nextInt(HEAD_SPREAD)).coerceIn(MIN_HEAD_ROW, rows - 2)
+        flowers += Flower(col, row, random.nextInt(KINDS), random.nextBoolean(), now)
+        return true
+    }
+
+    /** Whether one is still growing at [now]. */
+    fun growing(now: Long) = flowers.any { it.sproutedAt != null && now - it.sproutedAt < GROW_MS }
+
+    /** The flowers that came up as you typed are gone; the meadow's own stay. */
+    fun clearSprouts() {
+        flowers.removeAll { it.sproutedAt != null }
+    }
+
     /** The flower (not eaten yet) a mouth comes to, moving from column [from] to [to] facing [dir] (1: right, -1: left). */
     fun reached(from: Int, to: Int, dir: Int): Flower? {
         var best: Flower? = null
@@ -71,8 +93,8 @@ internal class Meadow(private val random: Random = Random.Default) {
         }
     }
 
-    /** Draws the flowers on grass whose ground is at [bottom], [unit] px per pixel. */
-    fun draw(c: Canvas, paint: Paint, unit: Float, bottom: Float, petals: IntArray, centres: IntArray, stem: Int, leaf: Int, sway: Sway? = null) {
+    /** Draws the flowers on grass whose ground is at [bottom], [unit] px per pixel, their feet as many rows deep in snow as [buried] says. */
+    fun draw(c: Canvas, paint: Paint, unit: Float, bottom: Float, petals: IntArray, centres: IntArray, stem: Int, leaf: Int, sway: Sway? = null, now: Long = Long.MAX_VALUE, buried: (Int) -> Int = { 0 }) {
         // Draws [rows] pixels up from [col], [row], leaning with the wind.
         fun pixel(col: Int, row: Int, color: Int, rows: Int = 1) {
             if (rows <= 0) return
@@ -82,9 +104,12 @@ internal class Meadow(private val random: Random = Random.Default) {
         }
         for (f in flowers) {
             if (f.gone) continue
-            val r = f.row
+            // One that is coming up is shorter.
+            val age = if (f.sproutedAt == null) GROW_MS else now - f.sproutedAt
+            val r = if (age >= GROW_MS) f.row else (f.row * age / GROW_MS).toInt().coerceAtLeast(1)
             // The stem up to the lowest petal; once the centre is eaten, a pixel shorter.
-            pixel(f.col, 0, stem, rows = if (f.bites >= 3) r - 2 else r - 1)
+            val deep = buried(f.col)
+            pixel(f.col, deep, stem, rows = (if (f.bites >= 3) r - 2 else r - 1) - deep)
             if (r >= 4) pixel(f.col + if (f.leafLeft) -1 else 1, r - 3, leaf)
             if (f.bites >= 3) continue
             val petal = petals[f.kind]
@@ -114,5 +139,9 @@ internal class Meadow(private val random: Random = Random.Default) {
         /** The lowest a head's centre can be (its stem, leaf and lowest petal under it) and the grass it needs. */
         private const val MIN_HEAD_ROW = 4
         private const val MIN_ROWS = 6
+        /** Flowers that come up as you type: at most so many, this far from the next, each this long (ms) about it. */
+        private const val MOST_SPROUTS = 12
+        private const val SPROUT_GAP = 5
+        const val GROW_MS = 700L
     }
 }
