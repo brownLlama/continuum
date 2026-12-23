@@ -206,6 +206,13 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
         pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
     }
     deletedTaps.clear()
+    // The word may be read again once the next is known (see fixBefore): the network reads its other readings meanwhile.
+    val r = result
+    val key = Dictionary.keyOf(text)
+    if (r != null && key != null && choice == null && g == null && taps.isNotEmpty() && predict) {
+        val start = wordSentenceStart && prevBefore == null
+        decoder?.prepareReadings(r, prevBefore, prev2Before, start, key)
+    }
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
         picked = choice != null, spaceTap = spaceTap, earlier = earlier,

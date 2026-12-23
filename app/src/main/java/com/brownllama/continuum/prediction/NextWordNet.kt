@@ -259,7 +259,7 @@ class NextWordNet private constructor(
         /** Of a long sentence, only its last words are read. */
         const val MAX_WORDS = 24
         /** Sentences whose lifts are kept. */
-        private const val KEEP = 4
+        private const val KEEP = 8
         /** How far one word typed moves the correction learned from the person ([learn]). */
         @JvmField var LEARN = 0.005f
         /** How much of the correction fades with each word learned: half of it is gone after about 30,000 words. */

@@ -56,18 +56,26 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     /** What [prepare] last set out to work out: a task for an older sentence is dropped. */
     @Volatile private var wanted: List<String>? = null
 
+    /** The sentences [prepareReadings] asked for: read after the one the next word needs ([prepare]). */
+    private var readings: List<List<String>> = emptyList()
+
     override fun prepare(done: () -> Unit): Boolean {
         val n = net ?: return false
         // What [history] gives for the word after the sentence.
         val words = sentence
         wanted = words
-        if (n.cached(words) != null) return false
-        netExecutor.execute {
-            if (wanted != words) return@execute
-            n.lifts(words)
-            done()
+        val more = readings
+        readings = emptyList()
+        val ready = n.cached(words) != null
+        if (!ready) {
+            netExecutor.execute {
+                if (wanted != words) return@execute
+                n.lifts(words)
+                done()
+            }
         }
-        return true
+        for (w in more) if (n.cached(w) == null) netExecutor.execute { n.lifts(w) }
+        return !ready
     }
 
     /** [sentence] is what follows words of another language ([TwoLanguages]): the network reads it as a sentence start. */
@@ -295,7 +303,8 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     /**
      * The word [committed], typed with [taps] after [prev] and [prev2], seen again now that [next] follows it: a reading
      * of the taps that fits better before [next] (by [margin]), or null. In mini mode, where the letters weren't seen and
-     * less is asked for, [next] must also typically follow it.
+     * less is asked for, [next] must also typically follow it. With [net], how well [next] follows is read with the whole
+     * sentence too, for the closest few readings ([prepareReadings] has them read ahead).
      */
     override fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
@@ -306,21 +315,60 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         if (nextIdx < 0 || !isWord(committed) || user.bigramCount(committed, next) > 0) return null
         val r = decode(taps, mode, layout, prev, start = start, prev2 = prev2)
         val mine = scoreOf(r, committed) ?: return null
+        // The network reads the whole sentence with each reading in it ([netAfter]); null without one.
+        val before = if (net != null && NET_AFTER > 0f) history(prev, prev2, start) else null
+        val mineNet = before?.let { netAfter(it, committed, next) }
+        val keep = if (mineNet != null) 1 - NET_AFTER_REPLACES else 1f
+        // Full mode: the letters were seen, so the network only tips a close call, and only toward a reading the next word fits.
+        val full = mode == Mode.FULL
+        val most = if (full) NET_AFTER_MOST_FULL else 2 * NET_MOST
         var best: Candidate? = null
-        var bestTotal = mine + follow(committed, prev, nextIdx) + margin
-        for (c in r.words + r.corrections) {
+        var bestTotal = mine + keep * follow(committed, prev, nextIdx) + margin
+        val asked = if (mineNet != null) readingsToAsk(r, committed).mapTo(HashSet()) { it.key } else emptySet()
+        for (c in (r.words + r.corrections).sortedByDescending { it.score }) {
             if (c.key == committed || c.tentative || ' ' in c.display) continue
+            // With the network, only the closest readings are read again (those [prepareReadings] had it read).
+            if (mineNet != null && c.key !in asked) continue
             // It was the better reading before [next] was known, too: something else spoke against it, and still does.
             if (mode == Mode.MINI && c.score - mine > ALREADY_AHEAD) continue
-            val after = follow(c.key, prev, nextIdx)
-            if (mode == Mode.MINI && after < TYPICAL_NEXT) continue
-            val total = c.score + after
+            val pairs = follow(c.key, prev, nextIdx)
+            var total = c.score + keep * pairs
+            // Asked only of a reading that could still win: each costs the network a sentence.
+            val lift = if (mineNet != null && total + NET_AFTER * most >= bestTotal) netAfter(before, c.key, next) else null
+            if (mineNet != null && lift == null) continue
+            if (mode == Mode.MINI && pairs < TYPICAL_NEXT && (lift == null || lift < NET_TYPICAL)) continue
+            if (lift != null && mineNet != null) {
+                val say = (lift - mineNet).coerceIn(-most, most)
+                total += NET_AFTER * if (full && lift < NET_TYPICAL) minOf(say, 0f) else say
+            }
             if (total >= bestTotal) {
                 best = c
                 bestTotal = total
             }
         }
         return best
+    }
+
+    /** The readings of a word, other than [committed], that [recheck] asks the network about: the closest few. */
+    private fun readingsToAsk(r: DecodeResult, committed: String): List<Candidate> {
+        val seen = HashSet<String>()
+        return (r.words + r.corrections).sortedByDescending { it.score }
+            .filter { it.key != committed && !it.tentative && ' ' !in it.display && seen.add(it.key) }
+            .let { if (NET_AFTER_READINGS > 0) it.take(NET_AFTER_READINGS) else it }
+    }
+
+    override fun prepareReadings(r: DecodeResult, prev: String?, prev2: String?, start: Boolean, committed: String) {
+        val n = net ?: return
+        if (NET_AFTER <= 0f) return
+        val before = history(prev, prev2, start) ?: return
+        readings = readingsToAsk(r, committed).map { before + it.key }.filter { n.cached(it) == null }
+    }
+
+    /** How much likelier [net] finds [next] after [before] then [key] than on the whole (ln, within [NET_MOST]). */
+    private fun netAfter(before: List<String>, key: String, next: String): Float? {
+        val n = net ?: return null
+        val id = n.id(next)
+        return n.lifts(before + key)[if (id >= 0) id else NextWordNet.UNKNOWN].coerceIn(-NET_MOST, NET_MOST)
     }
 
     /**
@@ -1012,6 +1060,18 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         @JvmField var NET_REPLACES = 0.8f
         private const val NET_MOST = 8f
         @JvmField var NET_READINGS = 10
+        /**
+         * A word read again once the next is known ([recheck]): how much the network's say on the next word counts, how
+         * much of the word pairs' say it takes, and how much likelier than usual (ln) it must find the next word after
+         * another reading to speak for it (in mini mode, where the pairs alone ask for [TYPICAL_NEXT], to let it stand).
+         */
+        @JvmField var NET_AFTER = 0.6f
+        @JvmField var NET_AFTER_REPLACES = 0.5f
+        @JvmField var NET_TYPICAL = 1f
+        /** How many readings besides the word typed [recheck] asks the network about (0: all). */
+        @JvmField var NET_AFTER_READINGS = 3
+        /** Full mode: the most the network's say on the next word may count between two readings of a word (ln). */
+        private const val NET_AFTER_MOST_FULL = 3f
         /** Where [prepare] has the network's work done: up to two threads (one per language), which end when idle. */
         @JvmField var netExecutor: Executor = ThreadPoolExecutor(2, 2, 10, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
             Thread(r, "next-word").apply { isDaemon = true }
