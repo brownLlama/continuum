@@ -60,19 +60,30 @@ private fun ContinuumIME.learnNow(lessons: List<NetLesson>, save: Boolean) {
     val dir = filesDir
     val all = nets.toMap()
     if (lessons.isEmpty() && (!save || all.values.none { it.unsaved > 0 })) return
+    netWork.incrementAndGet()
     Decoder.netExecutor.execute {
-        for (x in lessons) synchronized(x.net) { if (epoch == netEpoch) x.net.learn(x.before, x.key) }
-        for ((l, n) in all) synchronized(n) {
-            if (epoch == netEpoch && n.unsaved >= (if (save) 1 else NET_SAVE_EVERY)) writeMine(File(dir, l.mineFile), n)
+        try {
+            for (x in lessons) synchronized(x.net) { if (epoch == netEpoch) x.net.learn(x.before, x.key) }
+            for ((l, n) in all) synchronized(n) {
+                if (epoch == netEpoch && n.unsaved >= (if (save) 1 else NET_SAVE_EVERY)) writeMine(File(dir, l.mineFile), n)
+            }
+        } finally {
+            netWork.decrementAndGet()
         }
     }
 }
 
+/**
+ * Lets go of the networks (several MB each), to be read again with the word list. Only once all they learned is in their
+ * files: while some of it is still being learned or written they stay, until Android asks again.
+ */
+internal fun ContinuumIME.releaseNets() {
+    flushNetLessons()
+    if (netWork.get() == 0 && nets.values.none { it.unsaved > 0 }) nets.clear()
+}
+
 /** Writes what [n] learned to [file], whole or not at all. */
 private fun writeMine(file: File, n: NextWordNet) {
-    runCatching {
-        val tmp = File(file.path + ".tmp")
-        tmp.outputStream().use(n::writeMine)
-        if (!tmp.renameTo(file)) tmp.delete()
-    }
+    val words = n.unsaved
+    if (!DiskIo.replace(file, n::writeMine)) n.notWritten(words)
 }

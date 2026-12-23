@@ -55,9 +55,9 @@ internal fun ContinuumIME.alternativesFor(word: String): List<String>? {
     return (listOf(word) + alts).distinct()
 }
 
-/** The cursor is at the start of the field, a line, or a sentence ("Done. |"). */
-internal fun ContinuumIME.atSentenceStart(ic: InputConnection? = editor()): Boolean {
-    val before = ic?.getTextBeforeCursor(3, 0)?.toString() ?: return false
+/** The cursor, or the place [back] characters before it, is at the start of the field, a line, or a sentence ("Done. |"). */
+internal fun ContinuumIME.atSentenceStart(ic: InputConnection? = editor(), back: Int = 0): Boolean {
+    val before = ic?.getTextBeforeCursor(3 + back, 0)?.toString()?.dropLast(back) ?: return false
     val trimmed = before.trimEnd(' ')
     return trimmed.isEmpty() && before.length < 3 ||
         trimmed.isNotEmpty() && trimmed.last() in SENTENCE_END && before.endsWith(" ") ||

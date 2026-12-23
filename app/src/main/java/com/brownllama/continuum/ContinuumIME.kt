@@ -125,6 +125,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val netLessons = ArrayDeque<NetLesson>()
     /** Counts "forget what was learned": a lesson set out before it is dropped. */
     @Volatile internal var netEpoch = 0
+    /** Tasks teaching the networks, or writing what they learned, that aren't done yet ([releaseNets]). */
+    internal val netWork = java.util.concurrent.atomic.AtomicInteger()
     internal lateinit var emojiHistory: EmojiHistory
     internal lateinit var clipboard: ClipboardHistory
     /** Thumbnails of the clipboard's pictures, by file name (see [showClips]). */
@@ -220,6 +222,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var plainWord = false
     /** The field the keyboard was last started for (see fieldKey). */
     internal var currentField: String? = null
+    /** The word being typed goes on from these letters, which were in the field already ([wordToContinue]); null: it doesn't. */
+    internal var wordStem: String? = null
     /** Where the word being typed starts in the field, or -1 if not known. */
     internal var wordStart = -1
     /** While a word is being backspaced away: the word as it was when deleting started, then its alternatives. */
@@ -576,7 +580,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** The selecting is over. */
     override fun onSelectionEnd(collapse: Boolean) = handleSelectionEnd(collapse)
 
-    /** Swipe left: drops the word being typed, or deletes the word before the cursor. */
+    /** Swipe left: drops the word being typed, or deletes the selected text or else the word before the cursor. */
     override fun onDeleteWord() = handleDeleteWord()
 
     /** Commits the word being typed, or types a space; a second space after a word makes a full stop. */

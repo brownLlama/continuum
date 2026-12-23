@@ -25,25 +25,26 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     if (taps.isEmpty()) return
     val d = decoder
     d?.recent = recentWords()
+    val stem = wordStem
     // The end of a joined word ("zazzy'" + "s") or of a number ("16" + "th") is not two words.
     val r = d?.decode(
         taps, tapMode, layout, prevWord, splits = wordGlue == null && afterNumber == null,
         start = prevWord == null && wordSentenceStart, prev2 = prevWord2,
-    )
+    )?.let { read -> stem?.let { continuing(d, read, it) } ?: read }
     result = r
     predictionsShown = false
     deletedShown = false
     val literal = r?.literal ?: buildString { for (t in taps) append('a' + nearestLetter(t)) }
-    // Fix capitals the word always has ("iphone" → "iPhone").
-    val spelled = r?.words?.firstOrNull {
+    // Fix capitals the word always has ("iphone" → "iPhone"); letters that were there stay as they are ("schön" + "er").
+    val spelled = if (stem != null) stem + literal.drop(Dictionary.keyOf(stem).orEmpty().length) else r?.words?.firstOrNull {
         it.key == literal && it.display.length == literal.length && it.display.equals(literal, ignoreCase = true)
     }?.display ?: literal
-    val literalText = applyCase(spelled)
-    val words = r?.words.orEmpty().map { applyCase(it.display) }
+    val literalText = keepStem(applyCase(spelled))
+    val words = r?.words.orEmpty().map { keepStem(applyCase(it.display)) }
     // Typo corrections take their place among the runners-up by score.
     val more = (r?.words.orEmpty().drop(1) + r?.completions.orEmpty() + r?.corrections.orEmpty())
         .sortedByDescending { it.score }
-        .map { applyCase(it.display) }
+        .map { keepStem(applyCase(it.display)) }
 
     // Right after a number, its ordinal ending is what these letters most likely are ("16" + "th").
     val ordinal = afterNumber?.let { applyCase(it) }
@@ -63,7 +64,7 @@ internal fun ContinuumIME.redecode(forceText: String? = null) {
     val english = r?.words?.firstOrNull()?.language?.english ?: language.english
     val speak = if (!english) null else TEXT_SPEAK[best.lowercase()]?.let { v -> if (best.first().isUpperCase()) v.replaceFirstChar { it.uppercaseChar() } else v }
     // A German noun gets its capital without shift ("haus" → "Haus").
-    val asTyped = if (!english && spelled != literal) applyCase(literal) else null
+    val asTyped = if (!english && stem == null && spelled != literal) applyCase(literal) else null
     val others = (listOfNotNull(best, ordinal, speak, asTyped) + more).distinct().filter { it != composing }
     // The bar shows as many words as fit and scrolls sideways to the rest.
     var list = when {
@@ -209,15 +210,16 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     // The word may be read again once the next is known (see fixBefore): the network reads its other readings meanwhile.
     val r = result
     val key = Dictionary.keyOf(text)
-    if (r != null && key != null && choice == null && g == null && taps.isNotEmpty() && predict) {
+    if (r != null && key != null && choice == null && g == null && wordStem == null && taps.isNotEmpty() && predict) {
         val start = wordSentenceStart && prevBefore == null
         decoder?.prepareReadings(r, prevBefore, prev2Before, start, key)
     }
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
-        picked = choice != null, spaceTap = spaceTap, earlier = earlier,
+        picked = choice != null, spaceTap = spaceTap, earlier = earlier, stem = wordStem,
     )
     wordGlue = null
+    wordStem = null
     taps.clear()
     result = null
     autoSpace = spaced
@@ -232,7 +234,8 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
  */
 internal fun ContinuumIME.spelledOut(text: String): Boolean {
     val key = Dictionary.keyOf(text) ?: return false
-    if (key != result?.literal || decoder?.knows(key) != false) return false
+    // Letters that were in the field already weren't spelled out now.
+    if (wordStem != null || key != result?.literal || decoder?.knows(key) != false) return false
     return when (tapMode) {
         Mode.FULL -> spellingOut || fixing || deletedTaps.isNotEmpty()
         Mode.MINI -> taps.all { it.exact >= 0 }
@@ -326,8 +329,8 @@ internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
     return Glue(words.last() + text, Dictionary.keyOf(words[words.size - 2]), false, Dictionary.keyOf(words.last()), before2)
 }
 
-/** Sets [prevWord] from the text before the cursor ([TextContext]). */
-internal fun ContinuumIME.refreshContext() {
+/** Sets [prevWord] from the text before the cursor ([TextContext]), but for its last [skip] characters. */
+internal fun ContinuumIME.refreshContext(skip: Int = 0) {
     if (textReadable == false) {
         // Only the last two words are known.
         val known = listOfNotNull(prevWord2, prevWord).filter { it != UserModel.START }
@@ -336,13 +339,13 @@ internal fun ContinuumIME.refreshContext() {
         prepareNext()
         return
     }
-    val before = editor()?.getTextBeforeCursor(TextContext.WINDOW, 0) ?: return
-    if (before.isNotEmpty()) textReadable = true else if (textReadable == null) return
+    val before = editor()?.getTextBeforeCursor(TextContext.WINDOW + skip, 0)?.dropLast(skip) ?: return
+    if (skip > 0 || before.isNotEmpty()) textReadable = true else if (textReadable == null) return
     val (w1, w2) = TextContext.previousWords(before)
     prevWord = w1
     prevWord2 = w2
     val d = decoder ?: return
-    val text = editor()?.getTextBeforeCursor(LANGUAGE_WINDOW, 0) ?: before
+    val text = editor()?.getTextBeforeCursor(LANGUAGE_WINDOW + skip, 0)?.dropLast(skip) ?: before
     val whole = text.length < LANGUAGE_WINDOW
     d.sentence = TextContext.sentence(text, whole)
     (d as? TwoLanguages)?.readAfter(TextContext.words(text, whole))

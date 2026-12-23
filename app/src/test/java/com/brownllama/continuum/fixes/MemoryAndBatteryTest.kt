@@ -2,11 +2,17 @@ package com.brownllama.continuum.fixes
 
 import android.content.ComponentCallbacks2
 import android.os.Looper
+import com.brownllama.continuum.DiskIo
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.SAVE_DELAY_MS
+import com.brownllama.continuum.prediction.Decoder
+import com.brownllama.continuum.prediction.Language
+import com.brownllama.continuum.prediction.NextWordNet
 import com.brownllama.continuum.prediction.UserModel
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,5 +170,65 @@ class MemoryAndBatteryTest {
         k.focus(); k.waitReady()
         k.type("hall")
         assertTrue(k.bar.toString(), k.bar.isNotEmpty())
+    }
+
+    // ---- the next-word networks ------------------------------------------------------------------
+
+    private fun chance(n: NextWordNet) = n.logProb(n.lifts(listOf("see", "you")), n.id("tomorrow"))
+
+    private fun Keyboard.typeSeeYouTomorrow() = repeat(5) {
+        for (w in listOf("see", "you", "tomorrow")) { type(w); space() }
+        ime.onEnter()
+    }
+
+    @Test fun `the networks go with the word list, and come back with all they learned`() {
+        val k = keyboard()
+        k.focus(); k.typeSeeYouTomorrow()
+        k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue("a field still has the keyboard", k.ime.nets.isNotEmpty())
+        val before = k.ime.nets.getValue(Language.EN)
+        k.ime.onFinishInputView(false)
+        k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue("let go", k.ime.nets.isEmpty())
+        assertTrue(k.ime.netLessons.isEmpty())
+        k.focus(); k.waitReady()
+        val again = k.ime.nets.getValue(Language.EN)
+        assertNotSame(before, again)
+        // Asked anew: what [before] worked out while it was still learning is kept as it was then.
+        before.lifts(listOf("so", "see", "you")).let { was ->
+            assertArrayEquals(was, again.lifts(listOf("so", "see", "you")), 1e-6f)
+        }
+        val fresh = File("src/main/assets/${Language.EN.netAsset}").inputStream().use(NextWordNet::read)
+        assertTrue("it learned something", chance(again) > chance(fresh))
+    }
+
+    @Test fun `while something learned is still to be written the networks stay`() {
+        val k = keyboard()
+        k.focus(); k.typeSeeYouTomorrow()
+        val queued = ArrayList<Runnable>()
+        Decoder.netExecutor = java.util.concurrent.Executor { queued += it }
+        k.ime.onFinishInputView(false)
+        k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue(k.ime.nets.isNotEmpty())
+        queued.toList().forEach { it.run() }
+        k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue(k.ime.nets.isEmpty())
+    }
+
+    @Test fun `what could not be written keeps the network, and is written next time`() {
+        val k = keyboard()
+        k.focus(); k.typeSeeYouTomorrow()
+        val real = DiskIo.sync
+        try {
+            DiskIo.sync = { throw java.io.IOException("no room") }
+            k.ime.onFinishInputView(false)
+            k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            assertTrue(k.ime.nets.getValue(Language.EN).unsaved > 0)
+        } finally {
+            DiskIo.sync = real
+        }
+        k.ime.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+        assertTrue(k.ime.nets.isEmpty())
+        assertTrue(File(k.ime.filesDir, Language.EN.mineFile).exists())
     }
 }

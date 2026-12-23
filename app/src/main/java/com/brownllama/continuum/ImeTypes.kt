@@ -26,6 +26,8 @@ internal class LastCommit(
     val spaceTap: Tap? = null,
     /** The word typed right before it, as committed, while the two may still be read again together ([ContinuumIME.fixBefore]). */
     var earlier: LastCommit? = null,
+    /** The letters it went on from ([ContinuumIME.wordStem]). */
+    val stem: String? = null,
 )
 
 /** A word that ended in an apostrophe or hyphen right before the cursor ("zazzy'"). */

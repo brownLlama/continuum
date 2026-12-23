@@ -1,6 +1,8 @@
 package com.brownllama.continuum
 
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
@@ -23,17 +25,32 @@ internal object DiskIo {
 
     private const val DRAIN_S = 5L
 
-    /** Writes [text] to [file] through a temporary file, so a crash mid-write never leaves half a file. */
-    fun write(file: File, text: String, io: Executor?) {
-        val task = Runnable {
-            runCatching {
-                val tmp = File(file.path + ".tmp")
-                tmp.writeText(text)
-                if (!tmp.renameTo(file)) tmp.delete()
+    /** Writes [text] to [file], whole or not at all ([replace]). */
+    fun write(file: File, text: String, io: Executor?) =
+        run(Runnable { replace(file) { it.write(text.toByteArray()) } }, io)
+
+    /**
+     * Replaces [file] with what [write] writes, whole or not at all: it goes to a temporary file, which takes [file]'s place
+     * only once it is on the disk itself. Renamed sooner, a phone that dies then could be left with an empty file. False,
+     * with [file] as it was, if that didn't work.
+     */
+    fun replace(file: File, write: (OutputStream) -> Unit): Boolean {
+        val tmp = File(file.path + ".tmp")
+        val done = runCatching {
+            FileOutputStream(tmp).use { out ->
+                val buffered = out.buffered()
+                write(buffered)
+                buffered.flush()
+                sync(out)
             }
-        }
-        run(task, io)
+            tmp.renameTo(file)
+        }.getOrDefault(false)
+        if (!done) tmp.delete()
+        return done
     }
+
+    /** Waits until what was written to a file is on the disk. A seam for tests. */
+    internal var sync: (FileOutputStream) -> Unit = { it.fd.sync() }
 
     /** Runs [task] on [io], or here and now without one (or if it no longer takes work). */
     fun run(task: Runnable, io: Executor?) {
