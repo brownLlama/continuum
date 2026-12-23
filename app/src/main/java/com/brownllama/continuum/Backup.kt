@@ -10,6 +10,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.GeneralSecurityException
@@ -156,9 +157,9 @@ internal object Backup {
         val staged = File(dir, STAGED)
         staged.deleteRecursively()
         staged.mkdirs()
-        for ((name, bytes) in c.files) File(staged, name).writeBytes(bytes)
+        for ((name, bytes) in c.files) if (!DiskIo.replace(File(staged, name)) { it.write(bytes) }) throw IOException("could not write $name")
         // Written last: a folder without it is a restore that didn't finish, and is dropped.
-        File(staged, LIST).writeText(c.files.keys.joinToString("\n"))
+        if (!DiskIo.replace(File(staged, LIST)) { it.write(c.files.keys.joinToString("\n").toByteArray()) }) throw IOException("could not write the list")
         // Written now (commit): the app is stopped right after.
         prefs.edit(commit = true) {
             for (k in prefs.all.keys) if (k !in OWN) remove(k)

@@ -91,7 +91,8 @@ internal class BackupFlow(
             .setMessage(activity.getString(R.string.restore_confirm_message, saved))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.restore_confirm) { _, _ ->
-                Backup.stage(activity.filesDir, prefs, c)
+                // Not written (no room left?): nothing here has changed.
+                if (runCatching { Backup.stage(activity.filesDir, prefs, c) }.isFailure) return@setPositiveButton toast(R.string.restore_failed)
                 // Nothing still in memory may outlive the restore: the app starts again, and its files go in first.
                 activity.startActivity(
                     Intent(activity, SettingsActivity::class.java)

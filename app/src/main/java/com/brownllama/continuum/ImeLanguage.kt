@@ -89,11 +89,12 @@ internal fun ContinuumIME.loadDictionaryInBackground(l: Language) {
     loader.shutdown()
 }
 
-/** Lets go of the word list and the decoder (a few MB) while no field has the keyboard and the app is cached. */
+/** Lets go of the word list, the decoder and the next-word networks while no field has the keyboard and the app is cached. */
 internal fun ContinuumIME.releaseDictionary() {
     if (typingActive || taps.isNotEmpty() || dictLoads > 0) return
     decoder = null
     result = null
+    releaseNets()
 }
 
 /** A field opened the keyboard: read the word list again if [releaseDictionary] let it go. */

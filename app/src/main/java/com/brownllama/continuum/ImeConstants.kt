@@ -33,6 +33,12 @@ internal const val SPACE_SLIP_BAND = 0.4f
 /** Two pieces are joined into one word only if it reads this much better than the two (log), and has this many letters. */
 internal const val JOIN_MARGIN = 3f
 internal const val JOIN_MIN_LETTERS = 3
+/**
+ * Going on with a word already in the field ([continuing]): a word that goes on from it is taken unless the letters as
+ * tapped score this much better (log); and new letters are read as a word of their own from this many on.
+ */
+internal const val STEM_MARGIN = 5f
+internal const val STEM_JOIN_TAPS = 3
 /** Marks the bar's undo of a fix made after the fact ("↶ us"). */
 internal const val UNDO_MARK = "↶ "
 internal const val STALE_UPDATE_MS = 300L
@@ -52,6 +58,8 @@ internal const val LIVE_SEARCH_MS = 600L
 /** Punctuation that sticks to the previous word, taking the space before it. */
 internal const val ATTACHING_PUNCTUATION = ".,!?;:"
 internal const val SENTENCE_END = ".!?"
+/** After these (or a letter or digit) a word picked from the bar needs a space first ([needsSpace]). */
+internal const val SPACE_AFTER = "$ATTACHING_PUNCTUATION)]}…"
 /** German and English together: how much text before the cursor tells the language, and how likely a new text is in the main one. */
 internal const val LANGUAGE_WINDOW = 240
 internal const val MAIN_LANGUAGE_SHARE = 0.8f

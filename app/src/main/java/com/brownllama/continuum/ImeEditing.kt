@@ -36,24 +36,36 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
         return handleText(letter.toString(), insideWord = true)
     }
     deletedSlots = null
+    var stem: String? = null
     if (taps.isEmpty()) {
-        // The word just finished is read again once this one is (see fixBefore).
-        previousCommit = lastCommit?.takeIf { it.spaced }
-        lastCommit = null
-        plainWord = false
-        wordStart = if (selStart == selEnd) selEnd else -1
-        tapMode = mode
-        wordSentenceStart = atSentenceStart()
-        afterNumber = ordinalAfterCursor()
         wordGlue = pendingGlue?.takeIf {
             editor()?.getTextBeforeCursor(it.prefix.length, 0)?.toString() == it.prefix
         }
         pendingGlue = null
-        refreshContext()
+        // Right after a word with no space between, that word goes on: its letters are taken up with this one.
+        stem = if (wordGlue == null) wordToContinue() else null
+        wordStem = stem
+        val taken = stem?.length ?: 0
+        // The word just finished is read again once this one is (see fixBefore).
+        previousCommit = lastCommit?.takeIf { it.spaced && stem == null }
+        lastCommit = null
+        plainWord = false
+        wordStart = if (selStart == selEnd && selEnd >= taken) selEnd - taken else -1
+        tapMode = mode
+        wordSentenceStart = atSentenceStart(back = taken)
+        afterNumber = if (stem == null) ordinalAfterCursor() else null
+        refreshContext(skip = taken)
+        if (stem != null) taps += stemTaps(stem)
     }
     taps += t
     if (shift == Shift.ON) setShift(Shift.OFF)
+    if (stem == null) return redecode()
+    // The letters taken up are part of the composing word from now on, not in front of it.
+    val ic = editor() ?: return
+    ic.beginBatchEdit()
+    ic.deleteSurroundingText(stem.length, 0)
     redecode()
+    ic.endBatchEdit()
 }
 
 /** Types [text] as it is; a German letter or one picked exactly ([insideWord]) joins the word before it. */
@@ -113,6 +125,13 @@ internal fun ContinuumIME.handleBackspace() {
         rememberDeletedWord()
         val removed = taps.removeAt(taps.lastIndex)
         deletedTaps.putIfAbsent(taps.size, removed)
+        wordStem?.takeIf { composingText.length <= it.length }?.let {
+            // None of the new letters is left: the word there before gets shorter.
+            val left = composingText.dropLast(1)
+            wordStem = left
+            taps.clear()
+            taps += stemTaps(left)
+        }
         if (taps.isEmpty()) {
             // The whole word went: what is typed next may be another word altogether.
             deletedTaps.clear()
@@ -132,10 +151,16 @@ internal fun ContinuumIME.handleBackspace() {
     if (reopenLastCommit(ic)) return
     lastCommit = null
     autoSpace = false
-    val selected = ic.getSelectedText(0)
-    if (!selected.isNullOrEmpty()) ic.commitText("", 1) else deleteBefore(ic)
+    if (!deleteSelected(ic)) deleteBefore(ic)
     updateAutoShift()
     showPredictions()
+}
+
+/** Deletes the selected text; false if none is. */
+private fun deleteSelected(ic: InputConnection): Boolean {
+    if (ic.getSelectedText(0).isNullOrEmpty()) return false
+    ic.commitText("", 1)
+    return true
 }
 
 /** Reopens the word just committed (if it's still right before the cursor) so another suggestion can be picked. */
@@ -160,6 +185,7 @@ internal fun ContinuumIME.reopenLastCommit(ic: InputConnection): Boolean {
     taps.addAll(last.taps)
     tapMode = last.mode
     wordGlue = last.glue
+    wordStem = last.stem
     lastCommit = null
     autoSpace = false
     redecode(forceText = last.text)
@@ -167,9 +193,17 @@ internal fun ContinuumIME.reopenLastCommit(ic: InputConnection): Boolean {
     return true
 }
 
-/** Deletes the word before the cursor (swipe left, or backspace held). */
+/** Deletes the word before the cursor, or the selected text (swipe left, or backspace held). */
 internal fun ContinuumIME.handleDeleteWord() {
     val ic = editor() ?: return
+    if (taps.isEmpty() && deleteSelected(ic)) {
+        lastCommit = null
+        lastExpansion = null
+        autoSpace = false
+        updateAutoShift()
+        showPredictions()
+        return
+    }
     // A word just committed is reopened first, so its alternatives can be offered once it's gone.
     if (taps.isEmpty()) reopenLastCommit(ic)
     if (taps.isNotEmpty()) {
@@ -342,9 +376,12 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
         if (learning) {
             if (deletedShown) stats.word(mode, TypingStats.Outcome.FIXED) else stats.prediction(mode)
         }
+        // Right after a word or a full stop it takes a space first; a deleted word goes back exactly where it was.
+        val last = if (deletedShown) null else ic.getTextBeforeCursor(1, 0)?.lastOrNull()
+        val space = last != null && needsSpace(last) && ic.getSelectedText(0).isNullOrEmpty()
         if (deletedShown) fixing = false
-        val sentenceStart = atSentenceStart()
-        ic.commitText("$word ", 1)
+        val sentenceStart = atSentenceStart() || space && last in SENTENCE_END
+        ic.commitText(if (space) " $word " else "$word ", 1)
         learn(word, sentenceStart, picked = true)
         lastCommit = null
         autoSpace = true
@@ -352,6 +389,9 @@ internal fun ContinuumIME.handleSuggestion(slot: Int) {
         showPredictions()
     }
 }
+
+/** Whether a word picked from the bar needs a space between it and [last], the character before the cursor. */
+private fun needsSpace(last: Char) = last.isLetterOrDigit() || last in SPACE_AFTER
 
 /** Switches between mini and full mode, and remembers which. */
 internal fun ContinuumIME.handleModeToggle() {

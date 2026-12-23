@@ -186,6 +186,11 @@ class NextWordNet private constructor(
         d.flush()
     }
 
+    /** What [writeMine] wrote never reached its file: [words] are unsaved after all. */
+    fun notWritten(words: Int) {
+        unsaved += words
+    }
+
     /** Reads what [writeMine] wrote for this network; false (and nothing taken in) if it was for another. */
     fun readMine(input: InputStream): Boolean = runCatching {
         val d = DataInputStream(input.buffered())

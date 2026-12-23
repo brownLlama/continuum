@@ -1,5 +1,6 @@
 package com.brownllama.continuum.prediction
 
+import com.brownllama.continuum.DiskIo
 import com.brownllama.continuum.Loading
 import java.io.File
 import java.util.concurrent.Future
@@ -519,9 +520,8 @@ class UserModel(
         words: Map<String, Int>, pairs: Map<String, Map<String, Int>>, triples: Map<String, Map<String, Int>>,
         corrections: Map<String, Map<String, Int>>, hidden: Set<String>, spellings: Map<String, String>, used: Map<String, Int>, day: Int,
     ) {
-        runCatching {
-            val tmp = File(file.path + ".tmp")
-            tmp.bufferedWriter().use { w ->
+        DiskIo.replace(file) { out ->
+            out.bufferedWriter().let { w ->
                 for ((k, c) in words) {
                     w.append("u\t").append(k).append('\t').append(c.toString()).append('\t')
                         .append((used[k] ?: day).toString()).append('\n')
@@ -546,8 +546,8 @@ class UserModel(
                 }
                 for (d in hidden) w.append("x\t").append(d).append('\n')
                 for ((k, f) in spellings) w.append("f\t").append(k).append('\t').append(f).append('\n')
+                w.flush()
             }
-            if (!tmp.renameTo(file)) tmp.delete()
         }
     }
 
