@@ -113,6 +113,13 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
 
     override fun knows(key: String) = dict.contains(key)
 
+    override fun lesson(key: String, prev: String?, prev2: String?, start: Boolean, language: Language): NetLesson? {
+        val n = net ?: return null
+        if (language != dict.language) return null
+        val before = history(if (start) null else prev, if (start) null else prev2, start) ?: return null
+        return NetLesson(n, before.toList(), key)
+    }
+
     /** Ranks words for [taps]. */
     override fun decode(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,

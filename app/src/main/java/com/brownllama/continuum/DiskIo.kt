@@ -14,6 +14,15 @@ internal object DiskIo {
         Thread(r, "disk-io").apply { isDaemon = true }
     }.apply { allowCoreThreadTimeOut(true) }
 
+    /** Waits (a few seconds at most) until what was handed to [executor] so far is done. */
+    fun drain() {
+        val done = CountDownLatch(1)
+        executor.execute { done.countDown() }
+        done.await(DRAIN_S, TimeUnit.SECONDS)
+    }
+
+    private const val DRAIN_S = 5L
+
     /** Writes [text] to [file] through a temporary file, so a crash mid-write never leaves half a file. */
     fun write(file: File, text: String, io: Executor?) {
         val task = Runnable {

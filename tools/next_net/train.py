@@ -3,7 +3,7 @@ word embeddings, one GRU layer, and the embeddings again to score every word (ti
 state. Needs mlx (Apple silicon):
 
     python3 -m venv .data/venv && .data/venv/bin/pip install mlx numpy
-    .data/venv/bin/python next_net/train.py en 64 192 2 out.bin   (language, embedding, state, passes, file)
+    .data/venv/bin/python next_net/train.py en 96 320 1 out.bin   (language, embedding, state, passes, file[, data tag])
 """
 import json, math, random, struct, sys, time
 from functools import partial
@@ -49,8 +49,8 @@ class Net(nn.Module):
         return self.proj(self.states(x)) @ self.emb.weight.T + self.bias
 
 
-def sentences(name, lang):
-    a = np.frombuffer((DATA / f"{name}_{lang}.u16").read_bytes(), dtype=np.uint16)
+def sentences(name, lang, tag):
+    a = np.frombuffer((DATA / f"{name}_{lang}{tag}.u16").read_bytes(), dtype=np.uint16)
     start = np.flatnonzero(a == 1)
     return a, start, np.append(start[1:], len(a))
 
@@ -109,14 +109,14 @@ def write(net, vocab, unigram, path):
             f.write(np.array(b, dtype=">f4").tobytes())
 
 
-def main(lang, e, h, passes, out):
+def main(lang, e, h, passes, out, tag=""):
     # This runs on 8 GB laptops too: MLX's buffer cache is kept small.
     mx.set_cache_limit(256 << 20)
     mx.random.seed(1)
     random.seed(1)
     np.random.seed(1)
-    vocab = json.loads((DATA / f"vocab_{lang}.json").read_text())
-    train, valid = sentences("train", lang), sentences("valid", lang)
+    vocab = json.loads((DATA / f"vocab_{lang}{tag}.json").read_text())
+    train, valid = sentences("train", lang, tag), sentences("valid", lang, tag)
     net = Net(len(vocab), e, h)
     mx.eval(net.parameters())
     steps = int(passes * len(train[0]) / TOKENS)
@@ -148,4 +148,4 @@ def main(lang, e, h, passes, out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5])
+    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4]), sys.argv[5], *sys.argv[6:7])

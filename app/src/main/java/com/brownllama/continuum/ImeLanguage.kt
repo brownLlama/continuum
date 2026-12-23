@@ -7,6 +7,7 @@ import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.NextWordNet
 import com.brownllama.continuum.prediction.TwoLanguages
 import com.brownllama.continuum.prediction.UserModel
+import java.io.File
 import java.util.concurrent.Executors
 
 /** The learned words of [l], read on first use. */
@@ -53,7 +54,7 @@ internal fun ContinuumIME.noteAppLanguage() {
 internal fun ContinuumIME.loadDictionaryNow(l: Language, both: Boolean) {
     val d = runCatching { Dictionary.load(this, l) }.getOrNull()
     val second = if (both) runCatching { Dictionary.load(this, l.other) }.getOrNull() else null
-    val nets = listOfNotNull(l, l.other.takeIf { both }).associateWith { x -> runCatching { assets.open(x.netAsset).use(NextWordNet::read) }.getOrNull() }
+    val nets = listOfNotNull(l, l.other.takeIf { both }).associateWith { x -> nets[x] ?: readNet(x) }
     main.post {
         dictLoads--
         if (d == null || l != language || both != bothLanguages) return@post
@@ -69,6 +70,14 @@ internal fun ContinuumIME.loadDictionaryNow(l: Language, both: Boolean) {
         applyTouchPrefs()
         if (taps.isNotEmpty()) redecode() else showPredictions()
     }
+}
+
+/** Reads the next-word network of [l], with what it learned from the user before, and keeps it in [ContinuumIME.nets]. */
+private fun ContinuumIME.readNet(l: Language): NextWordNet? {
+    val n = runCatching { assets.open(l.netAsset).use(NextWordNet::read) }.getOrNull() ?: return null
+    val mine = File(filesDir, l.mineFile)
+    if (mine.exists()) runCatching { mine.inputStream().use(n::readMine) }
+    return nets.putIfAbsent(l, n) ?: n
 }
 
 /** Reads the word list of [l] on a thread of its own, which ends when it's done ([loadDictionaryNow]). */

@@ -42,6 +42,12 @@ interface WordDecoder {
      */
     fun prepare(done: () -> Unit): Boolean
 
+    /**
+     * What a next-word network should learn from [key] typed after [prev] and [prev2] ([start]: as a sentence's first
+     * word), in [language]: the network of that language and the words of the sentence before the key. Null without one.
+     */
+    fun lesson(key: String, prev: String?, prev2: String?, start: Boolean, language: Language): NetLesson?
+
     /** Whether a word list has the word with this [key]. */
     fun knows(key: String): Boolean
 }

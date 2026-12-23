@@ -19,7 +19,11 @@ class RoughTypingTest {
     private val layout = KeyLayout.QWERTZ
 
     private fun keyboard() = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LAYOUT to "qwertz", Prefs.AUTOCORRECT to true))
-        .also { it.waitReady() }
+        .also {
+            it.waitReady()
+            // The fixes here are the word pairs' doing; the network would make some of them while typing instead.
+            (it.ime.decoder as com.brownllama.continuum.prediction.Decoder).net = null
+        }
 
     /** Taps each letter of [letters] right on its key. */
     private fun Keyboard.keys(letters: String) {

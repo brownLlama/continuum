@@ -36,10 +36,13 @@ class UserModel(
     /** Day (since 1970) each word was last typed. */
     private val lastUsed = HashMap<String, Int>()
     private var dirty = 0
+
+    /** Changes not written yet. */
+    internal val unsaved: Int get() = dirty
     /** Lets the owner batch saving brand-new words. */
     var onNewWord: (() -> Unit)? = null
     /** The last write handed to [WRITER], so [flush] can wait for it. */
-    private var pending: Future<*>? = null
+    @Volatile private var pending: Future<*>? = null
 
     /** The read of [file]. */
     private val loading = Loading(if (background) WRITER else null) {
@@ -134,9 +137,10 @@ class UserModel(
         }
         if (words.size > MAX_WORDS * COMPACT_AT || pairCount() > MAX_PAIRS * COMPACT_AT ||
             tripleCount() > MAX_TRIPLES * COMPACT_AT) prune()
-        // Save a brand-new word soon, so it survives the keyboard being killed.
+        // Save a brand-new word soon, so it survives the keyboard being killed; the rest when typing stops (the
+        // keyboard's doing) or at the latest every SAVE_EVERY words: each save writes the whole file.
         dirty++
-        if (dirty >= 10) save()
+        if (dirty >= SAVE_EVERY) save()
         else if (count == 1) onNewWord?.invoke() ?: save()
     }
 
@@ -502,6 +506,11 @@ class UserModel(
     /** Saves and waits for the write to finish (when the keyboard service is going away). */
     fun flush() {
         save()
+        awaitSaved()
+    }
+
+    /** Waits (a few seconds at most) for the last [save] to reach the file; any thread may wait. */
+    fun awaitSaved() {
         runCatching { pending?.get(FLUSH_TIMEOUT_S, TimeUnit.SECONDS) }
     }
 
@@ -576,6 +585,8 @@ class UserModel(
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val FLUSH_TIMEOUT_S = 2L
         /** One background thread for every save, so writes never overlap or run out of order; it ends when idle. */
+        /** Words learned between saves while typing goes on. */
+        const val SAVE_EVERY = 100
         private val WRITER = ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { r ->
             Thread(r, "user-model").apply { isDaemon = true }
         }.apply { allowCoreThreadTimeOut(true) }

@@ -270,6 +270,9 @@ internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Bo
         else -> word
     }
     user.learn(before, key, form, before2)
+    teachNet(l, key, prevWord, prevWord2, sentenceStart)
+    main.removeCallbacks(saveIdle)
+    main.postDelayed(saveIdle, SAVE_IDLE_MS)
     conversation.typed(currentPackage, key)
     // Picking a new word from the bar confirms it, as typing it a second time would.
     if (picked) user.confirm(key)
@@ -287,6 +290,7 @@ internal fun ContinuumIME.unlearn(prev: String?, text: String, prev2: String? = 
     for (word in text.split(' ')) {
         val key = Dictionary.keyOf(word) ?: continue
         userOf(key).unlearn(before, key, before2)
+        forgetNetLesson(key)
         conversation.untyped(currentPackage, key)
         before2 = before
         before = key

@@ -33,9 +33,11 @@ import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputLayout
 import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.Species
+import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.stats.TypingStats
 import com.brownllama.continuum.update.UpdateFlow
+import java.io.File
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
@@ -51,8 +53,22 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         (supportFragmentManager.findFragmentById(R.id.prefs) as? ScreenFragment)?.showScreenshotAccess()
     }
 
+    /** Settings → Save a backup / Restore a backup: the file is picked here, then [BackupFlow] asks for the password. */
+    private val backups by lazy { BackupFlow(this) }
+    internal val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        uri?.let(backups::save)
+    }
+    internal val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(backups::restore)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A backup restored just before the app started again: in place before anything is read.
+        Backup.applyStaged(filesDir)
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_RESTORED, false)) {
+            Toast.makeText(this, R.string.restored, Toast.LENGTH_LONG).show()
+        }
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
         Prefs.migrateAnimals(prefs)
         keepScreenshotsOn(prefs)
@@ -162,6 +178,14 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                     }
                 }
                 ROOT -> {
+                    findPreference<Preference>("backup_save")?.setOnPreferenceClickListener {
+                        (requireActivity() as SettingsActivity).saveBackup.launch("continuum-backup-${java.time.LocalDate.now()}.continuum")
+                        true
+                    }
+                    findPreference<Preference>("backup_restore")?.setOnPreferenceClickListener {
+                        (requireActivity() as SettingsActivity).openBackup.launch(arrayOf("*/*"))
+                        true
+                    }
                     findPreference<Preference>("reset")?.setOnPreferenceClickListener {
                         confirmReset()
                         true
@@ -473,6 +497,8 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.clear_confirm) { _, _ ->
                     preferenceManager.sharedPreferences?.edit { putLong(Prefs.CLEAR_LEARNED, System.currentTimeMillis()) }
+                    // What the next-word networks learned, also when the keyboard isn't running.
+                    Language.entries.forEach { File(requireContext().filesDir, it.mineFile).delete() }
                     Toast.makeText(requireContext(), R.string.cleared, Toast.LENGTH_SHORT).show()
                 }
                 .show()
@@ -518,8 +544,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
         }
     }
 
-    private companion object {
+    companion object {
         /** Set once Android asked for photo access: refused for good, only its settings page can still give it. */
-        const val ASKED = "asked"
+        private const val ASKED = "asked"
+        /** The app started again after a backup was restored ([BackupFlow]): say so. */
+        const val EXTRA_RESTORED = "restored"
     }
 }

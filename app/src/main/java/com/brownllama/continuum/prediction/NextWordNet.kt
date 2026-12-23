@@ -1,7 +1,11 @@
 package com.brownllama.continuum.prediction
 
 import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.CRC32
+import java.util.zip.CheckedInputStream
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.tanh
@@ -10,6 +14,10 @@ import kotlin.math.tanh
  * A small next-word network (tools/next_net): word embeddings, one GRU layer that reads the sentence so far, and the
  * embeddings again to score every word of its vocabulary. Weights are int8 with a scale per row, and stay that way in
  * memory; one sentence's scores are worked out once and kept ([lifts]).
+ *
+ * It learns from the person typing ([learn]): a correction to its last layer, which maps what it read of the sentence
+ * to the words it expects, is nudged towards the word they typed. It is kept apart from the weights, in a file of its
+ * own ([writeMine]), and is forgotten with everything else learned.
  */
 class NextWordNet private constructor(
     val vocab: Array<String>, private val e: Int, private val h: Int,
@@ -21,6 +29,19 @@ class NextWordNet private constructor(
     private val bias: FloatArray, private val unigram: FloatArray,
 ) {
     private val index = HashMap<String, Int>(vocab.size * 2).also { m -> vocab.forEachIndexed { i, w -> m[w] = i } }
+
+    /** CRC-32 of the file it was read from: what was learned for one network means nothing to another. */
+    var fingerprint = 0
+        private set
+
+    /** What it learned from the person typing ([learn]): added to the last layer, [e]×[h] and [e]; null before anything. */
+    @Volatile private var mine: Pair<FloatArray, FloatArray>? = null
+    /** One [learn] at a time. */
+    private val learning = Any()
+
+    /** Words learned since [writeMine] last ran. */
+    @Volatile var unsaved = 0
+        private set
 
     /** The id of the word with [key], or -1 for one the network doesn't know. */
     fun id(key: String): Int = index[key] ?: -1
@@ -60,16 +81,7 @@ class NextWordNet private constructor(
 
     /** Works out [lifts] for [words]: reads only the weights, so any thread may. */
     private fun work(words: List<String>): FloatArray {
-        var state = FloatArray(h)
-        state = step(state, START)
-        for (w in words.takeLast(MAX_WORDS)) state = step(state, id(w).let { if (it < 0) UNKNOWN else it })
-        val p = FloatArray(e)
-        for (i in 0 until e) {
-            var s = 0f
-            val o = i * h
-            for (k in 0 until h) s += proj[o + k] * state[k]
-            p[i] = s * projScale[i] + projBias[i]
-        }
+        val p = project(state(words))
         val out = FloatArray(vocab.size)
         var max = Float.NEGATIVE_INFINITY
         for (v in out.indices) {
@@ -85,6 +97,114 @@ class NextWordNet private constructor(
         val norm = max + ln(sum).toFloat()
         for (v in out.indices) out[v] = out[v] - norm - unigram[v]
         return out
+    }
+
+    /** What the GRU has read of [words]. */
+    private fun state(words: List<String>): FloatArray {
+        var state = step(FloatArray(h), START)
+        for (w in words.takeLast(MAX_WORDS)) state = step(state, id(w).let { if (it < 0) UNKNOWN else it })
+        return state
+    }
+
+    /** The last layer: [state] as a point among the word embeddings, with what was learned from the person added. */
+    private fun project(state: FloatArray): FloatArray {
+        val m = mine
+        val p = FloatArray(e)
+        for (i in 0 until e) {
+            var s = 0f
+            val o = i * h
+            for (k in 0 until h) s += proj[o + k] * state[k]
+            p[i] = s * projScale[i] + projBias[i]
+            if (m != null) {
+                var t = m.second[i]
+                for (k in 0 until h) t += m.first[o + k] * state[k]
+                p[i] += t
+            }
+        }
+        return p
+    }
+
+    /**
+     * Learns that [next] followed [words] (keys, from the start of the sentence): one step of gradient descent on the
+     * correction to the last layer, which also fades a little each time ([FORGET]). Sentences worked out already keep
+     * their [lifts]; the next ones have it.
+     */
+    fun learn(words: List<String>, next: String) {
+        val y = id(next)
+        if (y <= START) return
+        synchronized(learning) {
+            val s = state(words)
+            val p = project(s)
+            // The embedding the network expects, weighed by how likely it finds each word, against the one typed.
+            val x = FloatArray(vocab.size)
+            var max = Float.NEGATIVE_INFINITY
+            for (v in x.indices) {
+                var t = 0f
+                val o = v * e
+                for (k in 0 until e) t += emb[o + k] * p[k]
+                x[v] = t * embScale[v] + bias[v]
+                if (x[v] > max) max = x[v]
+            }
+            val expected = FloatArray(e)
+            var sum = 0f
+            for (v in x.indices) {
+                val w = exp(x[v] - max)
+                sum += w
+                val f = w * embScale[v]
+                val o = v * e
+                for (k in 0 until e) expected[k] += f * emb[o + k]
+            }
+            val (a0, c0) = mine ?: (FloatArray(e * h) to FloatArray(e))
+            val a = FloatArray(e * h)
+            val c = FloatArray(e)
+            val keep = 1 - FORGET
+            for (i in 0 until e) {
+                val g = expected[i] / sum - emb[y * e + i] * embScale[y]
+                c[i] = c0[i] * keep - LEARN * g
+                val o = i * h
+                for (k in 0 until h) a[o + k] = a0[o + k] * keep - LEARN * g * s[k]
+            }
+            if (a.all { it.isFinite() } && c.all { it.isFinite() }) {
+                mine = a to c
+                unsaved++
+            }
+        }
+    }
+
+    /** Writes what was learned from the person ([learn]), for [readMine]. */
+    fun writeMine(out: OutputStream) {
+        val (a, c) = mine ?: (FloatArray(e * h) to FloatArray(e))
+        unsaved = 0
+        val d = DataOutputStream(out.buffered())
+        d.writeBytes(MINE)
+        d.writeInt(1)
+        d.writeInt(fingerprint)
+        d.writeInt(e)
+        d.writeInt(h)
+        for (x in a) d.writeFloat(x)
+        for (x in c) d.writeFloat(x)
+        d.flush()
+    }
+
+    /** Reads what [writeMine] wrote for this network; false (and nothing taken in) if it was for another. */
+    fun readMine(input: InputStream): Boolean = runCatching {
+        val d = DataInputStream(input.buffered())
+        val magic = ByteArray(4).also { d.readFully(it) }
+        if (String(magic) != MINE || d.readInt() != 1 || d.readInt() != fingerprint || d.readInt() != e || d.readInt() != h) return false
+        val a = FloatArray(e * h) { d.readFloat() }
+        val c = FloatArray(e) { d.readFloat() }
+        if (!a.all { it.isFinite() } || !c.all { it.isFinite() }) return false
+        synchronized(learning) { mine = a to c }
+        true
+    }.getOrDefault(false)
+
+    /** Forgets what was learned from the person. */
+    fun forgetMine() {
+        synchronized(learning) {
+            mine = null
+            unsaved = 0
+        }
+        synchronized(lock) { recent.clear() }
     }
 
     /** The [lifts] after [words] if they were worked out already (by another thread too), else null: never waits. */
@@ -140,10 +260,16 @@ class NextWordNet private constructor(
         const val MAX_WORDS = 24
         /** Sentences whose lifts are kept. */
         private const val KEEP = 4
+        /** How far one word typed moves the correction learned from the person ([learn]). */
+        @JvmField var LEARN = 0.005f
+        /** How much of the correction fades with each word learned: half of it is gone after about 30,000 words. */
+        @JvmField var FORGET = 0.000025f
+        private const val MINE = "CNXP"
 
         /** Reads a network written by tools/next_net. */
         fun read(input: InputStream): NextWordNet {
-            val d = DataInputStream(input.buffered())
+            val crc = CheckedInputStream(input.buffered(), CRC32())
+            val d = DataInputStream(crc)
             val magic = ByteArray(4).also { d.readFully(it) }
             require(String(magic) == "CNXT") { "not a next-word network" }
             require(d.readInt() == 1) { "unknown version" }
@@ -165,7 +291,7 @@ class NextWordNet private constructor(
             return NextWordNet(
                 words, e, h, emb, embScale, wx, wxScale, wh, whScale, proj, projScale,
                 floats(3 * h), floats(h), floats(e), floats(v), floats(v),
-            )
+            ).also { it.fingerprint = crc.checksum.value.toInt() }
         }
     }
 }

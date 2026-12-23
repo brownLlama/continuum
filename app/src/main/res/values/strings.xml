@@ -76,6 +76,28 @@
     <string name="stats_reset_confirm_message">All counts start again from zero. Learned words and settings are not affected.</string>
     <string name="stats_reset_confirm">Reset</string>
     <string name="stats_reset_done">Statistics reset</string>
+    <string name="backup_save_title">Save a backup</string>
+    <string name="backup_save_summary">Learned words, shortcuts and settings in one file, locked with a password, for this phone or a new one</string>
+    <string name="backup_restore_title">Restore a backup</string>
+    <string name="backup_restore_summary">Put a saved backup back. What was learned here is replaced.</string>
+    <string name="backup_lock_title">Lock the backup</string>
+    <string name="backup_lock_message">Choose a password. Without it the backup can\'t be opened, by anyone, so keep it safe: it can\'t be recovered.</string>
+    <string name="backup_password">Password</string>
+    <string name="backup_password_again">The password again</string>
+    <string name="backup_password_differs">The two passwords differ</string>
+    <string name="backup_locking">Locking the backup…</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="backup_failed">The backup couldn\'t be saved</string>
+    <string name="restore_unlock_title">Unlock the backup</string>
+    <string name="restore_unlock_message">The password it was saved with.</string>
+    <string name="restore_unlocking">Unlocking the backup…</string>
+    <string name="restore_wrong">Wrong password, or the file is damaged</string>
+    <string name="restore_not">That isn\'t a Continuum backup</string>
+    <string name="restore_failed">The backup couldn\'t be read</string>
+    <string name="restore_confirm_title">Restore this backup?</string>
+    <string name="restore_confirm_message">Saved %s. Learned words, shortcuts and settings are replaced with the backup\'s, and the keyboard starts again. The clipboard stays as it is.</string>
+    <string name="restore_confirm">Restore</string>
+    <string name="restored">Backup restored</string>
     <string name="reset_title">Reset to defaults</string>
     <string name="reset_summary">Put every setting back as it was. Learned words and your KLIPY key are kept.</string>
     <string name="reset_confirm_title">Reset all settings?</string>
@@ -454,4 +476,8 @@
         <item>qwertz</item>
         <item>qwerty</item>
     </string-array>
+    <plurals name="backup_password_short">
+        <item quantity="one">At least %d character</item>
+        <item quantity="other">At least %d characters</item>
+    </plurals>
 </resources>

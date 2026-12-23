@@ -63,6 +63,18 @@
             app:summary="@string/update_summary"
             app:title="@string/update_title" />
         <Preference
+            app:icon="@drawable/ic_backup"
+            app:key="backup_save"
+            app:persistent="false"
+            app:summary="@string/backup_save_summary"
+            app:title="@string/backup_save_title" />
+        <Preference
+            app:icon="@drawable/ic_restore"
+            app:key="backup_restore"
+            app:persistent="false"
+            app:summary="@string/backup_restore_summary"
+            app:title="@string/backup_restore_title" />
+        <Preference
             app:icon="@drawable/ic_reset"
             app:key="reset"
             app:summary="@string/reset_summary"

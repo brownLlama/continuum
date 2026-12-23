@@ -7,6 +7,7 @@ import collections
 import functools
 import gzip
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -22,6 +23,9 @@ FREQUENCY_WORDS = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/m
 WORDFREQ = "https://files.pythonhosted.org/packages/4c/cd/9581ff0ea2c581012d0caae4bba024f3ff6b46e030a55ddec1ce545e2caf/wordfreq-3.1.1.tar.gz"
 WORDFREQ_SHA256 = "7943098975f25c2a70e1151ee5a62083b14a5f86f6cc5703cc9526f716ceb408"
 TATOEBA = "https://downloads.tatoeba.org/exports/per_language/{0}/{0}_sentences.tsv.bz2"
+# Chat-like text: OpenAssistant's messages (Apache 2.0) and Taskmaster-1's written dialogues (CC BY 4.0).
+OASST = "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/main/2023-11-05_oasst2_ready.messages.jsonl.gz"
+TASKMASTER = "https://raw.githubusercontent.com/google-research-datasets/Taskmaster/master/TM-1-2019/{}.json"
 GLOBAL_VOICES = "https://object.pouta.csc.fi/OPUS-GlobalVoices/v2018q4/mono/{0}.txt.gz"
 EMOJI_TEST = "https://unicode.org/Public/emoji/16.0/emoji-test.txt"
 
@@ -40,7 +44,7 @@ def fetch(url, name, sha256=None):
     """The file at [url], downloaded once to tools/.data/[name]."""
     path = DATA / name
     if not path.exists():
-        DATA.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         print("downloading", url)
         part = path.with_suffix(path.suffix + ".part")
         with urllib.request.urlopen(url, timeout=60) as r, open(part, "wb") as f:
@@ -110,6 +114,38 @@ def tatoeba(lang):
             p = line.rstrip("\n").split("\t")
             if len(p) >= 3 and " ".join(words(p[2])) not in tests:
                 yield p[2]
+
+
+def chat(lang):
+    """Messages people wrote, as (writer, text), oldest first for each writer: OpenAssistant's questions (not its
+    answers, which read like articles) and, in English, both sides of Taskmaster-1's dialogues."""
+    path = fetch(OASST, "chat/oasst2_ready.messages.jsonl.gz", "a9f240c4c77aa1378364f70d37e753c07ba284e247b019d700e1947a0e5da751")
+    rows = []
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            d = json.loads(line)
+            if d["lang"] == lang and d["role"] == "prompter" and not d.get("synthetic") and not d.get("deleted"):
+                rows.append((d["created_date"], d["user_id"], d["text"]))
+    yield from ((u, t) for _, u, t in sorted(rows))
+    if lang != "en":
+        return
+    for name, sha in (("self-dialogs", "1e590ed0ccee279e40c2fb9e083d3b9417477c6bfe35ce5b2277167698dd858d"),
+                      ("woz-dialogs", "cd3bc4e968487315d412c044d30af2bf0a4b33c3ef8b74c589f1e1fa832bf72f")):
+        for c in json.loads(fetch(TASKMASTER.format(name), f"chat/tm1_{name.split('-')[0]}.json", sha).read_text(encoding="utf-8")):
+            for u in c["utterances"]:
+                yield "taskmaster", u["text"]
+
+
+def message_sentences(text):
+    """A message's sentences; code and links left out."""
+    if "```" in text:
+        return []
+    out = []
+    for s in re.split(r"(?<=[.!?])\s+|\n+", text):
+        s = s.strip()
+        if s and "http" not in s and "@" not in s and sum(c.isalpha() for c in s) > len(s) / 2:
+            out.append(s)
+    return out
 
 
 def global_voices(lang):

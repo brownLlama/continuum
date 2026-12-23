@@ -45,6 +45,9 @@ enum class Language(
         }
         .let { if (english) it.replace(LONE_I, "I") else it }
 
+    /** The file what the next-word network learned from the user is kept in ([NextWordNet.writeMine]). */
+    val mineFile: String get() = "personal_$netAsset"
+
     /** The language a swipe switches to. */
     val other: Language get() = entries[(ordinal + 1) % entries.size]
 
