@@ -15,9 +15,16 @@ internal const val FREQUENT_EMOJI = 32
 /** Two shift taps within this time turn on caps lock. */
 internal const val DOUBLE_TAP_MS = 350L
 /** Full-mode autocorrect keeps a real typed word unless a correction scores this much better (log). */
-internal const val KEEP_REAL_WORD_MARGIN = 5f
+internal const val KEEP_REAL_WORD_MARGIN = 4f
+/**
+ * ...and a word it doesn't know, unless a correction scores as well (log), less this for how far off the taps were
+ * ([com.brownllama.continuum.prediction.DecodeResult.sloppiness]): a name typed with care isn't swapped for a word unlike it.
+ */
+internal const val UNKNOWN_WORD_SLACK = 40f
 /** A word one letter longer than the taps is committed only if it beats the best word of their length by this (log). */
 internal const val FINISH_MARGIN = 0f
+/** ...and the taps themselves, if they are no word, by this; if they are one, by [KEEP_REAL_WORD_MARGIN]. */
+internal const val FINISH_UNKNOWN_MARGIN = -2f
 /** ...and only for words of this many taps or more ("becaus", not "th"). */
 internal const val FINISH_MIN_TAPS = 3
 /**

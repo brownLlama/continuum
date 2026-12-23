@@ -5,6 +5,7 @@ import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.NextWordNet
+import com.brownllama.continuum.prediction.SoundIndex
 import com.brownllama.continuum.prediction.TwoLanguages
 import com.brownllama.continuum.prediction.UserModel
 import java.io.File
@@ -54,12 +55,13 @@ internal fun ContinuumIME.noteAppLanguage() {
 internal fun ContinuumIME.loadDictionaryNow(l: Language, both: Boolean) {
     val d = runCatching { Dictionary.load(this, l) }.getOrNull()
     val second = if (both) runCatching { Dictionary.load(this, l.other) }.getOrNull() else null
+    val sounds = listOfNotNull(d, second).firstOrNull { it.language.english }?.let(::SoundIndex)
     val nets = listOfNotNull(l, l.other.takeIf { both }).associateWith { x -> nets[x] ?: readNet(x) }
     main.post {
         dictLoads--
         if (d == null || l != language || both != bothLanguages) return@post
-        val first = Decoder(d, userFor(l)).also { it.net = nets[l] }
-        val other = second?.let { Decoder(it, userFor(l.other)).also { o -> o.net = nets[l.other] } }
+        val first = Decoder(d, userFor(l)).also { it.net = nets[l]; if (l.english) it.sounds = sounds }
+        val other = second?.let { Decoder(it, userFor(l.other)).also { o -> o.net = nets[l.other]; if (l.other.english) o.sounds = sounds } }
         // English is always the first of the two (see [ContinuumIME.appEnglish]).
         decoder = when {
             other == null -> first
