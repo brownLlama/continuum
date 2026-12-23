@@ -2,6 +2,7 @@ package com.brownllama.continuum
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -9,9 +10,9 @@ import android.text.InputFilter
 import android.text.InputType
 import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,17 +27,17 @@ import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.textfield.TextInputLayout
 import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.stats.TypingStats
 import com.brownllama.continuum.update.UpdateFlow
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputLayout
 import java.io.File
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -54,7 +55,15 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
     }
 
     /** Settings → Save a backup / Restore a backup: the file is picked here, then [BackupFlow] asks for the password. */
-    private val backups by lazy { BackupFlow(this) }
+    private val backups by lazy { BackupFlow(this, onSaved = ::refreshMenu) }
+
+    /** The main page's summaries again (e.g. when the last backup was saved). */
+    private fun refreshMenu() {
+        (supportFragmentManager.findFragmentById(R.id.prefs) as? ScreenFragment)?.refreshMenu()
+    }
+
+    /** Starts saving a backup: the file is picked first. */
+    internal fun startBackup() = saveBackup.launch("continuum-backup-${java.time.LocalDate.now()}.continuum")
     internal val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         uri?.let(backups::save)
     }
@@ -179,7 +188,11 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 }
                 ROOT -> {
                     findPreference<Preference>("backup_save")?.setOnPreferenceClickListener {
-                        (requireActivity() as SettingsActivity).saveBackup.launch("continuum-backup-${java.time.LocalDate.now()}.continuum")
+                        (requireActivity() as SettingsActivity).startBackup()
+                        true
+                    }
+                    findPreference<Preference>("backup_reminder")?.setOnPreferenceClickListener {
+                        confirmBackup()
                         true
                     }
                     findPreference<Preference>("backup_restore")?.setOnPreferenceClickListener {
@@ -483,10 +496,48 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 },
             )
             findPreference<Preference>("guide")?.setSummary(R.string.summary_guide)
+            showBackupReminder(prefs)
             val week = TypingStats.get(requireContext()).counts(WEEK).values
             val words = week.sumOf { it.words }
             findPreference<Preference>("stats")?.summary = if (words == 0L) getString(R.string.summary_stats_empty)
                 else getString(R.string.summary_stats, pct(week.sumOf { it.kept }, words))
+        }
+
+        /** The main page's summaries again, if this is it. */
+        fun refreshMenu() {
+            if (screen == ROOT && isAdded) updateMenuSummaries()
+        }
+
+        /** When the last backup was saved, and the reminder to save one once it is due ([BackupReminder]). */
+        private fun showBackupReminder(prefs: SharedPreferences) {
+            val now = System.currentTimeMillis()
+            val last = BackupReminder.lastSaved(prefs)
+            val saved = if (last == null) getString(R.string.backup_never)
+                else getString(R.string.backup_last, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(last)))
+            findPreference<Preference>("backup_save")?.summary = getString(R.string.backup_save_summary) + "\n" + saved
+            findPreference<Preference>("backup_reminder_cat")?.isVisible = BackupReminder.due(prefs, now)
+            findPreference<Preference>("backup_reminder")?.summary = reminderText(last, now)
+        }
+
+        /** Why to save a backup now: how old the last one is, and what would be lost without one. */
+        private fun reminderText(last: Long?, now: Long): String {
+            if (last == null) return getString(R.string.backup_reminder_none)
+            val days = BackupReminder.days(last, now)
+            return resources.getQuantityString(R.plurals.backup_reminder_old, days, days)
+        }
+
+        /** The reminder was tapped: save a backup now, or be asked again in a week. */
+        private fun confirmBackup() {
+            val prefs = preferenceManager.sharedPreferences ?: return
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.backup_reminder_ask)
+                .setMessage(reminderText(BackupReminder.lastSaved(prefs), System.currentTimeMillis()))
+                .setNeutralButton(R.string.backup_reminder_later) { _, _ ->
+                    BackupReminder.later(prefs, System.currentTimeMillis())
+                    updateMenuSummaries()
+                }
+                .setPositiveButton(R.string.backup_save_title) { _, _ -> (requireActivity() as SettingsActivity).startBackup() }
+                .show()
         }
 
         /** The IME owns the learned words, so it's asked to clear them through a preference change. */

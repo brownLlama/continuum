@@ -5,6 +5,17 @@
 -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- Shown only once a backup is due (BackupReminder). -->
+    <PreferenceCategory
+        app:isPreferenceVisible="false"
+        app:key="backup_reminder_cat"
+        app:title="@string/cat_backup_reminder">
+        <Preference
+            app:icon="@drawable/ic_backup"
+            app:key="backup_reminder"
+            app:persistent="false"
+            app:title="@string/backup_reminder_title" />
+    </PreferenceCategory>
     <PreferenceCategory app:title="@string/cat_menu_look">
         <Preference
             app:fragment="com.brownllama.continuum.SettingsActivity$ScreenFragment"

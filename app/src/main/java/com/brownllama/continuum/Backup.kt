@@ -49,8 +49,8 @@ internal object Backup {
     val FILES: List<String> = Language.entries.flatMap { listOf(it.userFile, it.mineFile) } +
         listOf("touch_model.tsv", "emoji_usage.tsv", "typing_stats.tsv")
 
-    /** Settings that stay this phone's own: requests to the keyboard, its anonymous GIF ID, and photo access. */
-    val OWN = setOf(Prefs.CLEAR_LEARNED, Prefs.GIF_CUSTOMER_ID, Prefs.SCREENSHOTS)
+    /** Settings that stay this phone's own: requests to the keyboard, its anonymous GIF ID, photo access, its backups. */
+    val OWN = setOf(Prefs.CLEAR_LEARNED, Prefs.GIF_CUSTOMER_ID, Prefs.SCREENSHOTS, Prefs.BACKUP_SAVED_AT, Prefs.BACKUP_DUE)
 
     /** Where a restored backup waits for the app's next start ([applyStaged]), and its list of files. */
     private const val STAGED = "restore"
@@ -152,7 +152,7 @@ internal object Backup {
      * Restores [c]: its settings now (this phone's [OWN] ones stay), its files into a folder in [dir] that the app's
      * next start moves into place ([applyStaged]), before anything reads them. The caller then starts the app again.
      */
-    fun stage(dir: File, prefs: SharedPreferences, c: Contents) {
+    fun stage(dir: File, prefs: SharedPreferences, c: Contents, now: Long = System.currentTimeMillis()) {
         val staged = File(dir, STAGED)
         staged.deleteRecursively()
         staged.mkdirs()
@@ -174,6 +174,8 @@ internal object Backup {
                     is Set<*> -> putStringSet(k, v as Set<String>)
                 }
             }
+            // Nothing learned since is missing from a backup yet: the reminder starts counting again.
+            putLong(Prefs.BACKUP_DUE, now + BackupReminder.EVERY_MS)
         }
     }
 
@@ -259,4 +261,39 @@ internal object Backup {
         }
         return out
     }
+}
+
+/**
+ * Settings' reminder to save a backup ([Backup]): a month after the last one was saved here, or after the first month
+ * the settings were opened in; "Later" asks again a week on.
+ */
+internal object BackupReminder {
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+    const val EVERY_MS = 30 * DAY_MS
+    const val LATER_MS = 7 * DAY_MS
+
+    /** Whether to remind at [now]; asked for the first time, it starts counting instead. */
+    fun due(prefs: SharedPreferences, now: Long): Boolean {
+        val due = prefs.getLong(Prefs.BACKUP_DUE, 0L)
+        if (due == 0L) {
+            prefs.edit { putLong(Prefs.BACKUP_DUE, now + EVERY_MS) }
+            return false
+        }
+        return now >= due
+    }
+
+    /** A backup was saved at [now]. */
+    fun saved(prefs: SharedPreferences, now: Long) = prefs.edit {
+        putLong(Prefs.BACKUP_SAVED_AT, now)
+        putLong(Prefs.BACKUP_DUE, now + EVERY_MS)
+    }
+
+    /** "Later": asked again in a week. */
+    fun later(prefs: SharedPreferences, now: Long) = prefs.edit { putLong(Prefs.BACKUP_DUE, now + LATER_MS) }
+
+    /** When the last backup was saved on this phone (ms), or null for none. */
+    fun lastSaved(prefs: SharedPreferences): Long? = prefs.getLong(Prefs.BACKUP_SAVED_AT, 0L).takeIf { it > 0 }
+
+    /** Whole days from [from] to [now]. */
+    fun days(from: Long, now: Long): Int = ((now - from) / DAY_MS).toInt().coerceAtLeast(0)
 }

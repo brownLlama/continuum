@@ -113,6 +113,10 @@
             app:title="@string/guide_size_title" />
         <Preference
             app:selectable="false"
+            app:summary="@string/guide_backup"
+            app:title="@string/guide_backup_title" />
+        <Preference
+            app:selectable="false"
             app:summary="@string/guide_reset"
             app:title="@string/guide_reset_title" />
     </PreferenceCategory>
