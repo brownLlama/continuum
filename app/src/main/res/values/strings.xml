@@ -263,7 +263,7 @@
     <string name="guide_fix_title">Fix the last word</string>
     <string name="guide_fix">Backspace right after a word reopens it, so you can pick a different suggestion. After you delete a whole word, or swipe left over any finished word, the bar offers it again with the words it could have been. Right after a number it offers the ending (16th, 1st, 2nd, 3rd), and words like someone or today also come as some1 or 2day.</string>
     <string name="guide_autocorrect_title">Autocorrect</string>
-    <string name="guide_autocorrect">Mini mode always picks the most likely word. In the full keyboard, autocorrect (the switch at the left of the bar, or Typing → Autocorrect) fixes typos like \"teh\"; with it off, letters are typed exactly as tapped.</string>
+    <string name="guide_autocorrect">Mini mode always picks the most likely word. In the full keyboard, autocorrect (the switch at the left of the bar, or Typing → Autocorrect) fixes typos like \"teh\"; with it off, letters are typed exactly as tapped. Not sure how an English word is spelled? Type it the way it sounds (\"kwestion\"), five letters or more, and the bar offers it.</string>
     <string name="guide_cat_2">Gestures</string>
     <string name="guide_swipe_lr_title">Swipe left or right</string>
     <string name="guide_swipe_lr">Swipe left anywhere to delete the last word (punctuation after it goes first) or the selected text, right to type a space. Holding backspace deletes word after word, faster and faster, until you let go; a tap deletes one letter.</string>

@@ -63,6 +63,7 @@ class TwoWordsTest {
         val joined = setOf(
             "ofthe", "ifyou", "forthe", "foryou", "andi", "thankyou", "areyou", "atleast", "everytime", "doyou", "ofyou",
             "ofcourse", "itwas", "youto", "infront", "inthe", "eachother", "highschool", "onthe", "toyou", "lfyou", "orthe", "oryou",
+            "incase",
         )
         val changed = ArrayList<String>()
         for (mode in Mode.entries) WORDS.forEachIndexed { i, w ->

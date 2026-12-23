@@ -130,16 +130,18 @@ internal fun ContinuumIME.autocorrectPick(r: DecodeResult?, literalText: String,
     if (r.literalIsWord && best.score - r.literalScore < KEEP_REAL_WORD_MARGIN) return literalText
     // One tap: a letter that is a word ("a", "I") stays; one that isn't ("u" for "I") is corrected when that is clear.
     if (taps.size == 1 && (r.literalIsWord || best.score - r.literalScore < KEEP_REAL_WORD_MARGIN)) return literalText
+    // Tapped with care, and nothing comes close: a name or a new word, which stays as typed.
+    if (!r.literalIsWord && best.score - r.literalScore < -UNKNOWN_WORD_SLACK * r.sloppiness) return literalText
     return words.first()
 }
 
-/** Full mode: the word one letter longer than the taps that space commits for a non-word, or null (see [FINISH_MARGIN]). */
+/** Full mode: the word one letter longer than the taps that space commits instead of them, or null (see [FINISH_MARGIN]). */
 internal fun ContinuumIME.finishedWord(r: DecodeResult, best: Candidate?): Candidate? {
-    if (r.literalIsWord || taps.size < FINISH_MIN_TAPS) return null
+    if (taps.size < FINISH_MIN_TAPS) return null
     val c = r.completions.firstOrNull { it.key.length == taps.size + 1 } ?: return null
     if (c.tentative || ' ' in c.display) return null
     if (best != null && c.score < best.score + FINISH_MARGIN) return null
-    return c.takeIf { it.score - r.literalScore >= KEEP_REAL_WORD_MARGIN }
+    return c.takeIf { it.score - r.literalScore >= if (r.literalIsWord) KEEP_REAL_WORD_MARGIN else FINISH_UNKNOWN_MARGIN }
 }
 
 /**

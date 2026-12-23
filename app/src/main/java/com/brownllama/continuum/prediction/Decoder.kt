@@ -18,11 +18,13 @@ class Candidate(
     val edited: Boolean = false,
     /** The language it was read in, when two are read together ([TwoLanguages]). */
     val language: Language? = null,
+    /** Found by how it sounds ([SoundIndex]), not by its letters. */
+    val sound: Boolean = false,
 ) {
     /** This candidate scored [bonus] higher. */
-    fun plus(bonus: Float) = Candidate(key, display, score + bonus, emoji, tentative, edited, language)
+    fun plus(bonus: Float) = Candidate(key, display, score + bonus, emoji, tentative, edited, language, sound)
     /** This candidate shown as [form]. */
-    fun shownAs(form: String) = Candidate(key, form, score, emoji, tentative, edited, language)
+    fun shownAs(form: String) = Candidate(key, form, score, emoji, tentative, edited, language, sound)
 }
 
 /** Everything [Decoder.decode] found for the taps so far. */
@@ -39,6 +41,8 @@ class DecodeResult(
     val literalScore: Float,
     /** Words the taps spell with a typo ([Candidate.edited]), best first, for the suggestion bar. */
     val corrections: List<Candidate> = emptyList(),
+    /** How far from the middle of the nearest keys the taps landed on average (full mode, log scale): 0 is right on them. */
+    val sloppiness: Float = 0f,
 )
 
 /** Probabilistic decoder: score(word) = Σ log P(tap_i | letter_i) + log P(word | previous word) (+ user boosts). */
@@ -49,6 +53,9 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
 
     /** The next-word network of the list's language ([NextWordNet]); null: the word pairs and triples alone. */
     var net: NextWordNet? = null
+
+    /** How the list's words sound, to find one spelled that way ([bySound]); null: not looked for. */
+    var sounds: SoundIndex? = null
 
     /** The words of the sentence before the cursor (keys), for [net]: it reads all of them, not just the last two. */
     override var sentence: List<String> = emptyList()
@@ -132,6 +139,15 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     override fun decode(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,
         adapt: Boolean, start: Boolean, prev2: String?,
+    ): DecodeResult = read(taps, mode, layout, prev, limit, splits, adapt, start, prev2, precision = true)
+
+    /**
+     * [decode]; without [precision] the taps count just as they landed ([weighPrecision]): so [recheck] weighs a word's
+     * readings against what the next word says about them.
+     */
+    private fun read(
+        taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,
+        adapt: Boolean, start: Boolean, prev2: String?, precision: Boolean,
     ): DecodeResult {
         val n = taps.size
         val ctx = context(prev, start, prev2)
@@ -148,6 +164,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         // The network may lift a word the pairs left below the first few: more of them are read.
         val keep = if (netLifts != null) maxOf(limit, NET_READINGS) else limit
         val table = Array(n) { i -> spatialRow(taps[i], mode, layout, shape) }
+        val sloppiness = if (precision && mode == Mode.FULL) weighPrecision(table, taps) else 0f
 
         val literal = buildString { for (row in table) append('a' + argmax(row)) }
         val literalSpatial = (0 until n).sumOf { i -> table[i][literal[i] - 'a'].toDouble() }.toFloat()
@@ -281,22 +298,28 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         val unfinished = boostedComp.firstOrNull()?.score ?: MISS
         val fixes = if (n < MIN_CORRECTION_TAPS || taps.any { it.exact >= 0 }) emptyList() else {
             val gate = maxOf(top.firstOrNull()?.score ?: MISS, unfinished) - CORRECTION_WINDOW
-            val typos = corrections(table, n, userPrev, gate, boosted.mapTo(HashSet()) { it.key }, ctx, minOf(limit, MAX_CORRECTIONS))
+            val typos = corrections(table, n, userPrev, gate, ctx, minOf(limit, MAX_CORRECTIONS))
             val pairs = if (splits) twoWords(table, n, gate, ctx, taps.takeIf { mode == Mode.FULL }) else emptyList()
-            withNet(typos + pairs).sortedByDescending { it.score }
+            val said = if (mode == Mode.FULL && !literalIsWord) bySound(literal, literalSpatial, ctx, gate + CORRECTION_WINDOW - SOUND_WINDOW) else emptyList()
+            // A word that is a typo away and sounds right too is scored by the better of the two, and is as sure as a typo.
+            val both = typos.map { t -> said.firstOrNull { it.key == t.key && it.score > t.score }?.let { t.plus(it.score - t.score) } ?: t }
+            withNet(both + pairs + said.filter { x -> typos.none { it.key == x.key } }).sortedByDescending { it.score }
         }
         // A correction becomes the default only when it clearly beats the best exact match.
         val first = top.maxByOrNull { it.score }
         val short = if (mode == Mode.FULL && !literalIsWord) 0f else SHORT_WORD_MARGIN * maxOf(0, SHORT_WORD_TAPS - n)
+        // One found by its sound alone leads only when it clearly fits better than the letters as typed, and than any typo.
+        val slip = fixes.firstOrNull { !it.sound }?.score ?: MISS
         val fix = fixes.firstOrNull { fix ->
-            !fix.tentative && fix.score - unfinished > CORRECTION_MARGIN + short &&
+            (!fix.sound || fix.score - (literalSpatial + Dictionary.UNKNOWN_LOG_FREQ) >= SOUND_CLEAR && fix.score - slip >= SOUND_MARGIN) &&
+            !fix.tentative && fix.score - unfinished > (if (' ' in fix.display) SPLIT_UNFINISHED else CORRECTION_MARGIN) + short &&
                 (first == null || fix.score - first.score > correctionMargin(first) + short + splitMargin(fix, first))
         }
-        if (fix != null) top = listOf(fix) + top.take(limit - 1)
+        if (fix != null) top = listOf(fix) + top.filter { it.key != fix.key }.take(limit - 1)
         top = corrected(top, userPrev)
         netLifts = null
         return DecodeResult(
-            top, boostedComp.take(limit), literal, literalIsWord, literalSpatial + literalLm, fixes,
+            top, boostedComp.take(limit), literal, literalIsWord, literalSpatial + literalLm, fixes, sloppiness,
         )
     }
 
@@ -313,7 +336,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         val nextIdx = dict.indexOf(next)
         // Only a real word is rechecked (a word autocorrect left as typed was kept for a reason), and not a pair the user writes.
         if (nextIdx < 0 || !isWord(committed) || user.bigramCount(committed, next) > 0) return null
-        val r = decode(taps, mode, layout, prev, start = start, prev2 = prev2)
+        val r = read(taps, mode, layout, prev, READINGS, true, true, start, prev2, precision = false)
         val mine = scoreOf(r, committed) ?: return null
         // The network reads the whole sentence with each reading in it ([netAfter]); null without one.
         val before = if (net != null && NET_AFTER > 0f) history(prev, prev2, start) else null
@@ -416,8 +439,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
 
     /** Words within [MAX_EDITS] edits of the taps (see [edited]) that score at least [gate], best first. */
     private fun corrections(
-        table: Array<FloatArray>, n: Int, userPrev: String?, gate: Float, skip: Set<String>,
-        ctx: NextContext, limit: Int,
+        table: Array<FloatArray>, n: Int, userPrev: String?, gate: Float, ctx: NextContext, limit: Int,
     ): List<Candidate> {
         val maxEdits = if (n >= TWO_EDIT_TAPS) 2 else 1
         val scratch = EditScratch(n, maxEdits, n >= SUBSTITUTION_TAPS)
@@ -430,7 +452,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             if (-minCost < floor) return false
             if (table[0][dict.letters[dict.offset(idx)].toInt()] - minCost < floor) return true
             val s = edited(dict.letters, dict.offset(idx), len, table, n, floor, scratch)
-            if (s == MISS || dict.isMisspelling(idx) || dict.key(idx) in skip) return true
+            if (s == MISS || dict.isMisspelling(idx)) return true
             if (anyBlocked && user.isBlocked(dict.display(idx))) return true
             found.offer(idx, s + lm)
             return true
@@ -467,7 +489,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         for (c in out) inOut += c.key
         val floor = Floor(limit, out)
         for ((key, count) in user.unigrams) {
-            if (key.length < n - maxEdits || key.length > n + maxEdits || key in skip || key in inOut) continue
+            if (key.length < n - maxEdits || key.length > n + maxEdits || key in inOut) continue
             val w = userWord(key)
             val di = w.index
             val freq = baseFreq(key, di)
@@ -484,6 +506,42 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         }
         out.sortByDescending { it.score }
         return out.take(limit)
+    }
+
+    /**
+     * Words that sound like [typed] was spelled ("nolej" → knowledge, "fonetic" → phonetic), scoring at least [gate]:
+     * [spatial] is what the taps cost read as [typed], and the further a word sounds from it, the less likely it was meant.
+     */
+    private fun bySound(typed: String, spatial: Float, ctx: NextContext, gate: Float): List<Candidate> {
+        val index = sounds ?: return emptyList()
+        if (typed.length < SOUND_TAPS) return emptyList()
+        val said = index.Typed(typed)
+        val anyBlocked = user.anyBlocked
+        val found = TopK(SOUND_WORDS)
+        val base = spatial - SOUND_RARE
+        fun tryEntry(idx: Int) {
+            val lm = dict.logFreq[idx] + bonus(ctx, idx)
+            val room = base + lm - maxOf(found.floor(), gate)
+            if (room <= 0f) return
+            val d = said.distance(idx, minOf(SOUND_MOST, room / SOUND_COST))
+            if (d == SoundIndex.FAR || dict.isMisspelling(idx) || anyBlocked && user.isBlocked(dict.display(idx))) return
+            found.offer(idx, base + lm - SOUND_COST * d)
+        }
+        for (len in maxOf(1, typed.length - SOUND_SHORTER)..minOf(dict.maxLength, typed.length + SOUND_LONGER)) {
+            for (idx in dict.ofLengthByFrequency(len)) {
+                // The bound is the word's frequency, as in [corrections].
+                if (base + dict.logFreq[idx] <= maxOf(found.floor(), gate)) break
+                if (!(marks[idx] && ctx.isFollower(idx))) tryEntry(idx)
+            }
+            for (idx in ctx.followers) if (dict.length(idx) == len) tryEntry(idx)
+        }
+        return found.toCandidates(dict).map { c ->
+            val count = user.count(c.key)
+            val di = dict.indexOf(c.key)
+            val freq = baseFreq(c.key, di)
+            val lift = if (count == 0) 0f else userLift(c.key, count, freq) + freq - dict.logFreq[di]
+            Candidate(c.key, c.display, c.score + lift, c.emoji, edited = true, sound = true)
+        }
     }
 
     /**
@@ -627,14 +685,13 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             cur.fill(MISS, lo * stride, (hi + 1) * stride)
             val c = codes[offset + j].toInt()
             if (prevAlive) {
-                val omit = if (codes[offset + j - 1].toInt() == c) DOUBLE_OMISSION_COST else OMISSION_COST
                 for (i in maxOf(0, j - maxEdits)..minOf(n, j + maxEdits)) for (e in 0..maxEdits) {
                     val v = prev[i * stride + e]
                     if (v == MISS) continue
                     val at = i * stride + e
                     if (i < n) {
                         // Letters after the last tap aren't missing, just not typed yet (completions).
-                        if (e < maxEdits) cur[at + 1] = maxOf(cur[at + 1], v - omit)
+                        if (e < maxEdits) cur[at + 1] = maxOf(cur[at + 1], v - OMISSION_COST)
                         cur[at + stride] = maxOf(cur[at + stride], v + table[i][c])
                         if (e < maxEdits && x.substitute) cur[at + stride + 1] = maxOf(cur[at + stride + 1], v - SUBSTITUTION_COST)
                     }
@@ -814,6 +871,20 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         return s
     }
 
+    /**
+     * Weighs [table] by how precisely the word was tapped (full mode): when every tap landed near the middle of a key, a
+     * letter next to it is a less likely reading than one slip ("quesiton" is question, not winston). Returns how far off
+     * the taps were ([DecodeResult.sloppiness]).
+     */
+    private fun weighPrecision(table: Array<FloatArray>, taps: List<Tap>): Float {
+        var off = 0f
+        var seen = 0
+        for (i in table.indices) if (taps[i].exact < 0) { off -= table[i].max(); seen++ }
+        val spread = maxOf(PRECISION_LEAST, (PRECISION_TAPS + off) / (PRECISION_TAPS + seen))
+        if (spread < 1f) for (i in table.indices) if (taps[i].exact < 0) for (c in 0 until 26) table[i][c] /= spread
+        return if (seen == 0) 0f else off / seen
+    }
+
     /** The letter (0..25) [row] scores highest. */
     private fun argmax(row: FloatArray): Int {
         var best = 0
@@ -960,7 +1031,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     companion object {
         /** The score [r] gives the word with this [key] (a candidate's, or the literal's), or null if it has none. */
         fun scoreOf(r: DecodeResult, key: String): Float? =
-            (r.words + r.completions + r.corrections).firstOrNull { it.key == key }?.score ?: r.literalScore.takeIf { key == r.literal }
+            (r.words + r.completions + r.corrections).filter { it.key == key }.maxOfOrNull { it.score } ?: r.literalScore.takeIf { key == r.literal }
 
         private const val MISS = Float.NEGATIVE_INFINITY
 
@@ -1005,16 +1076,15 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         private const val USER_COMPLETION_PENALTY = -0.8f
         private const val USER_COMPLETION_PER_LETTER = 0.1f
 
-        /** Typo costs (log scale), in the proportions of AOSP LatinIME's; a left-out letter cheaper (TypingBenchmarkTest). */
+        /** Typo costs (log scale), measured on words of everyday sentences with one slip each (TypingBenchmarkTest, SlipTest). */
         private const val SUBSTITUTION_COST = 3.3f
-        private const val OMISSION_COST = 3.0f
-        private const val DOUBLE_OMISSION_COST = 3.0f
-        private const val TRANSPOSITION_COST = 4.8f
-        private const val INSERTION_COST = 6.2f
+        private const val OMISSION_COST = 1.5f
+        private const val TRANSPOSITION_COST = 3.0f
+        private const val INSERTION_COST = 4.5f
         /** A tap with no letter that lands on the letter just typed ("helllo"). */
         private const val REPEAT_INSERTION_COST = 4.0f
-        private const val MIN_EDIT_COST = 3.0f
-        private const val MIN_INDEL_COST = 3.0f
+        private const val MIN_EDIT_COST = 1.5f
+        private const val MIN_INDEL_COST = 1.5f
         /** Words this short aren't corrected. */
         private const val MIN_CORRECTION_TAPS = 3
         private const val SUBSTITUTION_TAPS = 6
@@ -1022,17 +1092,41 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         /** Corrections are offered when they score at most this far below the best exact match. */
         private const val CORRECTION_WINDOW = 1.5f
         /** How much a correction must beat the best exact match (a dictionary / the user's word) to lead. */
-        internal const val CORRECTION_MARGIN = 2.5f
+        internal const val CORRECTION_MARGIN = 2.0f
         private const val LEARNED_WORD_MARGIN = 5f
         /** How much a new word typed only once must beat the best other word to be the default. */
         private const val TENTATIVE_MARGIN = 6f
         /** Corrections kept for the bar (it shows about three at a time). */
         private const val MAX_CORRECTIONS = 4
+        /**
+         * How precisely a word was tapped ([weighPrecision]): as if this many taps with the usual spread came before it, and
+         * its spread is never taken for less than this share of the usual one (squared).
+         */
+        private const val PRECISION_TAPS = 4f
+        private const val PRECISION_LEAST = 0.25f
+        /**
+         * Words found by their sound ([bySound]), for this many taps or more: what a unit of distance costs, and spelling by
+         * sound at all; how far a word may sound from the taps, and how far below the best other reading it may score.
+         */
+        private const val SOUND_TAPS = 5
+        private const val SOUND_COST = 3f
+        private const val SOUND_RARE = 1f
+        private const val SOUND_MOST = 4.5f
+        private const val SOUND_WINDOW = 5f
+        /** One leads only if it beats an unknown word spelled just as typed by this, and every plain typo by this. */
+        private const val SOUND_CLEAR = 1f
+        private const val SOUND_MARGIN = 0.5f
+        /** How many of them are kept, and how many letters shorter or longer than typed they may be. */
+        private const val SOUND_WORDS = 4
+        private const val SOUND_SHORTER = 3
+        private const val SOUND_LONGER = 5
         /** Two words for one run of taps ([twoWords]). */
         private const val SPLIT_COST = 2.0f
         private const val MIN_SPLIT_PART = 1
         private const val MAX_SPLITS = 2
-        private const val SPLIT_MARGIN = 2.5f
+        private const val SPLIT_MARGIN = 3.0f
+        /** How much two words must beat the best longer word by ([CORRECTION_MARGIN] for a typo). */
+        private const val SPLIT_UNFINISHED = 2.5f
         /** A letter tapped for the space: only a tap this low in the bottom row (key units), at this extra cost. */
         private const val SPACE_SLIP_LOW = 2.55f
         private const val SPACE_SLIP_COST = 2.0f
@@ -1042,7 +1136,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             "hasn", "haven", "hadn", "weren", "ain", "mustn", "needn", "shan",
         )
         /** Extra margin per tap under [SHORT_WORD_TAPS]: a short word's taps fit many words. */
-        private const val SHORT_WORD_MARGIN = 1.5f
+        private const val SHORT_WORD_MARGIN = 0.75f
         private const val SHORT_WORD_TAPS = 5
 
         /** [recheck] in mini mode: how likely the next word must be after a reading (log, against its usual share), and see there. */
@@ -1050,6 +1144,8 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         internal const val ALREADY_AHEAD = 0.5f
         /** [recheckTwo]: the readings of each word tried, and how far below the first word's its others may be (log). */
         private const val TWO_READINGS = 4
+        /** [recheck] looks at this many readings of the word, as [decode] gives by default. */
+        private const val READINGS = 8
         private const val TWO_WITHIN = 3f
 
         /**

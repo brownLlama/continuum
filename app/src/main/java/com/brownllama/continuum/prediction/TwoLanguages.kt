@@ -119,7 +119,7 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
         } ?: words
         return DecodeResult(
             top.take(limit), merged(x.completions + y.completions).take(limit), x.literal, x.literalIsWord || y.literalIsWord,
-            maxOf(x.literalScore, y.literalScore), merged(x.corrections + y.corrections).take(limit),
+            maxOf(x.literalScore, y.literalScore), merged(x.corrections + y.corrections).take(limit), x.sloppiness,
         )
     }
 
@@ -135,9 +135,9 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
     private fun DecodeResult.inLanguage(d: Decoder, weight: Float): DecodeResult {
         val l = d.dict.language
         fun of(list: List<Candidate>) = list.map {
-            Candidate(it.key, l.plain(it.display), it.score + weight, it.emoji, it.tentative, it.edited, l)
+            Candidate(it.key, l.plain(it.display), it.score + weight, it.emoji, it.tentative, it.edited, l, it.sound)
         }
-        return DecodeResult(of(words), of(completions), literal, literalIsWord, literalScore + weight, of(corrections))
+        return DecodeResult(of(words), of(completions), literal, literalIsWord, literalScore + weight, of(corrections), sloppiness)
     }
 
     /** [list] best first after [lead], a word written the same in both languages once, as likely as in both together. */
