@@ -35,6 +35,7 @@ import com.brownllama.continuum.keyboard.EmojiHistory
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
+import com.brownllama.continuum.keyboard.endSeason
 import com.brownllama.continuum.prediction.ConversationMemory
 import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Dictionary
@@ -459,6 +460,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         val numeric = isNumeric(info)
 
         predict = !(password || numeric)
+        // The keyboard stayed open and is now on a password: what showed of the season goes.
+        if (!predict) view?.endSeason()
         capsAllowed = predict && !address
         exactField = predict && cls == InputType.TYPE_CLASS_TEXT &&
             (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0

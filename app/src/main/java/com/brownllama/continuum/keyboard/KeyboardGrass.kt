@@ -28,8 +28,8 @@ internal fun KeyboardView.drawGrass(c: Canvas) {
     val wind = able && !windRests
     grass.windAt = if (wind) now else -1L
     grass.draw(c, width, grassBottom - h, h, theme.isLight, theme.background)
-    meadow.draw(c, fill, spritePx, grassBottom, grass.petals, grass.centres, grass.stemColor, grass.leafColor, if (wind) grass else null)
-    if (wind) scheduleWind(Wind.nextIn(now))
+    meadow.draw(c, fill, spritePx, grassBottom, grass.petals, grass.centres, grass.stemColor, grass.leafColor, if (wind) grass else null, now, grass::drift)
+    if (able && meadow.growing(now)) scheduleWind(Scenery.FRAME_MS) else if (wind) scheduleWind(Wind.nextIn(now))
 }
 
 /** Sizes what stands on the grass (the tree, the meadow's flowers) to it. */
@@ -42,6 +42,7 @@ internal fun KeyboardView.fitGround(h: Int = grassHeight) {
 internal fun KeyboardView.wakeWind() {
     lastTouchAt = SystemClock.uptimeMillis()
     if (windRests) grassLayer.invalidate()
+    wakeSeason()
 }
 
 /** Redraws the grass layer after [delay] ms. */

@@ -115,6 +115,7 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
         else -> hitKey(keys, x, y)?.let { Pointer(this, id, x, y, Area.KEY, it) }
     } ?: return
     pointers[id] = p
+    seasonTouched(p)
     // A finger landing on a list that is still gliding stops it right there, as in any Android list.
     val gliding = when {
         p.area == Area.GRID && !gridScroller.isFinished -> gridScroller
@@ -329,6 +330,7 @@ internal fun KeyboardView.release(p: Pointer) {
             val dy = p.y - p.downY
             // Swipes start on the keyboard, not on the GIF search header above it.
             if (!p.longPressed && !panel.big && p.downY >= 0f && isSwipe(p)) {
+                seasonSwiped(p, dx)
                 gesture(dx, dy, fromBar = p.downY < barH)
             } else {
                 tap(p)

@@ -26,6 +26,30 @@ internal class Tree(private val unit: Float) {
     var rows = 0
         private set
 
+    /** What the season has done to it, and how far that has come (0..10); see [Scenery]. */
+    enum class Dress { NONE, SNOW, BLOSSOM, AUTUMN }
+    var dress = Dress.NONE
+        private set
+    private var dressed = 0
+
+    /** Puts [dress] on it, [amount] (0..1) of the way; whether that changed anything. */
+    fun wear(dress: Dress, amount: Float): Boolean {
+        val step = (amount * 10).roundToInt().coerceIn(0, 10)
+        if (dress == this.dress && step == dressed) return false
+        this.dress = dress
+        dressed = step
+        image = null
+        return true
+    }
+
+    /** The [k]th of some places inside the crown (column, row), always the same; null if that one isn't. */
+    fun crownSpot(k: Int): Pair<Int, Int>? {
+        if (!present) return null
+        val x = (noise(k, 51) * cols).toInt()
+        val y = (noise(k, 52) * rows * 0.66f).toInt()
+        return if (grid[y * cols + x] in DARK..HIGHLIGHT) x to y else null
+    }
+
     /** The cursor mode is on: the tree is solid and glowing. */
     var active = false
     private var nudgeAt = -NUDGE_MS
@@ -115,6 +139,7 @@ internal class Tree(private val unit: Float) {
         val bmp = createBitmap(max(1, (cols * unit).roundToInt()), max(1, (rows * unit).roundToInt()))
         val canvas = Canvas(bmp)
         val solid = Paint()
+        val grid = if (dress == Dress.NONE) grid else dressedGrid()
         for (r in 0 until rows) {
             var col = 0
             while (col < cols) {
@@ -131,6 +156,7 @@ internal class Tree(private val unit: Float) {
                         TRUNK -> p.trunk
                         TRUNK_DARK -> p.trunkDark
                         TRUNK_LIGHT -> p.trunkLight
+                        in DRESS until DRESS + DRESS_COLORS.size -> DRESS_COLORS[slot - DRESS]
                         else -> p.apple
                     }
                     canvas.drawRect(col * unit, r * unit, end * unit, (r + 1) * unit, solid)
@@ -141,6 +167,58 @@ internal class Tree(private val unit: Float) {
         image = bmp
         builtKey = key
         return bmp
+    }
+
+    /** The tree's pixels with its [dress] on: snow lying on it, in blossom, or its leaves turning and falling. */
+    private fun dressedGrid(): IntArray {
+        val out = grid.copyOf()
+        val part = dressed / 10f
+        // The slot in [x], [y] of the plain tree.
+        fun plain(x: Int, y: Int) = if (x in 0 until cols && y in 0 until rows) grid[y * cols + x] else NONE
+        // Whether [slot] is foliage or an apple in it.
+        fun leafy(slot: Int) = slot in DARK..HIGHLIGHT || slot == APPLE
+        val bare = if (dress == Dress.AUTUMN) build(rows, cols, crowned = false) else IntArray(0)
+        for (y in 0 until rows) for (x in 0 until cols) {
+            val i = y * cols + x
+            val slot = grid[i]
+            if (!leafy(slot)) continue
+            // Leaves turn, open and fall in little clusters.
+            val cluster = x / 2 * 97 + y / 2
+            when (dress) {
+                Dress.NONE -> {}
+                Dress.SNOW -> {
+                    // How many pixels of leaves are above this one, up to where the sky begins.
+                    var depth = 0
+                    while (depth < SNOW_DEEP && leafy(plain(x, y - 1 - depth))) depth++
+                    val deep = 1 + (part * 2.5f).toInt() - (if (noise(x, 53) < 0.4f) 1 else 0)
+                    if (depth < deep) out[i] = if (depth == 0) WHITE else WHITE_SHADE
+                    // And here and there on the clusters below.
+                    else if (slot == HIGHLIGHT && noise(cluster, 54) < part * 0.7f) out[i] = WHITE_SHADE
+                }
+                Dress.BLOSSOM -> if (noise(cluster, 55) < 0.25f + 0.65f * part) {
+                    out[i] = when (slot) { DARK -> PINK_DARK; MID, APPLE -> PINK; else -> PINK_LIGHT }
+                }
+                Dress.AUTUMN -> {
+                    val turned = noise(cluster, 56) < part / 0.45f
+                    val red = noise(cluster, 57) < (part - 0.25f) / 0.6f
+                    val fallen = noise(cluster, 58) < (part - 0.4f) * 1.25f
+                    out[i] = when {
+                        fallen -> bare[i]
+                        slot == APPLE || !turned -> slot
+                        red -> if (slot == DARK) RED_DARK else if (slot == HIGHLIGHT) ORANGE else RED
+                        else -> if (slot == DARK) ORANGE else if (slot == MID) GOLD else GOLD_LIGHT
+                    }
+                }
+            }
+        }
+        // Where leaves have fallen, the outline round them has gone too.
+        if (dress == Dress.AUTUMN) for (y in 0 until rows) for (x in 0 until cols) {
+            if (grid[y * cols + x] != OUTLINE) continue
+            // Whether anything but outline is left at [nx], [ny].
+            fun left(nx: Int, ny: Int) = nx in 0 until cols && ny in 0 until rows && out[ny * cols + nx].let { it != NONE && it != OUTLINE }
+            if (!left(x - 1, y) && !left(x + 1, y) && !left(x, y - 1) && !left(x, y + 1)) out[y * cols + x] = NONE
+        }
+        return out
     }
 
     companion object {
@@ -162,6 +240,24 @@ internal class Tree(private val unit: Float) {
         const val TRUNK_DARK = 7
         const val APPLE = 8
         const val TRUNK_LIGHT = 9
+        /** The first slot of the seasons' colours ([DRESS_COLORS]), and each of them. */
+        private const val DRESS = 20
+        private const val WHITE = DRESS
+        private const val WHITE_SHADE = DRESS + 1
+        private const val PINK = DRESS + 2
+        private const val PINK_LIGHT = DRESS + 3
+        private const val PINK_DARK = DRESS + 4
+        private const val GOLD = DRESS + 5
+        private const val GOLD_LIGHT = DRESS + 6
+        private const val ORANGE = DRESS + 7
+        private const val RED = DRESS + 8
+        private const val RED_DARK = DRESS + 9
+        private val DRESS_COLORS = intArrayOf(
+            0xFFF4F8FF.toInt(), 0xFFCBDAEE.toInt(), 0xFFF29BBB.toInt(), 0xFFFBD3E1.toInt(), 0xFFC96A92.toInt(),
+            0xFFD99A2B.toInt(), 0xFFF0C04A.toInt(), 0xFFC76A24.toInt(), 0xFFBE3F2B.toInt(), 0xFF842A22.toInt(),
+        )
+        /** How far down from the top of the crown snow can lie. */
+        private const val SNOW_DEEP = 4
 
         /** The picture's width for a tree [rows] tall. */
         fun crownWidth(rows: Int): Int = (rows * 0.78f).roundToInt().let { if (it % 2 == 0) it + 1 else it }.coerceAtLeast(9)
@@ -172,8 +268,8 @@ internal class Tree(private val unit: Float) {
         /** A repeatable "random" number in 0..1 for [i] and [salt]. */
         private fun noise(i: Int, salt: Int) = GrassField.noise(i, salt)
 
-        /** The tree as a grid of colour slots, [rows] × [cols], the same every time. */
-        internal fun build(rows: Int, cols: Int): IntArray {
+        /** The tree as a grid of colour slots, [rows] × [cols], the same every time; without its leaves if not [crowned]. */
+        internal fun build(rows: Int, cols: Int, crowned: Boolean = true): IntArray {
             val g = IntArray(rows * cols)
             val crown = crownRows(rows)
             val mid = cols / 2
@@ -204,6 +300,14 @@ internal class Tree(private val unit: Float) {
             for (side in intArrayOf(-1, 1)) {
                 val len = max(2, cols / 4)
                 for (i in 0..len) put(mid + side * i, top - i * 2 / 3, if (i % 2 == 0) TRUNK else TRUNK_DARK)
+            }
+            if (!crowned) {
+                // Its bare branches, up into where the crown was.
+                for (k in 0 until 5) {
+                    val reach = (crown * (0.55f + 0.3f * noise(k, 61))).roundToInt()
+                    for (i in 0..reach) put(mid + ((k - 2) * i * 0.42f).roundToInt(), top - i, if (i < reach / 2) TRUNK else TRUNK_DARK)
+                }
+                return g
             }
 
             // ---- crown: a big middle lobe and smaller ones around it, overlapping into one bumpy cloud.

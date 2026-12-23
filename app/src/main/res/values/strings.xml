@@ -299,6 +299,8 @@
     <string name="guide_appearance">Theme: Chameleon (the default) gives each app\'s keyboard that app\'s own colour, with no two apps alike; or pick a fixed theme. Layout: QWERTZ or QWERTY.</string>
     <string name="guide_size_title">Size &amp; position</string>
     <string name="guide_size">Height sliders for the mini keyboard, the full keyboard and the suggestion bar, and the space under the keys. The keys always sit above Android\'s navigation bar or gesture handle.</string>
+    <string name="guide_seasons_title">Seasons &amp; festivals</string>
+    <string name="guide_seasons">Now and then, not every time, the keyboard opens with something of the season: snow in winter, blossom in spring, a bee or a shower in summer, falling leaves in autumn. On special days it can be something of that day: every day of Dashain and Tihar has its own, and so do Christmas, New Year, Halloween and Easter. A letter shakes off its snow when you tap it, and a swipe sends seeds or leaves flying. Everything has its own switch in Settings → Seasons &amp; festivals, where you also choose how often, and Try one now shows any of them at once. Nothing shows in battery saver or password fields, and it all stands still 20 seconds after your last touch. The days of Dashain and Tihar are worked out from the moon up to 2050; the official calendar may put one a day earlier or later.</string>
     <string name="guide_backup_title">Backups</string>
     <string name="guide_backup">On the main settings page. Save a backup puts your learned words (both languages), text shortcuts, how you tap, emoji used, typing statistics and settings in one file, locked with a password you choose; Restore a backup puts them back, here or on a new phone, in place of what was learned there. The clipboard is never in it. A month after the last one, the settings page reminds you to save a new one.</string>
     <string name="guide_reset_title">Reset to defaults</string>
@@ -380,6 +382,128 @@
     <string-array name="language_values" translatable="false">
         <item>en</item>
         <item>de</item>
+    </string-array>
+    <!-- Seasons & festivals: the page, then a title and a summary for every Effect. -->
+    <string name="screen_seasons">Seasons &amp; festivals</string>
+    <string name="summary_seasons_on">%1$s · %2$s</string>
+    <plurals name="summary_season_effects">
+        <item quantity="one">%d effect</item>
+        <item quantity="other">%d effects</item>
+    </plurals>
+    <string name="pref_seasons">Seasons &amp; festivals</string>
+    <string name="pref_seasons_summary">Now and then the keyboard opens with something of the season or the day: snow, blossom, falling leaves, the kites of Dashain, the lamps of Tihar. Most times it is just as ever.</string>
+    <string name="pref_season_frequency">How often</string>
+    <string name="pref_season">Season</string>
+    <string name="pref_season_south">Southern hemisphere</string>
+    <string name="pref_season_south_summary">Winter in July</string>
+    <string name="pref_season_try">Try one now</string>
+    <string name="pref_season_try_summary">Pick any of them and see it, whatever the date</string>
+    <string name="season_try_field">Type here to see it</string>
+    <string name="season_try_done">Done</string>
+    <string name="cat_season_winter">Winter</string>
+    <string name="cat_season_spring">Spring</string>
+    <string name="cat_season_summer">Summer</string>
+    <string name="cat_season_autumn">Autumn</string>
+    <string name="cat_season_dashain">Dashain</string>
+    <string name="cat_season_tihar">Tihar</string>
+    <string name="cat_season_days">Other special days</string>
+    <string name="season_snowfall">Falling snow</string>
+    <string name="season_snowfall_summary">Drifts down behind the letters, on the wind</string>
+    <string name="season_snow_settles">Snow that settles</string>
+    <string name="season_snow_settles_summary">On the grass, the tree, the pine and the mushroom, deeper the longer it snows</string>
+    <string name="season_snow_keys">Snow on the letters</string>
+    <string name="season_snow_keys_summary">A tap shakes it off</string>
+    <string name="season_footprints">Footprints and tyre tracks</string>
+    <string name="season_footprints_summary">The animals leave them in the settled snow; they fill up again</string>
+    <string name="season_winter_friends">Animals in winter</string>
+    <string name="season_winter_friends_summary">Schibu wears a scarf, and Alex catches a snowflake on the nose</string>
+    <string name="season_northern_lights">Northern lights</string>
+    <string name="season_northern_lights_summary">Over the cursor mode\'s night</string>
+    <string name="season_blossom">Tree in blossom</string>
+    <string name="season_blossom_summary">Petals drift off it; fullest in the middle of spring</string>
+    <string name="season_sprouts">Flowers as you type</string>
+    <string name="season_sprouts_summary">One comes up every few letters</string>
+    <string name="season_butterfly">Butterfly</string>
+    <string name="season_butterfly_summary">Now and then it rests on the suggestion bar</string>
+    <string name="season_lamb">Lamb</string>
+    <string name="season_lamb_summary">Follows Nibu or Scheepu</string>
+    <string name="season_dandelions">Dandelion seeds</string>
+    <string name="season_dandelions_summary">A swipe sends them flying</string>
+    <string name="season_bee">Bee</string>
+    <string name="season_bee_summary">Goes from flower to flower</string>
+    <string name="season_shower">Summer shower</string>
+    <string name="season_shower_summary">Short and rare, with a rainbow after it</string>
+    <string name="season_sunglasses">Schimba\'s summer</string>
+    <string name="season_sunglasses_summary">Sunglasses, and a nap in the shade of the tree</string>
+    <string name="season_autumn_tree">Autumn tree</string>
+    <string name="season_autumn_tree_summary">Turns gold, then red, and thins out over the weeks as its leaves fall</string>
+    <string name="season_gusts">Gusts of leaves</string>
+    <string name="season_gusts_summary">A swipe whirls them up</string>
+    <string name="season_leaf_pile">Pile of leaves</string>
+    <string name="season_leaf_pile_summary">Leaves gather in the grass, and an animal jumps into the pile</string>
+    <string name="season_mushrooms">More mushrooms</string>
+    <string name="season_mushrooms_summary">They come up in the grass</string>
+    <string name="season_jamara">Ghatasthapana: jamara</string>
+    <string name="season_jamara_summary">The barley is sown, and grows a little every day until Vijaya Dashami</string>
+    <string name="season_fulpati">Fulpati</string>
+    <string name="season_fulpati_summary">A garland under the bar, and flowers falling</string>
+    <string name="season_ashtami">Maha Ashtami</string>
+    <string name="season_ashtami_summary">Temple bells under the bar, which ring as you type</string>
+    <string name="season_navami">Maha Navami</string>
+    <string name="season_navami_summary">The animals\' cars are blessed: a garland and tika on every bonnet</string>
+    <string name="season_dashami">Vijaya Dashami</string>
+    <string name="season_dashami_summary">The animals wear red tika and jamara, until the full moon</string>
+    <string name="season_kojagrat">Kojagrat Purnima</string>
+    <string name="season_kojagrat_summary">The full moon rises behind the letters</string>
+    <string name="season_kites">Kites</string>
+    <string name="season_kites_summary">All through Dashain</string>
+    <string name="season_swing">Bamboo swing</string>
+    <string name="season_swing_summary">All through Dashain: a ping in the grass, with a lamb on it</string>
+    <string name="season_kaag">Kaag Tihar</string>
+    <string name="season_kaag_summary">A crow comes for the rice put out for it</string>
+    <string name="season_kukur">Kukur Tihar</string>
+    <string name="season_kukur_summary">Alex comes in a marigold garland and tika</string>
+    <string name="season_laxmi">Laxmi Puja</string>
+    <string name="season_laxmi_summary">Strings of lights, more lamps and a few fireworks</string>
+    <string name="season_gai">Gai and Goru Tihar</string>
+    <string name="season_gai_summary">A cow comes by in a garland and tika</string>
+    <string name="season_bhai_tika">Bhai Tika</string>
+    <string name="season_bhai_tika_summary">The animals wear the tika of seven colours and purple makhamali garlands</string>
+    <string name="season_diyas">Diyas and garlands</string>
+    <string name="season_diyas_summary">Oil lamps in the grass and marigolds under the bar, on all five days</string>
+    <string name="season_christmas">Christmas</string>
+    <string name="season_christmas_summary">Lights and a star on the pine and the tree (20 to 27 December)</string>
+    <string name="season_new_year">New Year</string>
+    <string name="season_new_year_summary">Fireworks (31 December and 1 January)</string>
+    <string name="season_halloween">Halloween</string>
+    <string name="season_halloween_summary">Pumpkins and bats (29 to 31 October)</string>
+    <string name="season_easter">Easter</string>
+    <string name="season_easter_summary">Eggs hidden in the grass (Good Friday to Easter Monday)</string>
+    <!-- Values are SeasonFrequency.key. -->
+    <string-array name="season_frequency_names">
+        <item>Often (about every second time the keyboard opens)</item>
+        <item>Now and then (about one time in four)</item>
+        <item>Rarely (about one time in ten)</item>
+    </string-array>
+    <string-array name="season_frequency_values" translatable="false">
+        <item>often</item>
+        <item>sometimes</item>
+        <item>rarely</item>
+    </string-array>
+    <!-- Values are "auto" and Season.key. -->
+    <string-array name="season_names">
+        <item>Automatic (by the date)</item>
+        <item>Winter</item>
+        <item>Spring</item>
+        <item>Summer</item>
+        <item>Autumn</item>
+    </string-array>
+    <string-array name="season_values" translatable="false">
+        <item>auto</item>
+        <item>winter</item>
+        <item>spring</item>
+        <item>summer</item>
+        <item>autumn</item>
     </string-array>
     <!-- Visiting animals: names in the order of Species.ALL, values are Species.key. -->
     <string-array name="animal_names">

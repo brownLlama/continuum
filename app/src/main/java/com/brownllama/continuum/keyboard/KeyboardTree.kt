@@ -35,6 +35,7 @@ internal fun KeyboardView.drawCursorMode(c: Canvas) {
     // One veil over everything, down to the bottom of the screen, so there is no line where the grass starts.
     fill.color = ColorUtils.setAlphaComponent(NIGHT, CURSOR_VEIL_ALPHA)
     c.drawRect(0f, 0f, width.toFloat(), grassBottom, fill)
+    if (scenery.has(Effect.NORTHERN_LIGHTS)) drawNorthernLights(c, width.toFloat(), grassBottom, now, 0.8f, wide = 2)
     // Stars over the keys, in fixed places, a few twinkling.
     val u = spritePx
     for (k in 0 until STARS) {

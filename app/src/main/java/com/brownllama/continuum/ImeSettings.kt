@@ -1,11 +1,17 @@
 // Applying the settings to the keyboard service.
 package com.brownllama.continuum
 
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.brownllama.continuum.keyboard.AnimalActs
 import com.brownllama.continuum.keyboard.AnimalFrequency
 import com.brownllama.continuum.keyboard.Cars
+import com.brownllama.continuum.keyboard.Effect
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.keyboard.KeyboardView
+import com.brownllama.continuum.keyboard.Season
+import com.brownllama.continuum.keyboard.SeasonFrequency
+import com.brownllama.continuum.keyboard.SeasonSettings
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.theme.KeyboardTheme
@@ -64,7 +70,19 @@ internal fun ContinuumIME.applyPrefs() {
     v.animals = if (!prefs.getBoolean(Prefs.ANIMALS, Prefs.ANIMALS_DEFAULT)) emptyList() else {
         Species.picked(prefs.getStringSet(Prefs.ANIMAL_KINDS, null))
     }
+    v.seasons = seasonSettings(prefs)
+    v.onSeasonTried = { prefs.edit { remove(Prefs.SEASON_TRY) } }
 }
+
+/** The seasons' page as it is set. */
+internal fun seasonSettings(prefs: SharedPreferences) = SeasonSettings(
+    on = prefs.getBoolean(Prefs.SEASONS, Prefs.SEASONS_DEFAULT),
+    season = Season.named(prefs.getString(Prefs.SEASON, null)),
+    south = prefs.getBoolean(Prefs.SEASON_SOUTH, false),
+    frequency = SeasonFrequency.named(prefs.getString(Prefs.SEASON_FREQUENCY, null)),
+    effects = Effect.entries.filter { prefs.getBoolean(it.pref, true) }.toSet(),
+    trying = Effect.named(prefs.getString(Prefs.SEASON_TRY, null)),
+)
 
 /** "Learn how you tap": off, taps are read against the key centres and nothing more is learned. */
 internal fun ContinuumIME.applyTouchPrefs() {

@@ -21,7 +21,12 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
     var present = false
     var left = 0f
     var top = 0f
+    /** Snow lies on it (see [Scenery]). */
+    var snow = false
     private var nudgeAt = -NUDGE_MS
+
+    /** Whether nothing of it is above ([row], [col]): where snow comes to lie, and on the pine's branches' ends. */
+    private fun open(row: Int, col: Int) = art[row][col] != '.' && (row == 0 || art[row - 1][col] == '.' || art[row][col] == 'l')
 
     val cols get() = art[0].length
     val rows get() = art.size
@@ -44,7 +49,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
             val lean = if (sway != 0f) floor(sway / u * (rows - r) / rows) * u else 0f
             for ((col, ch) in line.withIndex()) {
                 val color = colors[ch] ?: continue
-                fill.color = color
+                fill.color = if (snow && open(r, col)) SNOW else color
                 val x = left + col * u + lean
                 val y = top + r * u + hop
                 c.drawRect(x, y, x + u, y + u, fill)
@@ -59,6 +64,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
 
     companion object {
         const val NUDGE_MS = 450L
+        private const val SNOW = 0xFFF4F8FF.toInt()
 
         /** A young pine: the way to the left. */
         fun sapling() = Marker(

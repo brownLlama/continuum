@@ -67,6 +67,12 @@ internal object Wind {
         return if (local < 0 || local >= g.durationMs) 0f else g.force * sin(PI * local / g.durationMs).toFloat()
     }
 
+    /** [strength], with its direction: -1 (hard to the left) .. 1 (hard to the right). */
+    fun push(col: Int, columns: Int, now: Long): Float {
+        val s = strength(col, columns, now)
+        return if (s == 0f) 0f else s * (gust(Math.floorDiv(now, SLOT_MS))?.dir ?: 1)
+    }
+
     /** How far the grass pixel at [col], [row] leans at [now] (negative: left). */
     fun lean(col: Int, row: Int, columns: Int, rows: Int, now: Long): Int {
         if (rows < 3) return 0

@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +29,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import com.brownllama.continuum.keyboard.AnimalActs
+import com.brownllama.continuum.keyboard.Effect
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
@@ -239,6 +241,10 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                             }
                         }
                 }
+                "seasons_page" -> findPreference<Preference>("season_try_now")?.setOnPreferenceClickListener {
+                    pickSeasonEffect()
+                    true
+                }
                 "shortcuts" -> {
                     findPreference<Preference>("shortcut_add")?.setOnPreferenceClickListener {
                         editShortcut(null)
@@ -440,6 +446,39 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 .show()
         }
 
+        /** "Try one now": the list of every effect, by the titles of its switches. */
+        private fun pickSeasonEffect() {
+            val effects = Effect.entries.toList()
+            val names = effects.map { findPreference<Preference>(it.pref)?.title ?: it.key }
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.pref_season_try)
+                .setItems(names.toTypedArray()) { _, i -> trySeasonEffect(effects[i], names[i]) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        /** Opens the keyboard on a field of its own, with [effect] (called [name]) showing. */
+        private fun trySeasonEffect(effect: Effect, name: CharSequence) {
+            val prefs = preferenceManager.sharedPreferences ?: return
+            prefs.edit { putString(Prefs.SEASON_TRY, effect.key) }
+            val field = EditText(requireContext()).apply { setHint(R.string.season_try_field) }
+            val side = (24 * resources.displayMetrics.density).toInt()
+            val box = FrameLayout(requireContext()).apply {
+                setPadding(side, side / 3, side, 0)
+                addView(field)
+            }
+            val dialog = MaterialAlertDialogBuilder(requireContext())
+                .setTitle(name)
+                .setView(box)
+                .setPositiveButton(R.string.season_try_done, null)
+                // Closed before the keyboard ever opened: it is not left waiting for some other time.
+                .setOnDismissListener { prefs.edit { remove(Prefs.SEASON_TRY) } }
+                .create()
+            dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            dialog.show()
+            field.requestFocus()
+        }
+
         /** Rows without an icon don't reserve space for one, so their titles line up with the edge. */
         private fun alignTitles(group: PreferenceGroup) {
             val accent = MaterialColors.getColor(requireContext(), androidx.appcompat.R.attr.colorPrimary, 0)
@@ -473,6 +512,16 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                         resources.getQuantityString(R.plurals.summary_animals, animals, animals),
                         resources.getQuantityString(R.plurals.summary_acts, acts, acts),
                         label(R.array.animal_frequency_names, R.array.animal_frequency_values, prefs.getString(Prefs.ANIMAL_FREQUENCY, "always")),
+                    )
+                }
+            findPreference<Preference>("seasons_page")?.summary =
+                if (!prefs.getBoolean(Prefs.SEASONS, Prefs.SEASONS_DEFAULT)) getString(R.string.summary_animation_off)
+                else {
+                    val n = Effect.entries.count { prefs.getBoolean(it.pref, true) }
+                    getString(
+                        R.string.summary_seasons_on,
+                        label(R.array.season_names, R.array.season_values, prefs.getString(Prefs.SEASON, Prefs.SEASON_AUTO)),
+                        resources.getQuantityString(R.plurals.summary_season_effects, n, n),
                     )
                 }
             findPreference<Preference>("size")?.summary = getString(
@@ -581,6 +630,7 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 ROOT to R.xml.prefs_root,
                 "appearance" to R.xml.prefs_appearance,
                 "animation" to R.xml.prefs_animation,
+                "seasons_page" to R.xml.prefs_seasons,
                 "size" to R.xml.prefs_size,
                 "typing" to R.xml.prefs_typing,
                 "gestures" to R.xml.prefs_gestures,

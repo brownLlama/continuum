@@ -221,6 +221,16 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             scheduleAnimal()
         }
 
+    /** The seasons' settings; switched off (or an effect that shows now), it is gone at once. */
+    internal var seasons = SeasonSettings()
+        set(value) {
+            field = value
+            val show = scenery.show ?: return
+            if (!seasonTried && (!value.on || show.effects.any { it !in value.effects })) endSeason()
+        }
+    /** The effect tried out from the settings is showing: nothing is left to try. */
+    internal var onSeasonTried: () -> Unit = {}
+
     /** The keyboard opened ([ContinuumIME.onWindowShown], and the window turning visible). */
     fun keyboardShown() {
         // Each time, as Android does for its own buttons under the keyboard: what the window last said may be stale.
@@ -229,6 +239,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         timer.removeCallbacks(recheckBars)
         BARS_SETTLE_MS.forEach { timer.postDelayed(recheckBars, it) }
         meadow.regrow()
+        startSeason()
         wakeWind()
         // Opened again one-handed: a new forest beside it.
         if (dock != Dock.NONE) forest.reseed()
@@ -241,6 +252,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         timer.removeCallbacks(recheckBars)
         setCursorMode(false)
         endAnimal(cancel = true)
+        endSeason()
+        seasonRolled = false
     }
     /** The editor's action (EditorInfo.IME_ACTION_*), drawn on the enter key; NONE = plain enter arrow. */
     var enterAction = EditorInfo.IME_ACTION_NONE
@@ -659,6 +672,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         placeGrassLayer()
         placeInlineStrip()
+        placeSeasonLayers()
     }
 
     /** Redraws the keyboard, its grass layer included. */
@@ -667,6 +681,11 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         // Null while the view is being constructed (a setter may redraw before the layer exists).
         @Suppress("SENSELESS_COMPARISON")
         if (grassLayer != null) grassLayer.invalidate()
+        @Suppress("SENSELESS_COMPARISON")
+        if (scenery != null && scenery.show != null) {
+            seasonBack.invalidate()
+            seasonFront.invalidate()
+        }
     }
 
     /** Every touch is the keyboard's own: the grass layer only draws. */
@@ -908,6 +927,45 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** The wind has died down until the next touch ([Wind.REST_AFTER_MS]). */
     internal var windRests = false
 
+    // ---- the seasons (see KeyboardSeasons.kt) -----------------------------------------------
+
+    /** What shows of the season or a special day while the keyboard is open this time, if anything. */
+    internal val scenery = Scenery(spritePx)
+    /** Whether that has been decided since the keyboard opened, and whether it is an effect being tried out. */
+    internal var seasonRolled = false
+    internal var seasonTried = false
+    /** Letters tapped since the show began. */
+    internal var seasonTaps = 0
+    /** Today, and the dice; seams for tests. */
+    internal var seasonDate: () -> java.time.LocalDate = java.time.LocalDate::now
+    internal var seasonRandom: kotlin.random.Random = kotlin.random.Random.Default
+
+    /** The scenery as two layers of its own, behind the letters and in front of them, so that a snowflake redraws no key. */
+    internal inner class SeasonLayer(private val front: Boolean) : View(context) {
+        private val again = Runnable { invalidate() }
+
+        init {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = GONE
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            timer.removeCallbacks(again)
+            canvas.translate(0f, overlayH + gifHeaderH)
+            val next = if (front) drawSeasonFront(canvas) else drawSeasonBack(canvas)
+            if (next >= 0) timer.postDelayed(again, next)
+        }
+
+        /** Shows or hides it; hidden, it asks for no more frames. */
+        fun show(on: Boolean) {
+            visibility = if (on) VISIBLE else GONE
+            if (!on) timer.removeCallbacks(again)
+        }
+    }
+
+    internal val seasonBack = SeasonLayer(front = false).also { addView(it) }
+    internal val seasonFront = SeasonLayer(front = true).also { addView(it) }
+
     // ---- the language hint ------------------------------------------------------------------
 
     /** The language typed in now ("en", "de"), shown quietly at the bottom right of the mini keys and on the space bar. */
@@ -952,6 +1010,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         val on = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false
         if (on == powerSave) return
         powerSave = on
+        if (on) endSeason()
         invalidate()
     }
 
@@ -973,6 +1032,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         super.onDetachedFromWindow()
         runCatching { context.unregisterReceiver(powerSaveReceiver) }
         endAnimal(cancel = true)
+        endSeason()
+        seasonRolled = false
         timer.removeCallbacks(windTick)
         timer.removeCallbacks(cursorTimeout)
         timer.removeCallbacks(chooseTick)
@@ -1090,9 +1151,15 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         if (grassLayer.width > 0 && grassLayer.height > 0) {
             canvas.withTranslation(0f, -overlayH - header) { drawChild(this, grassLayer, drawingTime) }
         }
+        val season = scenery.show != null
+        if (season) canvas.withTranslation(0f, -overlayH - header) { drawChild(this, seasonBack, drawingTime) }
         // After a switch (letters / numbers / emoji / GIF) the new content fades in.
         val fade = progress(panelChangedAt, fadeMs)
-        if (fade >= 1f) return drawContent(canvas)
+        if (fade >= 1f) {
+            drawContent(canvas)
+            if (season) canvas.withTranslation(0f, -overlayH - header) { drawChild(this, seasonFront, drawingTime) }
+            return
+        }
         val eased = 1f - (1f - fade) * (1f - fade)
         val save = canvas.saveLayerAlpha(null, (255 * eased).toInt())
         canvas.translate(0f, (1f - eased) * fadeSlide)
