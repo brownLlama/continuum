@@ -27,6 +27,8 @@ import java.util.concurrent.Executor
 internal class BackupFlow(
     private val activity: AppCompatActivity,
     private val io: Executor = Executor { Thread(it, "backup").apply { isDaemon = true }.start() },
+    /** A backup was saved (the main page shows when). */
+    private val onSaved: () -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val prefs = PreferenceManager.getDefaultSharedPreferences(activity)
@@ -50,6 +52,10 @@ internal class BackupFlow(
             main.post {
                 busy.dismiss()
                 toast(if (ok) R.string.backup_saved else R.string.backup_failed)
+                if (ok) {
+                    BackupReminder.saved(prefs, System.currentTimeMillis())
+                    onSaved()
+                }
             }
         }
     }

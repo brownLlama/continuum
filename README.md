@@ -206,7 +206,7 @@ The settings are grouped into sections, each on its own rounded card: **Look & f
 - **GIFs:** show or hide the emoji panel's GIF tab, and your KLIPY key.
 - **Guide:** everything about using the keyboard, right in the app.
 - **Check for updates:** looks for a newer release on GitHub and opens its download link (see below).
-- **Save a backup / Restore a backup:** your learned words (both languages, and what the next-word network learned from you), text shortcuts, how you tap, emoji used, typing statistics and settings, in one file locked with a password you choose, saved wherever you like (Downloads, a USB stick, a cloud drive). Restore it here or on a new phone: it replaces what was learned there, and the keyboard starts again. The clipboard is never in it. Without the password the file can't be opened, so keep it safe.
+- **Save a backup / Restore a backup:** your learned words (both languages, and what the next-word network learned from you), text shortcuts, how you tap, emoji used, typing statistics and settings, in one file locked with a password you choose, saved wherever you like (Downloads, a USB stick, a cloud drive). Restore it here or on a new phone: it replaces what was learned there, and the keyboard starts again. The clipboard is never in it. Without the password the file can't be opened, so keep it safe. The row says when you last saved one, and a month after that (or a month after you first open the settings) a reminder appears at the top of the settings page; *Later* asks again a week on.
 - **Reset to defaults:** one tap puts every setting back (learned words and your KLIPY key are kept).
 
 Every slider starts in the middle of its range, so there's as much room to go up as down.

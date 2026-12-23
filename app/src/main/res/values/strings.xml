@@ -78,6 +78,13 @@
     <string name="stats_reset_done">Statistics reset</string>
     <string name="backup_save_title">Save a backup</string>
     <string name="backup_save_summary">Learned words, shortcuts and settings in one file, locked with a password, for this phone or a new one</string>
+    <string name="backup_never">Not saved on this phone yet</string>
+    <string name="backup_last">Last saved %s</string>
+    <string name="cat_backup_reminder">Backup</string>
+    <string name="backup_reminder_title">Time for a backup</string>
+    <string name="backup_reminder_none">None saved yet. If this phone is lost or reset, what the keyboard learned from you goes with it.</string>
+    <string name="backup_reminder_ask">Save a backup now?</string>
+    <string name="backup_reminder_later">Later</string>
     <string name="backup_restore_title">Restore a backup</string>
     <string name="backup_restore_summary">Put a saved backup back. What was learned here is replaced.</string>
     <string name="backup_lock_title">Lock the backup</string>
@@ -292,6 +299,8 @@
     <string name="guide_appearance">Theme: Chameleon (the default) gives each app\'s keyboard that app\'s own colour, with no two apps alike; or pick a fixed theme. Layout: QWERTZ or QWERTY.</string>
     <string name="guide_size_title">Size &amp; position</string>
     <string name="guide_size">Height sliders for the mini keyboard, the full keyboard and the suggestion bar, and the space under the keys. The keys always sit above Android\'s navigation bar or gesture handle.</string>
+    <string name="guide_backup_title">Backups</string>
+    <string name="guide_backup">On the main settings page. Save a backup puts your learned words (both languages), text shortcuts, how you tap, emoji used, typing statistics and settings in one file, locked with a password you choose; Restore a backup puts them back, here or on a new phone, in place of what was learned there. The clipboard is never in it. A month after the last one, the settings page reminds you to save a new one.</string>
     <string name="guide_reset_title">Reset to defaults</string>
     <string name="guide_reset">On the main settings page. Puts every setting back to its default; your learned words and KLIPY key stay.</string>
     <string name="guide_cat_credits">About</string>
@@ -476,6 +485,10 @@
         <item>qwertz</item>
         <item>qwerty</item>
     </string-array>
+    <plurals name="backup_reminder_old">
+        <item quantity="one">The last one is %d day old. What the keyboard learned since would go with this phone.</item>
+        <item quantity="other">The last one is %d days old. What the keyboard learned since would go with this phone.</item>
+    </plurals>
     <plurals name="backup_password_short">
         <item quantity="one">At least %d character</item>
         <item quantity="other">At least %d characters</item>

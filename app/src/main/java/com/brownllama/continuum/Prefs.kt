@@ -109,6 +109,10 @@ object Prefs {
     /** Written with a timestamp to ask the IME to forget learned words (and how the user taps). */
     const val CLEAR_LEARNED = "clear_learned"
 
+    /** When a backup was last saved on this phone (ms), and from when Settings reminds to save one ([BackupReminder]). */
+    const val BACKUP_SAVED_AT = "backup_saved_at"
+    const val BACKUP_DUE = "backup_due"
+
     /** Whether the emoji panel offers the GIF tab (off for people without a KLIPY key). */
     const val SHOW_GIFS = "show_gifs"
     const val SHOW_GIFS_DEFAULT = true

@@ -1,9 +1,16 @@
 package com.brownllama.continuum.fixes
 
+import android.content.DialogInterface
+import android.os.Looper
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.preference.Preference
 import androidx.preference.PreferenceManager
 import com.brownllama.continuum.Backup
+import com.brownllama.continuum.BackupReminder
 import com.brownllama.continuum.Prefs
+import com.brownllama.continuum.R
+import com.brownllama.continuum.SettingsActivity
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.saveEverything
 import com.brownllama.continuum.userFor
@@ -15,9 +22,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -135,5 +145,55 @@ class BackupTest {
         val again = Keyboard(mapOf(Prefs.MODE to "full", Prefs.LANGUAGE to "en")).also { it.waitReady() }
         assertEquals(2, again.ime.userFor(Language.EN).count("zebra"))
         assertFalse(File(dir, "restore").exists())
+    }
+
+    @Test fun `a backup is asked for a month on, a month after each one saved, and a week after Later`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(RuntimeEnvironment.getApplication())
+        val day = 24L * 60 * 60 * 1000
+        val t = 1_800_000_000_000L
+        assertFalse("asked the first time, it starts counting", BackupReminder.due(prefs, t))
+        assertFalse(BackupReminder.due(prefs, t + 29 * day))
+        assertTrue(BackupReminder.due(prefs, t + 30 * day))
+        BackupReminder.later(prefs, t + 30 * day)
+        assertFalse(BackupReminder.due(prefs, t + 36 * day))
+        assertTrue(BackupReminder.due(prefs, t + 37 * day))
+        BackupReminder.saved(prefs, t + 37 * day)
+        assertEquals(t + 37 * day, BackupReminder.lastSaved(prefs))
+        assertEquals(3, BackupReminder.days(t + 37 * day, t + 40 * day + 5))
+        assertFalse(BackupReminder.due(prefs, t + 66 * day))
+        assertTrue(BackupReminder.due(prefs, t + 67 * day))
+        // When this phone saved a backup isn't in one; a backup restored starts the count again.
+        val c = Backup.read(ByteArrayInputStream(backup(dir(), mapOf(Prefs.BACKUP_SAVED_AT to 5L, Prefs.BACKUP_DUE to 6L))), password)
+        assertFalse(Prefs.BACKUP_SAVED_AT in c.prefs || Prefs.BACKUP_DUE in c.prefs)
+        Backup.stage(dir(), prefs, c, now = t + 70 * day)
+        assertEquals(t + 37 * day, BackupReminder.lastSaved(prefs))
+        assertFalse(BackupReminder.due(prefs, t + 99 * day))
+        assertTrue(BackupReminder.due(prefs, t + 100 * day))
+    }
+
+    @Test fun `the main settings page reminds once a backup is due, and says when the last was saved`() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(RuntimeEnvironment.getApplication())
+        prefs.edit(commit = true) { putLong(Prefs.BACKUP_DUE, 1L) }
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val f = SettingsActivity.ScreenFragment.of("root")
+        activity.supportFragmentManager.beginTransaction().replace(R.id.prefs, f).commitNow()
+        shadowOf(Looper.getMainLooper()).idle()
+        val card = f.findPreference<Preference>("backup_reminder_cat")!!
+        val reminder = f.findPreference<Preference>("backup_reminder")!!
+        val save = f.findPreference<Preference>("backup_save")!!
+        assertTrue(card.isVisible)
+        assertTrue(reminder.summary.toString().startsWith("None saved yet"))
+        assertTrue(save.summary.toString().endsWith("Not saved on this phone yet"))
+        // "Later": gone for a week.
+        reminder.onPreferenceClickListener!!.onPreferenceClick(reminder)
+        shadowOf(Looper.getMainLooper()).idle()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(card.isVisible)
+        // Saved (as BackupFlow notes it): the row says when.
+        BackupReminder.saved(prefs, System.currentTimeMillis())
+        f.refreshMenu()
+        assertFalse(card.isVisible)
+        assertTrue(save.summary.toString().contains("Last saved "))
     }
 }
