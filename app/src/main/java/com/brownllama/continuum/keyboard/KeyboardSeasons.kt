@@ -199,17 +199,22 @@ internal fun KeyboardView.seasonSwiped(p: Pointer, dx: Float) {
 private fun KeyboardView.findCap(letter: Char): Boolean {
     val x: Float
     val y: Float
-    if (mode == Mode.MINI) {
+    text.textSize = keyTextSize
+    val gliding = switching?.now
+    if (gliding != null) {
+        val i = 2 * (letter - 'a')
+        x = gliding[i]
+        y = gliding[i + 1]
+        text.textSize = switching!!.size
+    } else if (mode == Mode.MINI) {
         val slot = layout.miniOrder.indexOf(letter)
         if (slot < 0) return false
         x = slotCenter(slot)
-        y = letterRect.top + miniRowH * (KeyLayout.MINI_ROW_TOP + KeyLayout.MINI_ROW_STEP * layout.row(letter))
-        text.textSize = miniRowH * 0.5f
+        y = miniLetterY(layout.row(letter))
     } else {
         val key = keys.firstOrNull { it.kind == Kind.LETTER && it.label[0].lowercaseChar() == letter } ?: return false
         x = key.face.centerX()
         y = key.face.centerY()
-        text.textSize = key.face.height() * 0.46f
     }
     val s = upper(letter.toString())
     text.typeface = regular

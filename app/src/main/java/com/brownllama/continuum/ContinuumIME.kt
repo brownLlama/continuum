@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
-import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -17,12 +15,9 @@ import android.text.SpannableStringBuilder
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InlineSuggestionsRequest
-import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -134,9 +129,6 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal val clipThumbs = HashMap<String, android.graphics.Bitmap>()
     /** Copied pictures being saved right now, by source (see [captureClip]), so none is saved twice. */
     internal val copyingImages = HashSet<Int>()
-    /** Counts the password manager's answers, so late ones are told apart; and whether they are put away in this field. */
-    internal var inlineTurn = 0
-    internal var inlineDismissed = false
     /** Drops a copied code when its time is up ([ClipboardHistory.QUICK_MS]). */
     internal val expireClips = Runnable {
         clipboard.expire()
@@ -372,16 +364,6 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** Where typing goes: the GIF search query while it's open ([onGifSearchOpen]), else the app. */
     internal fun editor(): InputConnection? = queryEditor ?: inputConnection()
 
-    @RequiresApi(Build.VERSION_CODES.R)
-    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? = inlineRequest()
-
-    @RequiresApi(Build.VERSION_CODES.R)
-    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
-        // A new field's answer can come right before onStartInput, which puts the old field's away: after that, then.
-        main.post { showInline(response.inlineSuggestions) }
-        return true
-    }
-
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     /** The input view includes transparent space on top for the zoom popup (KeyboardView.overlayH). */
@@ -394,8 +376,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
         val loc = windowLocation
         v.getLocationInWindow(loc)
         val kbTop = loc[1] + v.overlayH.roundToInt()
-        outInsets.contentTopInsets = kbTop
-        outInsets.visibleTopInsets = kbTop
+        outInsets.contentTopInsets = loc[1] + v.insetTop.roundToInt()
+        outInsets.visibleTopInsets = outInsets.contentTopInsets
         outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
         outInsets.touchableRegion.set(0, kbTop, v.width, loc[1] + v.height)
     }
@@ -415,7 +397,6 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** A field got focus (the keyboard may not be showing yet): note whether it is private. */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        if (!restarting) awaitInline()
         privateField = attribute != null && isPrivate(attribute)
     }
 

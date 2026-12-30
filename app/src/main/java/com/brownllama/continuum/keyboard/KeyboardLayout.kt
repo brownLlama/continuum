@@ -182,5 +182,8 @@ internal fun KeyboardView.nearestSlot(x: Float) = slotAt(x).roundToInt().coerceI
 internal fun KeyboardView.rowAt(y: Float) =
     (((y - letterRect.top) / miniRowH - KeyLayout.MINI_ROW_TOP) / KeyLayout.MINI_ROW_STEP).coerceIn(-1f, 3f)
 
+/** Mini mode: the middle of the letters of keyboard row [row] (top row raised, bottom row lowered). */
+internal fun KeyboardView.miniLetterY(row: Int) = letterRect.top + miniRowH * (KeyLayout.MINI_ROW_TOP + KeyLayout.MINI_ROW_STEP * row)
+
 /** Mini mode: the middle of slot [i]. */
 internal fun KeyboardView.slotCenter(i: Int) = letterRect.left + (i + 0.5f) * slotW

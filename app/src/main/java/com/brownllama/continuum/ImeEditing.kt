@@ -17,7 +17,6 @@ import com.brownllama.continuum.stats.TypingStats
 
 /** A tap on the letters: joins the word being typed (or expands a text shortcut). */
 internal fun ContinuumIME.handleLetterTap(tap: Tap) {
-    dismissInline()
     val upper = shift != Shift.OFF
     val t = tap.copy(upper = upper)
     lastExpansion = null
@@ -70,7 +69,6 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap) {
 
 /** Types [text] as it is; a German letter or one picked exactly ([insideWord]) joins the word before it. */
 internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) {
-    dismissInline()
     val ic = editor() ?: return
     lastExpansion = null
     if (taps.isEmpty() && text.length == 1 && !insideWord && expandShortcut(text[0])) return

@@ -47,6 +47,12 @@ internal const val CLOSE_ALPHA = 128
 internal const val GIF_STRIP_DP = 92f
 /** Shift and backspace are drawn smaller than other icons, to match the lowercase letters. */
 internal const val SMALL_ICON = 0.7f
+/** So are the keys named by digits or symbols ("123"), which are as tall as capitals: this much of the letters' size. */
+internal const val SMALL_LABEL = 0.75f
+/** The keys' text next to the suggestions': alone on its key a letter looks smaller than in a word, so it is a little larger. */
+internal const val KEY_TEXT = 1.1f
+/** The suggestion bar's height in dp, before the settings' scales. */
+internal const val BAR_DP = 34f
 /** How long a popup takes to fade and scale in (see [popIn]). */
 internal const val POP_MS = 110L
 /** Shift's hold menu, left to right. */
