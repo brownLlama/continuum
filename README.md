@@ -90,6 +90,7 @@ All 26 letters in **one staggered row** (QWERTZ by default: `Q A Y W S X …`, o
 - **Web addresses and emails:** in a browser's address bar the empty bar offers `https://  .com  www.  .de  .org …`, and in an email field `.com  @gmail.com  @outlook.com …`. An ending joins the word before it: `google` + space + `.com` types `google.com`.
 - **Capitals:** tap shift once for a capital, twice for caps lock. Auto-capitalisation is optional.
 - A soft glow follows your finger along the row, so you can see where you're tapping.
+- On a swipe left or right (in the full keyboard too) a thin line of light follows your finger instead, and the grass leans that way.
 
 <br clear="right">
 
@@ -155,9 +156,9 @@ How sensitive swipes are (shortest swipe, flick speed, long swipe, straightness)
 
 For typing with one thumb, the keyboard can keep to one side, narrower:
 
-- **Double-tap the pine sapling** at the left of the grass and it moves to the left; **double-tap the mushroom** at the right and it moves to the right. It slides there in a moment.
-- The empty side becomes a **dark forest**. It's made from your theme's own colours, and the keyboard fades into it through mist. The trees grow lower and sparser towards the keyboard, and the forest is different each time. Something in there is watching: red eyes blink between the trunks now and then (tap once and they hide).
-- **Double-tap the forest** to bring the keyboard back to full width.
+- **Double-tap the pine sapling** at the left of the grass and it moves to the left; **double-tap the mushroom** at the right and it moves to the right. Fog rolls in over the side it leaves, and slowly lifts from the treetops down.
+- Out of the fog comes a **dark forest**. It's made from your theme's own colours, and the keyboard fades into it through mist. The trees grow lower and sparser towards the keyboard, and the forest is different each time. Something in there is watching: red eyes blink between the trunks now and then (tap once and they hide).
+- **Double-tap the forest** to bring the keyboard back to full width: the trees sink into the grass, and the pine and the mushroom come up again.
 - The keyboard remembers its side. How wide it is: Settings → Size & position → *One-handed width* (50–90%).
 
 ### 🔄 Checking for updates
@@ -173,8 +174,8 @@ The app deliberately does not download or install anything itself: that needs An
 <img src="docs/screenshots/clipboard_panel.png" width="49%" alt="Clipboard panel">
 </p>
 
-- **Emoji panel:** every Unicode emoji, your most-used first, with tabs to jump between groups. Open it from the zoom (☺) or by holding the comma.
-- **Clipboard:** your last 30 copies (kept for 7 days, or 1 day or 1 hour if you prefer) as cards, opened from mini mode's symbol row. Tap to paste; hold a card to pin it (it stays, first in the list) or delete just that one, or tap the bin at the top to clear all but the pinned ones. A cleared history stays gone, even while it is still on Android's clipboard. One-time codes and card numbers go by themselves after 10 minutes, unless pinned. Anything copied from a password or private field is skipped, nothing is shown while the phone is locked, and the history can be switched off (Settings → Typing).
+- **Emoji panel:** every Unicode emoji, your most-used first, with tabs to jump between groups. Open it from the zoom (☺) or by holding the comma: the emoji pop up in a ripple from there.
+- **Clipboard:** your last 30 copies (kept for 7 days, or 1 day or 1 hour if you prefer) as cards, dealt onto the keyboard when you open it from mini mode's symbol row. Tap to paste; hold a card to pin it (it stays, first in the list) or delete just that one, or tap the bin at the top to clear all but the pinned ones. A cleared history stays gone, even while it is still on Android's clipboard. One-time codes and card numbers go by themselves after 10 minutes, unless pinned. Anything copied from a password or private field is skipped, nothing is shown while the phone is locked, and the history can be switched off (Settings → Typing).
 - **Your words:** everything the keyboard learned is listed in Settings → Typing → Your words, to look through, correct, add to and delete one by one, and to bring back words you dragged into the bin.
 - **Screenshots in the clipboard** (off until you turn it on: Settings → Typing → Clipboard → *Screenshots in clipboard*): every new screenshot shows up in the clipboard panel on its own, so you can send it straight away: take the screenshot, open the clipboard, tap it. Edit it first, from the screenshot toolbar or in the Gallery, and only the edited picture stays: for 30 minutes after a screenshot comes in, one deleted from the photo library leaves the clipboard too, and one edited in place is swapped for its edited version. This needs **access to your photos** (Android asks when you turn it on; choose *Allow all*, as "selected photos" never includes new screenshots). Continuum only looks at the **Screenshots** folder, and the pictures are **not used for anything else**: they're not scanned or learned from, never sent anywhere, and stay on the phone like any other clip, deleted with the clipboard history. It **can always be turned off** again, and the photo access can be taken back any time in Android's app settings.
 - **GIF search** with [KLIPY](https://partner.klipy.com): search, tap and the GIF is sent as a real animated GIF (apps that can't take GIFs get the link). It needs your own free KLIPY key, entered in the app. Don't want GIFs? Turn off **Show GIFs** and the GIF tab disappears from the emoji panel.

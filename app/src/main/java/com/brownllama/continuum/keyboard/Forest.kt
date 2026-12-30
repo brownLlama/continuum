@@ -24,6 +24,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
     /** Snow lies on it (see [Scenery]). */
     var snow = false
     private var nudgeAt = -NUDGE_MS
+    private var sproutAt = -SPROUT_MS
 
     /** Whether nothing of it is above ([row], [col]): where snow comes to lie, and on the pine's branches' ends. */
     private fun open(row: Int, col: Int) = art[row][col] != '.' && (row == 0 || art[row - 1][col] == '.' || art[row][col] == 'l')
@@ -36,7 +37,12 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
         nudgeAt = now
     }
 
-    /** Draws it; true while it still moves (after a [nudge]). */
+    /** It comes up out of the grass. */
+    fun sprout(now: Long) {
+        sproutAt = now
+    }
+
+    /** Draws it; true while it still moves (after a [nudge] or [sprout]). */
     fun draw(c: Canvas, fill: Paint, u: Float, now: Long): Boolean {
         if (!present) return false
         val t = now - nudgeAt
@@ -44,6 +50,10 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
         val wave = if (moving) sin(2 * Math.PI * t / (NUDGE_MS / 2.0)).toFloat() else 0f
         val sway = if (to == Dock.LEFT) floor(wave * 1.5f) * u else 0f
         val hop = if (to == Dock.RIGHT && moving) -floor(kotlin.math.abs(wave) * 2f) * u else 0f
+        val up = now - sproutAt
+        val sprouting = up in 0 until SPROUT_MS
+        val tall = if (sprouting) springy(up / SPROUT_MS.toFloat(), 2.2f).coerceAtLeast(0f) else 1f
+        val foot = top + rows * u
         for ((r, line) in art.withIndex()) {
             // The sapling sways from its foot: the higher the row, the further it leans.
             val lean = if (sway != 0f) floor(sway / u * (rows - r) / rows) * u else 0f
@@ -51,11 +61,11 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
                 val color = colors[ch] ?: continue
                 fill.color = if (snow && open(r, col)) SNOW else color
                 val x = left + col * u + lean
-                val y = top + r * u + hop
-                c.drawRect(x, y, x + u, y + u, fill)
+                val y = foot - (rows - r) * u * tall + hop
+                c.drawRect(x, y, x + u, y + u * tall, fill)
             }
         }
-        return moving
+        return moving || sprouting
     }
 
     /** Whether (x, y) is on it: within its width. */
@@ -64,6 +74,7 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
 
     companion object {
         const val NUDGE_MS = 450L
+        const val SPROUT_MS = 420L
         private const val SNOW = 0xFFF4F8FF.toInt()
 
         /** A young pine: the way to the left. */
@@ -112,6 +123,8 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
 /** The dark forest, drawn once into a bitmap at the sprite grid's size. */
 internal class Forest {
     private var image: Bitmap? = null
+    private val fog = Fog()
+    private var fogColor = 0
     private var builtCols = 0
     private var builtRows = 0
     private var builtBackground = 0
@@ -141,8 +154,10 @@ internal class Forest {
     /** [GrassField.noise] for this forest's [seed]. */
     private fun n(k: Int, salt: Int) = GrassField.noise(k + seed * 7919, salt)
 
-    /** Draws the forest over [area], in screen coordinates. */
-    fun draw(c: Canvas, area: RectF, u: Float, keyboardOnLeft: Boolean, background: Int, now: Long, live: Boolean): Long {
+    /** Draws the forest over [area], in screen coordinates; in the fog if there is a [haze], or [sunk] (0..1) into the ground. Returns ms to the next frame, or -1. */
+    fun draw(
+        c: Canvas, area: RectF, u: Float, keyboardOnLeft: Boolean, background: Int, now: Long, live: Boolean, haze: Haze? = null, sunk: Float = 0f,
+    ): Long {
         if (area.width() <= 0f || area.height() <= 0f) return -1
         val cols = ceil(area.width() / u).toInt()
         val rows = ceil(area.height() / u).toInt()
@@ -155,8 +170,21 @@ internal class Forest {
         dst.set(left, area.top, left + cols * u, area.top + rows * u)
         c.save()
         c.clipRect(area)
+        pixels.alpha = if (haze == null) 255 else (255 * haze.trees).toInt()
+        if (sunk > 0f) {
+            // The trees go down behind the grass, their eyes shut, the sky fading as they go.
+            pixels.alpha = (255 * (1f - sunk)).toInt()
+            dst.offset(0f, kotlin.math.floor(rows * sunk) * u)
+            c.drawBitmap(img, src, dst, pixels)
+            c.restore()
+            return 0L
+        }
         c.drawBitmap(img, src, dst, pixels)
-        val next = drawEyes(c, left, area.top, u, now, live)
+        var next = if (haze == null || haze.trees >= 1f) drawEyes(c, left, area.top, u, now, live) else 0L
+        if (haze != null) {
+            fog.draw(c, left, area.top, u, cols, rows, keyboardOnLeft, fogColor, background, now, haze)
+            next = 0L
+        }
         c.restore()
         return next
     }
@@ -208,6 +236,7 @@ internal class Forest {
     private fun build(cols: Int, rows: Int, background: Int, onLeft: Boolean): Bitmap {
         image?.recycle()
         val pal = Palette(background)
+        fogColor = pal.fog
         val p = Canvas2(cols, rows, onLeft)
         // The sky: deep at the top, lighter towards the treeline, with a few faint stars.
         for (r in 0 until rows) {
@@ -419,6 +448,7 @@ internal class Forest {
         val skyLow = c((hsl[2] * 1.05f).coerceIn(0.08f, 0.16f), hsl[0], sat * 0.8f)
         val star = c(0.5f, hsl[0], 0.15f)
         val mist = c(0.42f, hsl[0], sat * 0.45f)
+        val fog = c(0.5f, hsl[0], sat * 0.35f)
         val far = c(0.2f, hue, sat * 0.7f)
         val farRim = c(0.27f, hue, sat * 0.7f)
         val mid = c(0.125f)

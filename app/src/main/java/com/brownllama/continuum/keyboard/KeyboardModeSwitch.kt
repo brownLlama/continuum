@@ -1,11 +1,11 @@
 // The switch between full and mini mode: the keyboard grows or shrinks, and every letter glides from its old place to its new one.
+// To and from the emoji and clipboard panels it grows and shrinks the same way.
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
 import android.graphics.Picture
 import android.os.SystemClock
 import android.view.animation.PathInterpolator
-import androidx.core.graphics.withTranslation
 import com.brownllama.continuum.keyboard.KeyboardView.Panel
 import com.brownllama.continuum.prediction.Mode
 import kotlin.math.ceil
@@ -19,9 +19,11 @@ private val PACE = PathInterpolator(0.3f, 0f, 0.1f, 1f)
 /**
  * A switch under way. What the keyboard looked like before: [old] is all of it but the gliding letters, [oldHeight] how tall it
  * was, and [from] each letter's middle (a's x and y, then b's…), y from the keyboard's bottom edge, which stays put. [from] is
- * null if no letters were showing: then the new ones fade in with the rest.
+ * null if no letters were showing or none are to glide: then the new ones fade in with the rest. [fromPanel]: a panel closes.
  */
-internal class ModeSwitch(val old: Picture, val oldHeight: Float, val from: FloatArray?, val oldSize: Float) {
+internal class ModeSwitch(
+    val old: Picture, val oldHeight: Float, val from: FloatArray?, val oldSize: Float, val fromPanel: Boolean = false,
+) {
     val startedAt = SystemClock.uptimeMillis()
     /** Where the letters are in the frame being drawn, y from the keyboard's top, and their size. */
     var now: FloatArray? = null
@@ -32,18 +34,21 @@ internal class ModeSwitch(val old: Picture, val oldHeight: Float, val from: Floa
     val eased get() = PACE.getInterpolation(t)
 }
 
-/** The keyboard as it looks right now, even in the middle of a switch, to switch from; null if it isn't to be animated. */
-internal fun KeyboardView.lookToSwitchFrom(): ModeSwitch? {
-    if (!animating || !isShown || kbWidth <= 0f || gifSearching || panel.big) return null
+/**
+ * The keyboard as it looks right now, even in the middle of a switch, to switch from; null if it isn't to be animated. Its letters
+ * [glide] to the other mode; for a panel they fade with the rest.
+ */
+internal fun KeyboardView.lookToSwitchFrom(glide: Boolean = true): ModeSwitch? {
+    if (!animating || !isShown || kbWidth <= 0f || gifSearching || panel == Panel.GIF || glide && panel.big) return null
     val height = keyboardHeight + switchEdge
-    val letters = switching?.now?.copyOf() ?: letterSpots()
+    val letters = if (glide) switching?.now?.copyOf() ?: letterSpots() else null
     val size = if (switching?.now != null) switching!!.size else keyTextSize
     val picture = Picture()
     val c = picture.beginRecording(ceil(kbWidth).toInt(), ceil(max(height, keyboardHeight)).toInt())
     drawKeyboard(c, letters = letters == null)
     picture.endRecording()
     if (letters != null) for (i in 1 until letters.size step 2) letters[i] -= keyboardHeight
-    return ModeSwitch(picture, height, letters, size)
+    return ModeSwitch(picture, height, letters, size, fromPanel = panel.big)
 }
 
 /** Each letter's middle as laid out (a's x and y, then b's…), or null when no letters show. */
@@ -87,10 +92,13 @@ internal fun KeyboardView.drawModeSwitch(c: Canvas, s: ModeSwitch) {
     val e = s.eased
     val to = if (s.from != null) letterSpots() else null
     // The old look and the new one both hang from the moving top edge, one going as the other comes.
-    c.withTranslation(0f, -switchEdge) {
-        faded(c, 1f - e) { c.drawPicture(s.old) }
-        faded(c, e) { drawKeyboard(c, letters = to == null) }
-    }
+    val save = c.save()
+    // A panel's cards and emoji come up from behind the grass, and go down behind it.
+    if (s.fromPanel || panel.big) c.clipRect(0f, -max(0f, switchEdge), kbWidth, keyboardHeight)
+    c.translate(0f, -switchEdge)
+    faded(c, 1f - e) { c.drawPicture(s.old) }
+    faded(c, e) { drawKeyboard(c, letters = to == null) }
+    c.restoreToCount(save)
     if (s.from == null || to == null) return
     s.size = s.oldSize + (keyTextSize - s.oldSize) * e
     for (i in to.indices step 2) {
@@ -104,7 +112,7 @@ internal fun KeyboardView.drawModeSwitch(c: Canvas, s: ModeSwitch) {
 }
 
 /** Draws at [alpha] (0..1). */
-private inline fun faded(c: Canvas, alpha: Float, draw: () -> Unit) {
+internal inline fun faded(c: Canvas, alpha: Float, draw: () -> Unit) {
     val a = (255 * alpha).roundToInt()
     if (a <= 0) return
     if (a >= 255) return draw()

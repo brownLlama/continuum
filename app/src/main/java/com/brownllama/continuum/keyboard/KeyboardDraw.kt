@@ -59,11 +59,17 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     val x = kbLeft
     canvas.translate(x, 0f)
     val s = switching
-    val over = if (s == null) drawKeyboard(canvas) else true.also { drawModeSwitch(canvas, s) }
+    val over = if (s == null) drawKeyboard(canvas) else {
+        drawModeSwitch(canvas, s)
+        !panel.big
+    }
     canvas.translate(-x, 0f)
     if (!over) return
-    if (!cursorMode) drawTree(canvas)
-    drawMarkers(canvas)
+    // The tree and the markers were not there while a panel showed: they come back with the letters.
+    faded(canvas, if (s != null && s.fromPanel) s.eased else 1f) {
+        if (!cursorMode) drawTree(canvas)
+        drawMarkers(canvas)
+    }
     drawAnimal(canvas)
     drawGrassFront(canvas)
     canvas.translate(x, 0f)
@@ -75,18 +81,19 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     canvas.translate(x, 0f)
     drawForgetDrag(canvas)
     canvas.translate(-x, 0f)
+    drawBreezes(canvas)
 }
 
 /** A one-handed keyboard's surroundings: the dark forest beside it ([drawForest]). */
 internal fun KeyboardView.drawDockFrame(c: Canvas) {
-    if (narrowed) drawForest(c)
+    if (narrowed || slide < 1f) drawForest(c)
 }
 
 /** The keyboard itself, in its own coordinates (0 is its left edge); without its [letters] while they glide ([drawModeSwitch]). */
 internal fun KeyboardView.drawKeyboard(canvas: Canvas, letters: Boolean = true): Boolean {
-    val t = theme
     fill.color = barFill
     canvas.drawRect(0f, 0f, kbWidth, barH, fill)
+    stepEntrance()
     if (panel == Panel.EMOJI) {
         drawEmojiGrid(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
@@ -145,8 +152,7 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean, letters: Bo
     }
     when (k.kind) {
         Kind.LETTER -> {
-            val color = t.rowColor(layout.row(k.label[0]))
-            if (letters) drawText(c, upper(k.label), cx, cy, keyTextSize, color, regular)
+            if (letters) drawText(c, upper(k.label), cx, cy, keyTextSize, t.rowColor(layout.row(k.label[0])), regular)
             k.hint?.let { drawHint(c, r, it, hintColorFor(it, keyRow(k))) }
         }
         Kind.TEXT -> drawTextKey(c, k)

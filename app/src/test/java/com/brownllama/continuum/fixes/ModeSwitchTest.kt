@@ -8,6 +8,7 @@ import android.os.Looper
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.KEY_TEXT
 import com.brownllama.continuum.keyboard.KeyboardView
+import com.brownllama.continuum.keyboard.MINI_SUGGESTIONS
 import com.brownllama.continuum.keyboard.MODE_SWITCH_MS
 import com.brownllama.continuum.keyboard.letterSpots
 import com.brownllama.continuum.keyboard.switchEdge
@@ -101,9 +102,14 @@ class ModeSwitchTest {
         val k = keyboard("full")
         k.ime.onModeToggle()
         assertNotNull(k.view.switching)
-        k.view.showPanel(KeyboardView.Panel.EMOJI)
+        k.view.showPanel(KeyboardView.Panel.SYMBOLS)
         assertNull(k.view.switching)
         k.view.showPanel(KeyboardView.Panel.LETTERS)
+        k.ime.onModeToggle()
+        k.view.showPanel(KeyboardView.Panel.EMOJI)
+        assertNull("no letters glide to a panel", k.view.switching?.from)
+        k.view.showPanel(KeyboardView.Panel.LETTERS)
+        k.frame(MODE_SWITCH_MS); k.frame(20)
         k.ime.onModeToggle()
         assertNotNull(k.view.switching)
         k.view.keyboardHidden()
@@ -117,7 +123,7 @@ class ModeSwitchTest {
         assertNull(k.view.switching)
     }
 
-    @Test fun `the keys' text is a little larger than the suggestions, and the same in both modes`() {
+    @Test fun `the keys' text is the same in both modes, a little larger than the suggestions, which are smaller in mini`() {
         val all = HashSet<Float>()
         for (mode in listOf("full", "mini")) for (panel in listOf(KeyboardView.Panel.LETTERS, KeyboardView.Panel.SYMBOLS)) {
             val k = keyboard(mode, shown = false)
@@ -130,11 +136,12 @@ class ModeSwitchTest {
             })
             val word = k.bar.first { it.length > 1 }
             val keys = if (panel == KeyboardView.Panel.LETTERS) listOf("q", "g", "m") else listOf("1", "5", "0")
-            for (key in keys) assertEquals("$mode $panel $key as $word", sizes.getValue(word) * KEY_TEXT, sizes.getValue(key), 0.01f)
-            all += sizes.getValue(word)
+            val bar = sizes.getValue(word) / if (mode == "mini") MINI_SUGGESTIONS else 1f
+            for (key in keys) assertEquals("$mode $panel $key by $word", bar * KEY_TEXT, sizes.getValue(key), 0.01f)
+            all += keys.map { sizes.getValue(it) }
             // Named by digits, which are as tall as capitals.
             if (mode == "full" && panel == KeyboardView.Panel.LETTERS) assertTrue(sizes.getValue("123") < sizes.getValue("q"))
         }
-        assertEquals("one size: $all", 1, all.size)
+        assertEquals("one size: $all", all.min(), all.max(), 0.01f)
     }
 }

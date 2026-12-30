@@ -51,6 +51,8 @@ internal const val SMALL_ICON = 0.7f
 internal const val SMALL_LABEL = 0.75f
 /** The keys' text next to the suggestions': alone on its key a letter looks smaller than in a word, so it is a little larger. */
 internal const val KEY_TEXT = 1.1f
+/** Mini mode's suggestions next to full mode's. */
+internal const val MINI_SUGGESTIONS = 0.9f
 /** The suggestion bar's height in dp, before the settings' scales. */
 internal const val BAR_DP = 34f
 /** How long a popup takes to fade and scale in (see [popIn]). */
@@ -59,7 +61,7 @@ internal const val POP_MS = 110L
 internal const val MENU_SETTINGS = 0
 internal const val MENU_KEYBOARDS = 1
 /** How long the keyboard takes to slide to a side for one hand, or back to full width. */
-internal const val DOCK_SLIDE_MS = 260L
+internal const val DOCK_SLIDE_MS = 420L
 internal val SHIFT_MENU = intArrayOf(MENU_SETTINGS, MENU_KEYBOARDS)
 /** The finger glow: fade in / out times, peak opacity (0..255) and reach to each side, in letters. */
 internal const val GLOW_IN_MS = 90L

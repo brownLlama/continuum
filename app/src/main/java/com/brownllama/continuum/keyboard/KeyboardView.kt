@@ -254,6 +254,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     fun keyboardHidden() {
         timer.removeCallbacks(recheckBars)
         endModeSwitch()
+        entrance = null
+        breezes.clear()
         setCursorMode(false)
         endAnimal(cancel = true)
         endSeason()
@@ -307,6 +309,9 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     fun showPanel(p: Panel) {
         if (panel == p) return
         if (p.big) closeGifSearch()
+        // To or from a panel the keyboard grows or shrinks to its new height.
+        val from = if (p.big != panel.big && p != Panel.GIF) lookToSwitchFrom(glide = false) else null
+        if (p.big && !panel.big) startEntrance(p) else entrance = null
         endModeSwitch()
         // The emoji and GIF panels are full-keyboard sized even in mini mode.
         val resize = p.big != panel.big
@@ -314,13 +319,15 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         markPanelChange()
         if (panel == Panel.GIF) stopGifs()
         panel = p
+        switching = from
+        if (from != null) panelChangedAt = 0L
         if (!gifSearching) gridScroller.forceFinished(true)
         if (p == Panel.EMOJI) {
             frequentShown = frequentEmoji
             emojiScroll = 0f
         }
         // The clipboard panel is taller than the emoji and GIF panels.
-        if (resize || keyboardHeight != oldHeight) requestLayout()
+        if (resize || keyboardHeight != oldHeight || from != null) requestLayout()
         relayout()
         if (p == Panel.GIF && gifTiles.isEmpty()) listener.onGifSearch(gifQuery)
         if (p == Panel.CLIPBOARD) {
@@ -388,9 +395,11 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val maxBarScroll get() = max(0f, slotEdges.last() - suggestionArea.width())
 
     /** The same in both modes, by full mode's bar; less only where mini mode's is set too low for it. */
-    internal val suggestionTextSize get() = min(BAR_DP * density * fullScale * barScale * 0.46f, barH * 0.6f)
-    /** Letters, digits and symbols on the keys: by the suggestions' size, so the same in both modes too. */
-    internal val keyTextSize get() = suggestionTextSize * KEY_TEXT
+    private val textSize get() = min(BAR_DP * density * fullScale * barScale * 0.46f, barH * 0.6f)
+    /** The words in the bar: a little smaller in mini mode. */
+    internal val suggestionTextSize get() = textSize * if (mode == Mode.MINI) MINI_SUGGESTIONS else 1f
+    /** Letters, digits and symbols on the keys, the same in both modes. */
+    internal val keyTextSize get() = textSize * KEY_TEXT
     internal val suggestionPad get() = barH * 0.45f
 
     internal val keys = ArrayList<Key>()
@@ -701,14 +710,17 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     /** The slide from one place to another ([startDockSlide]). */
     internal var slide = 1f
+    /** When it began; 0 if the keyboard went there at once. */
+    internal var slideAt = 0L
+        private set
     private var slideFromLeft = 0f
     private var slideFromWidth = 0f
-    private var slideAt = 0L
 
     /** The keyboard is to move: it slides there from where it is drawn now (even mid-slide), over [DOCK_SLIDE_MS]. */
     internal fun startDockSlide() {
         if (!animating || width == 0) {
             slide = 1f
+            slideAt = 0L
             return
         }
         slideFromLeft = kbLeft
@@ -723,11 +735,13 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         if (slide >= 1f) return
         slide = ((SystemClock.uptimeMillis() - slideAt) / DOCK_SLIDE_MS.toFloat()).coerceIn(0f, 1f)
         relayout()
-        if (slide < 1f) postInvalidateOnAnimation()
+        if (slide < 1f) return postInvalidateOnAnimation()
+        // Back at full width, the pine and the mushroom come up out of the grass again.
+        if (!narrowed) for (m in listOf(sapling, mushroom)) m.sprout(SystemClock.uptimeMillis())
     }
 
-    /** [slide], eased in and out. */
-    internal val slideEased get() = slide * slide * (3f - 2f * slide)
+    /** [slide], eased: to a side it goes a touch too far and comes back; to full width it sets off gently, after the sinking trees. */
+    internal val slideEased get() = if (narrowed) springy(slide, 1f) else slide * slide * (3f - 2f * slide)
 
     /** How wide a docked keyboard is, in percent of the screen. */
     var dockPercent = 70
@@ -767,6 +781,12 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val pointers = LinkedHashMap<Int, Pointer>()
 
     internal val glows = ArrayList<Glow>()
+    /** The lines of light behind fingers sweeping left or right ([breezeMoved]). */
+    internal val breezes = ArrayList<Breeze>()
+    /** The emoji or clipboard panel coming in ([startEntrance]), and where the last finger lifted (y from the bottom edge). */
+    internal var entrance: Entrance? = null
+    internal var liftX = -1f
+    internal var liftFromBottom = 0f
     internal val timer = Handler(Looper.getMainLooper())
     internal val slop get() = dpu(14f)
     /** Event time of the touch event being handled. */

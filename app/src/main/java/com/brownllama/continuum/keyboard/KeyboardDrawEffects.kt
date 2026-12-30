@@ -26,7 +26,8 @@ internal fun KeyboardView.drawGlows(c: Canvas) {
         val p = g.pointer
         val held = pointers[p.id] === p
         if (held) g.x = p.x
-        if (!held && g.releasedAt == 0L) g.releasedAt = now
+        // On a swipe the light goes out: a line takes over ([drawBreezes]).
+        if ((!held || p.breeze != null) && g.releasedAt == 0L) g.releasedAt = now
         // The zoom takes over while it's open.
         if (held && p.zooming) continue
         val fadeIn = progress(p.downAt, GLOW_IN_MS)
