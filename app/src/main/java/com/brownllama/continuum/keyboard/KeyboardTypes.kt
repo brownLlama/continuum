@@ -55,6 +55,8 @@ internal class Pointer(private val view: KeyboardView, val id: Int, val downX: F
     val downAt = SystemClock.uptimeMillis()
     var longPressAt = 0L
     var pathLen = 0f
+    /** The line of light behind it, once it sweeps sideways (see [breezeMoved]). */
+    var breeze: Breeze? = null
     /** Travelled further than [slop]: no longer a tap or a long press. */
     var moved = false
     /** Held long enough to show the key's long-press character(s). */

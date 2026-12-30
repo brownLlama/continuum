@@ -281,7 +281,7 @@
     <string name="guide_numbers_title">Numbers and symbols</string>
     <string name="guide_numbers">123 opens two pages of numbers and symbols. In mini mode, swipe down for the number row; hold on it to zoom in, like the letters.</string>
     <string name="guide_fields_title">Passwords and numbers</string>
-    <string name="guide_fields">Password and number fields always open the full keyboard, type exactly what you tap, and never learn from what you type. Your password manager\'s suggestions show up in the bar.</string>
+    <string name="guide_fields">Password and number fields always open the full keyboard, type exactly what you tap, and never learn from what you type.</string>
     <string name="guide_cat_4">Emoji, clipboard and GIFs</string>
     <string name="guide_emoji_title">Emoji</string>
     <string name="guide_emoji">In mini mode, hold the row, slide up and onto ☺. In the full keyboard, hold the comma. Tabs at the top jump between groups; your most used emoji come first.</string>

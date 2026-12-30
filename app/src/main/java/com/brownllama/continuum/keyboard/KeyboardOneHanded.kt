@@ -2,12 +2,16 @@
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
+import androidx.core.graphics.ColorUtils
 import com.brownllama.continuum.keyboard.KeyboardView.Dock
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 
 /** The sapling and the mushroom stand on the grass above Android's gesture bar, like the tree, at full width only. */
 internal fun KeyboardView.fitMarkers() {
@@ -81,19 +85,35 @@ internal fun KeyboardView.drawForest(c: Canvas) {
     val side = if (dock != Dock.NONE) dock else if (sliding) dockFrom else return
     val area = forestRect
     if (!forestArea(side, area)) return
-    val alpha = when {
-        !sliding -> 1f
-        dock == Dock.NONE -> 1f - slideEased
-        else -> slideEased
-    }
-    if (alpha <= 0f) return
+    val now = SystemClock.uptimeMillis()
+    // It comes out of the fog, which lifts long after the keyboard is in its place; it goes by sinking into the ground.
+    val haze = if (dock != Dock.NONE && slideAt != 0L && now - slideAt < FOG_MS) Haze.appearing(now - slideAt) else null
+    val sunk = if (dock == Dock.NONE) (slide / SINK_SHARE).let { it * it } else 0f
+    if (sunk >= 1f) return
     val save = c.save()
     c.clipOutRect(kbLeft, area.top, kbLeft + kbWidth, area.bottom)
-    if (alpha < 1f) c.saveLayerAlpha(area, (255 * alpha).toInt())
     val live = animating && isShown && !powerSave
-    val next = forest.draw(c, area, spritePx, side == Dock.LEFT, theme.background, SystemClock.uptimeMillis(), live)
+    val next = forest.draw(c, area, spritePx, side == Dock.LEFT, theme.background, now, live, haze, sunk)
+    if (sliding) {
+        // While the keyboard moves, what is beside it fades into its edge instead of ending in a line.
+        val soft = dpu(EDGE_FADE_DP)
+        val from = if (side == Dock.LEFT) kbLeft + kbWidth else kbLeft
+        val to = if (side == Dock.LEFT) from + soft else from - soft
+        fill.shader = LinearGradient(from, 0f, to, 0f, theme.background, ColorUtils.setAlphaComponent(theme.background, 0), Shader.TileMode.CLAMP)
+        c.drawRect(min(from, to), area.top, max(from, to), area.bottom, fill)
+        if (sunk > 0f) {
+            // Nor does the night over the sinking trees: it thins out upwards.
+            val top = area.top + area.height() * sunk
+            val deep = area.height() * 0.45f
+            fill.shader = LinearGradient(0f, top, 0f, top + deep, theme.background, ColorUtils.setAlphaComponent(theme.background, 0), Shader.TileMode.CLAMP)
+            fill.alpha = (255 * min(1f, sunk * 12f)).toInt()
+            c.drawRect(area.left, area.top, area.right, min(area.bottom, top + deep), fill)
+            fill.alpha = 255
+        }
+        fill.shader = null
+    }
     c.restoreToCount(save)
-    if (next >= 0) postInvalidateDelayed(max(16L, next))
+    if (next >= 0) postInvalidateDelayed(max(if (haze != null && !sliding) FOG_FRAME_MS else 16L, next))
 }
 
 /** Draws the sapling and the mushroom (full width only). */
@@ -109,3 +129,9 @@ internal fun KeyboardView.drawMarkers(c: Canvas) {
 internal const val MARKER_SLACK_DP = 12f
 /** How long the eyes stay shut after a tap in the forest. */
 internal const val FOREST_SHY_MS = 2_500L
+/** The trees are down after this much of the keyboard's way back. */
+private const val SINK_SHARE = 0.8f
+/** How far beside a moving keyboard the forest fades into it. */
+private const val EDGE_FADE_DP = 44f
+/** The fog drifts slowly: once the keyboard stands still it is drawn no oftener than this. */
+private const val FOG_FRAME_MS = 32L

@@ -58,11 +58,18 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     drawDockFrame(canvas)
     val x = kbLeft
     canvas.translate(x, 0f)
-    val over = drawKeyboard(canvas)
+    val s = switching
+    val over = if (s == null) drawKeyboard(canvas) else {
+        drawModeSwitch(canvas, s)
+        !panel.big
+    }
     canvas.translate(-x, 0f)
     if (!over) return
-    if (!cursorMode) drawTree(canvas)
-    drawMarkers(canvas)
+    // The tree and the markers were not there while a panel showed: they come back with the letters.
+    faded(canvas, if (s != null && s.fromPanel) s.eased else 1f) {
+        if (!cursorMode) drawTree(canvas)
+        drawMarkers(canvas)
+    }
     drawAnimal(canvas)
     drawGrassFront(canvas)
     canvas.translate(x, 0f)
@@ -74,18 +81,19 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     canvas.translate(x, 0f)
     drawForgetDrag(canvas)
     canvas.translate(-x, 0f)
+    drawBreezes(canvas)
 }
 
 /** A one-handed keyboard's surroundings: the dark forest beside it ([drawForest]). */
 internal fun KeyboardView.drawDockFrame(c: Canvas) {
-    if (narrowed) drawForest(c)
+    if (narrowed || slide < 1f) drawForest(c)
 }
 
-/** The keyboard itself, in its own coordinates (0 is its left edge). */
-private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
-    val t = theme
+/** The keyboard itself, in its own coordinates (0 is its left edge); without its [letters] while they glide ([drawModeSwitch]). */
+internal fun KeyboardView.drawKeyboard(canvas: Canvas, letters: Boolean = true): Boolean {
     fill.color = barFill
     canvas.drawRect(0f, 0f, kbWidth, barH, fill)
+    stepEntrance()
     if (panel == Panel.EMOJI) {
         drawEmojiGrid(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
@@ -112,8 +120,8 @@ private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
     drawSuggestions(canvas)
     for (k in barKeys) drawKey(canvas, k, true)
     if (confirmForget >= 0) drawForgetConfirm(canvas)
-    if (mode == Mode.MINI && panel == Panel.LETTERS) drawMiniLetters(canvas)
-    for (k in keys) drawKey(canvas, k, false)
+    if (mode == Mode.MINI && panel == Panel.LETTERS) drawMiniLetters(canvas, letters)
+    for (k in keys) drawKey(canvas, k, false, letters)
     if (mode == Mode.MINI) {
         drawText(canvas, languageCode, slotCenter(25), letterRect.bottom - miniRowH * 0.12f, miniRowH * 0.3f, languageLabelColor(), regular)
     }
@@ -124,7 +132,7 @@ private fun KeyboardView.drawKeyboard(canvas: Canvas): Boolean {
 internal fun KeyboardView.isPressed(k: Key) = pointers.values.any { it.key === k && !it.consumed }
 
 /** Draws one key: its pressed background, then its label or icon. */
-internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
+internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean, letters: Boolean = true) {
     val t = theme
     val r = k.face
     val cx = r.centerX()
@@ -144,8 +152,7 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
     }
     when (k.kind) {
         Kind.LETTER -> {
-            val color = t.rowColor(layout.row(k.label[0]))
-            drawText(c, upper(k.label), cx, cy, r.height() * 0.46f, color, regular)
+            if (letters) drawText(c, upper(k.label), cx, cy, keyTextSize, t.rowColor(layout.row(k.label[0])), regular)
             k.hint?.let { drawHint(c, r, it, hintColorFor(it, keyRow(k))) }
         }
         Kind.TEXT -> drawTextKey(c, k)
@@ -167,8 +174,8 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
             drawText(c, languageCode, cx, cy, h * 0.38f, languageLabelColor(), regular)
         }
         Kind.ENTER -> icons.enter(c, cx, cy, icon, if (gifSearching) EditorInfo.IME_ACTION_SEARCH else enterAction, t.text)
-        Kind.SYMBOLS -> drawText(c, k.label, cx, cy, r.height() * 0.36f, t.text, regular)
-        Kind.MORE -> drawText(c, k.label, cx, cy, r.height() * 0.32f, t.text, regular)
+        Kind.SYMBOLS -> drawText(c, k.label, cx, cy, keyTextSize * SMALL_LABEL, t.text, regular)
+        Kind.MORE -> drawText(c, k.label, cx, cy, keyTextSize * SMALL_LABEL, t.text, regular)
         Kind.ABC -> icons.qaz(c, cx, cy, r.height(), t.text)
         Kind.EMOJI_TAB -> {
             val active = k.value == activeEmojiSection()
@@ -204,7 +211,7 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean) {
     }
 }
 
-/** Label of a [Kind.TEXT] key, sized by its [Style]. */
+/** Label of a [Kind.TEXT] key: the symbol strip's are small ([Style.STRIP]). */
 internal fun KeyboardView.drawTextKey(c: Canvas, k: Key) {
     val t = theme
     val r = k.face
@@ -214,9 +221,9 @@ internal fun KeyboardView.drawTextKey(c: Canvas, k: Key) {
         isIconSlot(k.label) -> drawSlotIcon(c, k.label, cx, cy, r.height() * 0.3f, if (k.style == Style.STRIP) t.dim else t.text)
         k.style == Style.STRIP -> drawText(c, k.label, cx, cy, r.height() * 0.66f, stripColor, regular)
         // Number mode's big row (digits and . , :) is one colour, like a letter row.
-        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, r.height() * 0.48f, t.numberRow ?: t.text, regular)
-        k.label == "," || k.label == "." -> drawText(c, k.label, cx, cy, r.height() * 0.5f, t.text, medium)
-        else -> drawText(c, k.label, cx, cy, r.height() * 0.4f, charColor(k.label, k.row), regular)
+        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, keyTextSize, t.numberRow ?: t.text, regular)
+        k.label == "," || k.label == "." -> drawText(c, k.label, cx, cy, keyTextSize, t.text, medium)
+        else -> drawText(c, k.label, cx, cy, keyTextSize, charColor(k.label, k.row), regular)
     }
     k.hint?.let { drawHint(c, r, it, hintColorFor(it, k.row)) }
 }

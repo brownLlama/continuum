@@ -26,7 +26,8 @@ internal fun KeyboardView.drawGlows(c: Canvas) {
         val p = g.pointer
         val held = pointers[p.id] === p
         if (held) g.x = p.x
-        if (!held && g.releasedAt == 0L) g.releasedAt = now
+        // On a swipe the light goes out: a line takes over ([drawBreezes]).
+        if ((!held || p.breeze != null) && g.releasedAt == 0L) g.releasedAt = now
         // The zoom takes over while it's open.
         if (held && p.zooming) continue
         val fadeIn = progress(p.downAt, GLOW_IN_MS)
@@ -56,8 +57,8 @@ internal fun KeyboardView.glowShader(half: Float): Shader {
     }
 }
 
-/** Mini mode's symbol strip and staggered letter row (drawn directly, they aren't [Key]s). */
-internal fun KeyboardView.drawMiniLetters(c: Canvas) {
+/** Mini mode's symbol strip and, with [letters], its staggered letter row (drawn directly, they aren't [Key]s). */
+internal fun KeyboardView.drawMiniLetters(c: Canvas, letters: Boolean = true) {
     val t = theme
     // Symbol strip: one character above each letter slot.
     val sy = stripRect.centerY()
@@ -67,13 +68,11 @@ internal fun KeyboardView.drawMiniLetters(c: Canvas) {
         if (isIconSlot(s)) drawSlotIcon(c, s, x, sy, stripH * 0.32f, stripColor)
         else drawText(c, s, x, sy, stripH * 0.66f, stripColor, regular)
     }
-    // Letters, staggered by their keyboard row (top row raised, bottom row lowered).
-    val size = miniRowH * 0.5f
+    if (!letters) return
     for (i in 0 until 26) {
         val ch = layout.miniOrder[i]
         val row = layout.row(ch)
-        val y = letterRect.top + miniRowH * (KeyLayout.MINI_ROW_TOP + KeyLayout.MINI_ROW_STEP * row)
-        drawText(c, upper(ch.toString()), slotCenter(i), y, size, t.rowColor(row), regular)
+        drawText(c, upper(ch.toString()), slotCenter(i), miniLetterY(row), keyTextSize, t.rowColor(row), regular)
     }
 }
 

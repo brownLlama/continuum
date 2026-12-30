@@ -167,6 +167,7 @@ internal fun KeyboardView.move(p: Pointer, x: Float, y: Float) {
     p.x = x
     p.y = y
     if (p === forgetPointer) return forgetMove(x, y)
+    breezeMoved(p)
     val k = p.key
     if (p.area == Area.TREE) {
         if (!p.moved && hypot(x - p.downX, y - p.downY) > slop) p.moved = true
@@ -282,6 +283,8 @@ internal fun KeyboardView.release(p: Pointer) {
     pointers.remove(p.id)
     timer.removeCallbacks(p.longPress)
     p.repeat?.let(timer::removeCallbacks)
+    liftX = p.x
+    liftFromBottom = keyboardHeight - p.y
     if (p === forgetPointer) return forgetDrop()
     if (p.area == Area.TREE) return treeTapped(p)
     if (p.area == Area.GARDEN) return forestTapped(p)
@@ -331,7 +334,7 @@ internal fun KeyboardView.release(p: Pointer) {
             // Swipes start on the keyboard, not on the GIF search header above it.
             if (!p.longPressed && !panel.big && p.downY >= 0f && isSwipe(p)) {
                 seasonSwiped(p, dx)
-                gesture(dx, dy, fromBar = p.downY < barH)
+                gesture(dx, dy, fromBar = p.downY < barH, p)
             } else {
                 tap(p)
             }
@@ -342,12 +345,13 @@ internal fun KeyboardView.release(p: Pointer) {
 }
 
 /** Swipe shortcuts. */
-internal fun KeyboardView.gesture(dx: Float, dy: Float, fromBar: Boolean) {
+internal fun KeyboardView.gesture(dx: Float, dy: Float, fromBar: Boolean, p: Pointer) {
     val ax = abs(dx)
     val ay = abs(dy)
     when {
         dx < 0 && dy < 0 && ax >= ay * LANGUAGE_MIN_SLOPE && ax < ay * LANGUAGE_MAX_SLOPE -> listener.onLanguageToggle()
         ax >= ay * 1.2f -> if (!fromBar) {
+            breezeBlows(p, left = dx < 0)
             if (dx < 0) listener.onDeleteWord() else listener.onSpace()
         }
         dy > 0 -> if (mode == Mode.FULL && fromBar) listener.onModeToggle() else toggleNumbers()

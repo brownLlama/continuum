@@ -43,29 +43,34 @@ internal fun KeyboardView.drawClipboard(c: Canvas) {
         }
         val pressed = pointers.values.firstOrNull { it.area == Area.GRID && !it.moved && !it.consumed }
             ?.let { clipAt(it.downX, it.downY) }
-        val radius = dpu(10f)
-        val inset = clipInset
         clipPaint.color = t.text
         for ((i, clip) in clips.withIndex()) {
             clipCardRect(i, tmp)
             if (!RectF.intersects(tmp, clipRect)) continue
-            fill.color = if (i == pressed) t.keyPressed else t.keyFill
-            c.drawRoundRect(tmp, radius, radius, fill)
-            if (clip == null) {
-                clipImages.getOrNull(i)?.let { drawClipImage(c, it, radius) }
-            } else {
-                val layout = clipLayout(clip)
-                c.withSave {
-                    c.clipRect(tmp)
-                    c.translate(tmp.left + inset, tmp.top + (tmp.height() - layout.height) / 2)
-                    layout.draw(c)
-                }
-            }
-            clipCardRect(i, tmp)
-            if (i == clipMenu) drawClipMenu(c, radius, pinned = clipPinned.getOrNull(i) == true)
-            else if (clipPinned.getOrNull(i) == true) drawPinnedCorner(c)
+            dealtCard(c, tmp) { drawClip(c, i, clip, i == pressed) }
         }
     }
+}
+
+/** The card of clip [i] at [tmp]. */
+private fun KeyboardView.drawClip(c: Canvas, i: Int, clip: String?, pressed: Boolean) {
+    val t = theme
+    val radius = dpu(10f)
+    fill.color = if (pressed) t.keyPressed else t.keyFill
+    c.drawRoundRect(tmp, radius, radius, fill)
+    if (clip == null) {
+        clipImages.getOrNull(i)?.let { drawClipImage(c, it, radius) }
+    } else {
+        val layout = clipLayout(clip)
+        c.withSave {
+            c.clipRect(tmp)
+            c.translate(tmp.left + clipInset, tmp.top + (tmp.height() - layout.height) / 2)
+            layout.draw(c)
+        }
+    }
+    clipCardRect(i, tmp)
+    if (i == clipMenu) drawClipMenu(c, radius, pinned = clipPinned.getOrNull(i) == true)
+    else if (clipPinned.getOrNull(i) == true) drawPinnedCorner(c)
 }
 
 /** The held card ([tmp]) covered by its two buttons: the pin on its left half, the bin on its right. */
@@ -133,7 +138,8 @@ internal fun KeyboardView.drawEmojiGrid(c: Canvas) = c.withClip(emojiRect) {
         val cy = emojiRect.top + (row + 0.5f) * emojiRowH - emojiScroll
         for (col in 0 until EMOJI_COLUMNS) {
             val e = list.getOrNull(base + col) ?: break
-            drawText(c, e, (col + 0.5f) * emojiCellW, cy, emojiCellW * 0.46f, t.text, emojiFace)
+            val cx = (col + 0.5f) * emojiCellW
+            poppingEmoji(c, cx, cy) { drawText(c, e, cx, cy, emojiCellW * 0.46f, t.text, emojiFace) }
         }
     }
 }

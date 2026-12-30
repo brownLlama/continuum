@@ -1,6 +1,7 @@
 // The wind that sways the grass under the keys: when it blows, how far, and how far each pixel leans.
 package com.brownllama.continuum.keyboard
 
+import android.os.SystemClock
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -27,6 +28,33 @@ internal object Wind {
     ) {
         val endMs get() = startMs + durationMs + sweepMs
     }
+
+    /** The gust of a swipe: from where on the grass (0..1 of its width), which way, and since when; 0 for none yet. */
+    private var swipeFrom = 0f
+    private var swipeDir = 0
+    private var swipeAt = 0L
+
+    /** A swipe that ended at [from] (0..1 of the width), to the [left] or the right: the grass bends that way as its gust passes. */
+    fun swipe(from: Float, left: Boolean) {
+        swipeFrom = from
+        swipeDir = if (left) -1 else 1
+        swipeAt = SystemClock.uptimeMillis()
+    }
+
+    /** Whether a swipe's gust is on its way over the grass at [now]. */
+    private fun swiped(now: Long) = swipeAt != 0L && now - swipeAt in 0 until SWIPE_MS + SWIPE_ACROSS_MS
+
+    /** How hard a swipe's gust blows at [at] (0..1 of the width): 0..1. It sets off a little behind the finger and runs ahead of it. */
+    private fun swipeStrength(at: Float, now: Long): Float {
+        if (!swiped(now)) return 0f
+        val ahead = (at - swipeFrom) * swipeDir + 0.35f
+        val local = now - swipeAt - (ahead.coerceAtLeast(0f) * SWIPE_ACROSS_MS / 1.35f).toLong()
+        return if (ahead < 0f || local !in 0 until SWIPE_MS) 0f else sin(PI * local / SWIPE_MS).toFloat()
+    }
+
+    private const val SWIPE_MS = 480L
+    private const val SWIPE_ACROSS_MS = 420L
+    private const val SWIPE_FRAME_MS = 33L
 
     /** The slot last asked about and its gust. */
     private var cachedSlot = Long.MIN_VALUE
@@ -77,16 +105,20 @@ internal object Wind {
     fun lean(col: Int, row: Int, columns: Int, rows: Int, now: Long): Int {
         if (rows < 3) return 0
         val seg = col / SEGMENT
+        val h = row / (rows - 1f)
+        // For that moment a swipe's gust is the only one.
+        val swipe = swipeStrength(seg * SEGMENT / maxOf(1, columns).toFloat(), now)
+        if (swipe > 0f) return swipeDir * (h * h * maxLean(rows) * swipe).roundToInt()
         val s = strength(seg * SEGMENT, columns, now)
         if (s == 0f) return 0
         val g = gust(Math.floorDiv(now, SLOT_MS)) ?: return 0
-        val h = row / (rows - 1f)
         val flutter = 0.45f * sin(now / 230.0 + seg * 1.7).toFloat()
         return g.dir * (h * h * maxLean(rows) * s * (1f + flutter)).roundToInt()
     }
 
     /** Whether any part of the grass may be moving at [now]. */
     fun blowing(now: Long): Boolean {
+        if (swiped(now)) return true
         val k = Math.floorDiv(now, SLOT_MS)
         val g = gust(k) ?: return false
         val local = now - k * SLOT_MS
@@ -103,6 +135,7 @@ internal object Wind {
 
     /** Milliseconds until the grass next needs redrawing: the next frame in a gust, else when the next gust starts. */
     fun nextIn(now: Long): Long {
+        if (swiped(now)) return SWIPE_FRAME_MS
         if (blowing(now)) return FRAME_MS
         var k = Math.floorDiv(now, SLOT_MS)
         repeat(8) {
