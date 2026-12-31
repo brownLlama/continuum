@@ -79,41 +79,70 @@ internal fun KeyboardView.forestArea(side: Dock, out: RectF): Boolean {
     return !out.isEmpty
 }
 
-/** The forest beside a docked keyboard. */
-internal fun KeyboardView.drawForest(c: Canvas) {
+/** How far the forest goes on below the keys, behind the grass, so its ground is the grass's: where the grass is thick. */
+private fun KeyboardView.forestGround() = grassHeight * 0.55f
+
+/** The forest beside a docked keyboard; or only what of it is [behindGrass], to be drawn before the grass. */
+internal fun KeyboardView.drawForest(c: Canvas, behindGrass: Boolean = false) {
     val sliding = slide < 1f
     val side = if (dock != Dock.NONE) dock else if (sliding) dockFrom else return
     val area = forestRect
     if (!forestArea(side, area)) return
     val now = SystemClock.uptimeMillis()
     // It comes out of the fog, which lifts long after the keyboard is in its place; it goes by sinking into the ground.
-    val haze = if (dock != Dock.NONE && slideAt != 0L && now - slideAt < FOG_MS) Haze.appearing(now - slideAt) else null
+    val haze = forestHaze(now)
     val sunk = if (dock == Dock.NONE) (slide / SINK_SHARE).let { it * it } else 0f
     if (sunk >= 1f) return
+    val ground = forestGround()
+    val bottom = area.bottom + if (behindGrass) ground else 0f
     val save = c.save()
-    c.clipOutRect(kbLeft, area.top, kbLeft + kbWidth, area.bottom)
+    c.clipOutRect(kbLeft, area.top, kbLeft + kbWidth, bottom)
     val live = animating && isShown && !powerSave
-    val next = forest.draw(c, area, spritePx, side == Dock.LEFT, theme.background, now, live, haze, sunk)
+    val next = forest.draw(c, area, ground, spritePx, side == Dock.LEFT, theme.background, now, live, haze, sunk, behindGrass)
     if (sliding) {
         // While the keyboard moves, what is beside it fades into its edge instead of ending in a line.
         val soft = dpu(EDGE_FADE_DP)
         val from = if (side == Dock.LEFT) kbLeft + kbWidth else kbLeft
         val to = if (side == Dock.LEFT) from + soft else from - soft
         fill.shader = LinearGradient(from, 0f, to, 0f, theme.background, ColorUtils.setAlphaComponent(theme.background, 0), Shader.TileMode.CLAMP)
-        c.drawRect(min(from, to), area.top, max(from, to), area.bottom, fill)
+        fill.alpha = (255 * (1f - duskShare())).toInt()
+        c.drawRect(min(from, to), area.top, max(from, to), bottom, fill)
         if (sunk > 0f) {
             // Nor does the night over the sinking trees: it thins out upwards.
             val top = area.top + area.height() * sunk
             val deep = area.height() * 0.45f
             fill.shader = LinearGradient(0f, top, 0f, top + deep, theme.background, ColorUtils.setAlphaComponent(theme.background, 0), Shader.TileMode.CLAMP)
             fill.alpha = (255 * min(1f, sunk * 12f)).toInt()
-            c.drawRect(area.left, area.top, area.right, min(area.bottom, top + deep), fill)
-            fill.alpha = 255
+            c.drawRect(area.left, area.top, area.right, min(bottom, top + deep), fill)
         }
+        fill.alpha = 255
         fill.shader = null
     }
     c.restoreToCount(save)
+    if (behindGrass) return drawDusk(c, behindGrass = true)
     if (next >= 0) postInvalidateDelayed(max(if (haze != null && !sliding) FOG_FRAME_MS else 16L, next))
+}
+
+/** The fog the forest is in at [now], if it is still coming out of it. */
+private fun KeyboardView.forestHaze(now: Long) =
+    if (dock != Dock.NONE && slideAt != 0L && now - slideAt < FOG_MS) Haze.appearing(now - slideAt) else null
+
+/** The dusk over the keyboard's edge beside the forest ([Forest.drawDusk]), after the keys: the two are one picture. */
+internal fun KeyboardView.drawDusk(c: Canvas, behindGrass: Boolean = false) {
+    val side = if (dock != Dock.NONE) dock else if (slide < 1f) dockFrom else return
+    if (!forestArea(side, forestRect)) return
+    // At the keys' edge, wherever they are by now, or the forest's if they went past it.
+    val edge = if (side == Dock.LEFT) max(forestRect.left, kbLeft + kbWidth) else min(forestRect.right, kbLeft)
+    forest.drawDusk(
+        c, forestRect, forestGround(), spritePx, side == Dock.LEFT, theme.background, edge, duskShare(), forestHaze(SystemClock.uptimeMillis()), behindGrass,
+    )
+}
+
+/** How much of the dusk there is while the keyboard slides: gone as it sets off, back once it stands beside the forest. */
+private fun KeyboardView.duskShare() = when {
+    slide >= 1f -> 1f
+    dock == Dock.NONE -> (1f - slide * 6f).coerceAtLeast(0f)
+    else -> (slide * 6f - 5f).coerceAtLeast(0f)
 }
 
 /** Draws the sapling and the mushroom (full width only). */

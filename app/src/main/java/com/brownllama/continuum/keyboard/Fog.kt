@@ -3,7 +3,6 @@ package com.brownllama.continuum.keyboard
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
@@ -38,43 +37,63 @@ internal class Haze(val come: Float, val lifted: Float, val trees: Float) {
 
 /** Draws the fog, a sprite pixel at a time, as the forest is. */
 internal class Fog {
-    private val paint = Paint().apply { isFilterBitmap = false }
+    private val paint = pixelPaint()
+    /** When it was last worked out for the strip behind the grass: what is above the grass comes right after it, and is the same fog. */
+    private var workedOutAt = -1L
     private var image: Bitmap? = null
     private var px = IntArray(0)
     private val dst = RectF()
 
-    /** Over [cols] × [rows] sprite pixels of [u] px from ([left], [top]), in [color], and in the keyboard's [background] at its edge. */
+    /** How much shows through it (0..1) beyond the forest, over the keyboard's edge: rows of as many columns as [draw] was asked for, from the forest outwards. */
+    var through = FloatArray(0)
+        private set
+
+    /**
+     * Over [cols] × [rows] sprite pixels of [u] px from ([left], [top]), in [color], and in the keyboard's [background] at its edge;
+     * and works out what shows [through] it [beyond] that many columns. First [behindGrass], then above it.
+     */
     fun draw(
         c: Canvas, left: Float, top: Float, u: Float, cols: Int, rows: Int, onLeft: Boolean,
-        color: Int, background: Int, now: Long, haze: Haze,
+        color: Int, background: Int, now: Long, haze: Haze, beyond: Int, behindGrass: Boolean,
     ) {
         val img = image?.takeIf { it.width == cols && it.height == rows } ?: createBitmap(cols, rows).also {
             image = it
             px = IntArray(cols * rows)
+            workedOutAt = -1L
         }
+        dst.set(left, top, left + cols * u, top + rows * u)
+        val done = !behindGrass && workedOutAt >= 0 && now - workedOutAt < SAME_FRAME_MS
+        workedOutAt = if (behindGrass) now else -1L
+        if (done) return c.drawBitmap(img, null, dst, paint)
         // Two sheets of it drift past each other, both away from the keyboard.
         val way = if (onLeft) -1 else 1
         val near = way * now * 0.011f
         val far = way * now * 0.005f + 37f
+        fun billow(col: Int, row: Int) = 0.55f * pattern(col + near, row) + 0.45f * pattern(col + far, row + 23)
+        fun thick(v: Float, depth: Float, row: Int) = haze.at(v, depth, row / maxOf(1, rows - 1).toFloat()) * (0.68f + 0.27f * v)
         for (col in 0 until cols) {
             val depth = (if (onLeft) col else cols - 1 - col) / maxOf(1, cols - 1).toFloat()
             for (row in 0 until rows) {
-                val v = 0.55f * pattern(col + near, row) + 0.45f * pattern(col + far, row + 23)
-                val a = haze.at(v, depth, row / maxOf(1, rows - 1).toFloat())
+                val v = billow(col, row)
                 // Billows, light and dark, never so thick that the trees' shapes are quite lost; frayed towards the keyboard.
                 val edge = (depth / (EDGE * (0.35f + 1.3f * v))).coerceAtMost(1f)
                 val tint = ColorUtils.blendARGB(background, color, ease(edge) * (0.45f + 0.55f * v))
-                px[row * cols + col] = ((255 * a * (0.68f + 0.27f * v)).toInt() shl 24) or (tint and 0xFFFFFF)
+                px[row * cols + col] = ((255 * thick(v, depth, row)).toInt() shl 24) or (tint and 0xFFFFFF)
             }
         }
+        if (through.size != beyond * rows) through = FloatArray(beyond * rows)
+        for (row in 0 until rows) for (k in 0 until beyond) {
+            through[row * beyond + k] = 1f - thick(billow(if (onLeft) -1 - k else cols + k, row), 0f, row)
+        }
         img.setPixels(px, 0, cols, 0, 0, cols, rows)
-        dst.set(left, top, left + cols * u, top + rows * u)
         c.drawBitmap(img, null, dst, paint)
     }
 
     private companion object {
         /** How far from the keyboard (of the forest's width) the fog has its own colour. */
         const val EDGE = 0.35f
+        /** Two drawings this close together are of the same frame. */
+        const val SAME_FRAME_MS = 30L
         const val W = 128
         const val H = 64
 

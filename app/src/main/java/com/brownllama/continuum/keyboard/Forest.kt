@@ -112,10 +112,17 @@ internal class Marker(sprite: Sprite, val to: Dock) {
 /** The dark forest, drawn once into a bitmap at the sprite grid's size. */
 internal class Forest {
     private var image: Bitmap? = null
+    /** The dusk that falls over the keyboard's edge next to it, [DUSK_COLS] wide. */
+    private var dusk: Bitmap? = null
+    private var duskColors = IntArray(0)
+    /** [duskColors] as the fog lets them through; and whether [dusk] shows those. */
+    private var duskInFog = IntArray(0)
+    private var duskFogged = false
     private val fog = Fog()
     private var fogColor = 0
     private var builtCols = 0
     private var builtRows = 0
+    private var builtHidden = 0
     private var builtBackground = 0
     private var builtOnLeft = false
     private val src = Rect()
@@ -143,39 +150,97 @@ internal class Forest {
     /** [GrassField.noise] for this forest's [seed]. */
     private fun n(k: Int, salt: Int) = GrassField.noise(k + seed * 7919, salt)
 
-    /** Draws the forest over [area], in screen coordinates; in the fog if there is a [haze], or [sunk] (0..1) into the ground. Returns ms to the next frame, or -1. */
+    /**
+     * Draws the forest over [area], in screen coordinates; in the fog if there is a [haze], or [sunk] (0..1) into the ground.
+     * It goes on [ground] px below that, behind the grass, which is drawn on its own, before the grass ([behindGrass]).
+     * Returns ms to the next frame, or -1.
+     */
     fun draw(
-        c: Canvas, area: RectF, u: Float, keyboardOnLeft: Boolean, background: Int, now: Long, live: Boolean, haze: Haze? = null, sunk: Float = 0f,
+        c: Canvas, area: RectF, ground: Float, u: Float, keyboardOnLeft: Boolean, background: Int, now: Long, live: Boolean,
+        haze: Haze? = null, sunk: Float = 0f, behindGrass: Boolean = false,
     ): Long {
-        if (area.width() <= 0f || area.height() <= 0f) return -1
-        val cols = ceil(area.width() / u).toInt()
-        val rows = ceil(area.height() / u).toInt()
-        val img = image?.takeIf {
-            cols == builtCols && rows == builtRows && background == builtBackground && keyboardOnLeft == builtOnLeft
-        } ?: build(cols, rows, background, keyboardOnLeft)
+        val img = fit(area, ground, u, keyboardOnLeft, background) ?: return -1
+        val cols = img.width
+        val rows = img.height
         src.set(0, 0, cols, rows)
         // From the keyboard's edge, so its first column meets the keyboard exactly.
         val left = if (keyboardOnLeft) area.left else area.right - cols * u
         dst.set(left, area.top, left + cols * u, area.top + rows * u)
         c.save()
-        c.clipRect(area)
+        clip(c, area.left, area.right, area, ground, behindGrass)
         pixels.alpha = if (haze == null) 255 else (255 * haze.trees).toInt()
         if (sunk > 0f) {
             // The trees go down behind the grass, their eyes shut, the sky fading as they go.
             pixels.alpha = (255 * (1f - sunk)).toInt()
-            dst.offset(0f, kotlin.math.floor(rows * sunk) * u)
+            val down = floor(rows * sunk) * u
+            // The sky goes on above them.
+            src.set(0, 0, cols, 1)
+            dst.set(left, area.top, left + cols * u, area.top + down)
+            c.drawBitmap(img, src, dst, pixels)
+            src.set(0, 0, cols, rows)
+            dst.set(left, area.top + down, left + cols * u, area.top + down + rows * u)
             c.drawBitmap(img, src, dst, pixels)
             c.restore()
             return 0L
         }
         c.drawBitmap(img, src, dst, pixels)
-        var next = if (haze == null || haze.trees >= 1f) drawEyes(c, left, area.top, u, now, live) else 0L
+        var next = if (behindGrass) -1L else if (haze == null || haze.trees >= 1f) drawEyes(c, left, area.top, u, now, live) else 0L
         if (haze != null) {
-            fog.draw(c, left, area.top, u, cols, rows, keyboardOnLeft, fogColor, background, now, haze)
+            fog.draw(c, left, area.top, u, cols, rows, keyboardOnLeft, fogColor, background, now, haze, DUSK_COLS, behindGrass)
             next = 0L
         }
         c.restore()
         return next
+    }
+
+    /**
+     * Draws the dusk over the keyboard's edge at [edge], beside the forest in [area] (see [draw], which comes first), [strong] (0..1):
+     * the forest's own colours begin there. In the fog ([haze]) it shows only as far as the forest next to it does.
+     */
+    fun drawDusk(
+        c: Canvas, area: RectF, ground: Float, u: Float, keyboardOnLeft: Boolean, background: Int, edge: Float, strong: Float,
+        haze: Haze? = null, behindGrass: Boolean = false,
+    ) {
+        val shown = strong * (haze?.trees ?: 1f)
+        if (shown <= 0f || fit(area, ground, u, keyboardOnLeft, background) == null) return
+        val img = dusk ?: return
+        if (haze != null && fog.through.size == duskColors.size) {
+            for (i in duskColors.indices) {
+                val col = i % DUSK_COLS
+                val clear = fog.through[i - col + if (keyboardOnLeft) DUSK_COLS - 1 - col else col]
+                duskInFog[i] = ColorUtils.setAlphaComponent(duskColors[i], ((duskColors[i] ushr 24) * clear).toInt())
+            }
+            img.setPixels(duskInFog, 0, DUSK_COLS, 0, 0, DUSK_COLS, img.height)
+            duskFogged = true
+        } else if (duskFogged) {
+            img.setPixels(duskColors, 0, DUSK_COLS, 0, 0, DUSK_COLS, img.height)
+            duskFogged = false
+        }
+        val wide = DUSK_COLS * u
+        val left = if (keyboardOnLeft) edge - wide else edge
+        src.set(0, 0, img.width, img.height)
+        dst.set(left, area.top, left + wide, area.top + img.height * u)
+        c.save()
+        clip(c, left, left + wide, area, ground, behindGrass)
+        pixels.alpha = (255 * shown).toInt()
+        c.drawBitmap(img, src, dst, pixels)
+        c.restore()
+    }
+
+    /** Keeps the drawing to [left]..[right] beside the keys, or to the strip [behindGrass]. */
+    private fun clip(c: Canvas, left: Float, right: Float, area: RectF, ground: Float, behindGrass: Boolean) {
+        if (behindGrass) c.clipRect(left, area.bottom, right, area.bottom + ground) else c.clipRect(left, area.top, right, area.bottom)
+    }
+
+    /** The forest's picture for [area] and [ground], painted again only when something about it changed; null without room for one. */
+    private fun fit(area: RectF, ground: Float, u: Float, keyboardOnLeft: Boolean, background: Int): Bitmap? {
+        if (area.width() <= 0f || area.height() <= 0f) return null
+        val cols = ceil(area.width() / u).toInt()
+        val rows = ceil((area.height() + ground) / u).toInt()
+        val hidden = floor(ground / u).toInt()
+        return image?.takeIf {
+            cols == builtCols && rows == builtRows && hidden == builtHidden && background == builtBackground && keyboardOnLeft == builtOnLeft
+        } ?: build(cols, rows, hidden, background, keyboardOnLeft)
     }
 
     /** The eyes that are open now: red, with a faint glow round each; shut for a blink now and then. */
@@ -237,9 +302,10 @@ internal class Forest {
         fun dither(col: Int, row: Int) = if ((col + row) % 2 == 0) 0.25f else -0.25f
     }
 
-    /** Paints the forest, [cols] × [rows] pixels, beside a keyboard on the left ([onLeft]) or the right. */
-    private fun build(cols: Int, rows: Int, background: Int, onLeft: Boolean): Bitmap {
+    /** Paints the forest, [cols] × [rows] pixels, the last [hidden] behind the grass, beside a keyboard on the left ([onLeft]) or the right. */
+    private fun build(cols: Int, rows: Int, hidden: Int, background: Int, onLeft: Boolean): Bitmap {
         image?.recycle()
+        dusk?.recycle()
         val pal = Palette(background)
         fogColor = pal.fog
         val p = Canvas2(cols, rows, onLeft)
@@ -250,14 +316,14 @@ internal class Forest {
         row(p, 1, Needles(pal.mid, pal.midRim, pal.midShade), 0.32f, 0.46f, 0.34f, 0.46f, step = 9f, ground = 0.72f)
         mist(p, pal.mist, 0.70f, 0.10f, 0.42f, 2)
         tall(p, pal)
-        ferns(p, pal)
+        ferns(p, pal, rows - hidden / 2)
         mist(p, pal.mist, 0.95f, 0.09f, 0.34f, 3)
-        // Towards the keyboard the mist thickens into its colour, in uneven wisps, not a straight edge.
-        edgeFog(p, background)
+        dusk = meltIn(p, background, pal.mist)
         val bmp = createBitmap(cols, rows)
         bmp.setPixels(p.px, 0, cols, 0, 0, cols, rows)
         builtCols = cols
         builtRows = rows
+        builtHidden = hidden
         builtBackground = background
         builtOnLeft = onLeft
         image = bmp
@@ -393,17 +459,16 @@ internal class Forest {
         }
     }
 
-    /** Ferns arching out of the dark at the trees' feet. */
-    private fun ferns(p: Canvas2, pal: Palette) {
-        val rows = p.rows
-        for (col in 0 until p.cols) for (y in rows - 3 - (2 * GrassField.wave(col + seed % 997, 7f, 958)).toInt() until rows) p.put(col, y, pal.nearShade, true)
+    /** Ferns arching out of the dark at the trees' feet, on row [foot]. */
+    private fun ferns(p: Canvas2, pal: Palette, foot: Int) {
+        for (col in 0 until p.cols) for (y in foot - 3 - (2 * GrassField.wave(col + seed % 997, 7f, 958)).toInt() until p.rows) p.put(col, y, pal.nearShade, true)
         var x = 0
         while (x < p.cols + 4) {
             val h = 5 + n(x, 959) * 7
             for (a in FRONDS) for (i in 0 until (h * 1.3f).toInt()) {
                 val t = i / (h * 1.3f)
                 val col = (x + sin(a) * i).toInt()
-                val y = (rows - 2 - kotlin.math.cos(a) * i * (1 - 0.55f * t)).toInt()
+                val y = (foot - 2 - kotlin.math.cos(a) * i * (1 - 0.55f * t)).toInt()
                 p.put(col, y, if (a < 0 && t > 0.3f) pal.bark else pal.near, true)
                 // Leaflets under each frond.
                 if (i % 2 == 1) p.put(col, y + 1, pal.trunk, true)
@@ -430,22 +495,62 @@ internal class Forest {
         }
     }
 
-    /** Within [FOG] of the keyboard, the forest fades into the keyboard's [background] like mist. */
-    private fun edgeFog(p: Canvas2, background: Int) {
+    /**
+     * Makes the keyboard and the forest one picture. The keyboard's [background] darkens to the haze the trees stand in, slowly,
+     * from [DUSK_COLS] inside the keyboard to [DUSK] of the way through the forest; and out of that haze the trees come, bit by
+     * bit, whole only at [CLEAR]. Returns the part over the keyboard.
+     */
+    private fun meltIn(p: Canvas2, background: Int, mist: Int): Bitmap {
+        val haze = hazes(p, mist)
+        val over = IntArray(DUSK_COLS * p.rows)
+        // From a light keyboard it is further down into the night, so it takes longer.
+        val light = ColorUtils.calculateLuminance(background).toFloat()
+        val long = DUSK_COLS + (DUSK + 0.3f * light) * p.cols
+        val clear = (CLEAR + 0.2f * light) * p.cols
         for (r in 0 until p.rows) {
-            // Smooth from row to row: a slow swell, a quicker ripple, and gentle noise eased between points.
-            val b = r / 9f
-            val i = b.toInt()
-            val f = (b - i).let { it * it * (3f - 2f * it) }
-            val wisp = n(i, 981) * (1f - f) + n(i + 1, 981) * f
-            val reach = FOG * (0.8f + 0.22f * sin(r * 0.065 + 1.7 + seed).toFloat() + 0.12f * sin(r * 0.22).toFloat() + 0.3f * (wisp - 0.5f))
+            // Never quite the same from row to row, but only gently, or it would look like an edge again.
+            val sway = 1f + 0.07f * sin(r * 0.05f + seed % 997) + 0.08f * (GrassField.wave(r, 16f, 981) - 0.5f)
+            // Grainy, so that its columns don't show as stripes.
+            fun dark(col: Int) = ease((col + 2f * GrassField.noise(r * 1000 + col, 982) - 1f) / (long * sway))
+            for (col in 0 until DUSK_COLS) {
+                val i = r * DUSK_COLS + if (p.onLeft) col else DUSK_COLS - 1 - col
+                over[i] = ColorUtils.setAlphaComponent(haze[r], (255 * dark(col)).roundToInt())
+            }
             for (col in 0 until p.cols) {
-                val t = (p.depth(col) / reach).coerceIn(0f, 1f)
-                val a = 1f - t * t * (3f - 2f * t) // smoothstep: soft at both ends
-                p.blend(r * p.cols + col, background, a)
+                val i = r * p.cols + if (p.onLeft) col else p.cols - 1 - col
+                val air = ColorUtils.blendARGB(background, haze[r], dark(DUSK_COLS + col))
+                p.px[i] = ColorUtils.blendARGB(air, p.px[i], ease(col / (clear * sway)))
             }
         }
+        duskColors = over
+        duskInFog = IntArray(over.size)
+        duskFogged = false
+        return createBitmap(DUSK_COLS, p.rows).also { it.setPixels(over, 0, DUSK_COLS, 0, 0, DUSK_COLS, p.rows) }
     }
+
+    /** The colour of the air between the trees, row by row: what the forest looks like there from afar, with a little [mist]. */
+    private fun hazes(p: Canvas2, mist: Int): IntArray {
+        val sums = Array(p.rows) { r ->
+            val sum = FloatArray(4)
+            for (col in 0 until p.cols) {
+                val color = p.px[r * p.cols + col]
+                // Not the moon and the stars.
+                if (ColorUtils.calculateLuminance(color) > 0.08) continue
+                for (k in 0..2) sum[k] += ((color shr (16 - 8 * k)) and 255).toFloat()
+                sum[3]++
+            }
+            sum
+        }
+        return IntArray(p.rows) { r ->
+            val sum = FloatArray(4)
+            for (near in max(0, r - BLUR)..min(p.rows - 1, r + BLUR)) for (k in 0..3) sum[k] += sums[near][k]
+            fun part(k: Int) = (sum[k] / max(1f, sum[3])).toInt()
+            ColorUtils.blendARGB(android.graphics.Color.rgb(part(0), part(1), part(2)), mist, 0.12f)
+        }
+    }
+
+    /** [t] in 0..1, soft at both ends. */
+    private fun ease(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 
     /** Pairs of eyes in the dark between the near trees' trunks, each with its own times. */
     private fun placeEyes(p: Canvas2) {
@@ -459,7 +564,7 @@ internal class Forest {
             val row = (rows * (0.60f + 0.24f * n(k, 971))).toInt().coerceAtMost(rows - 4)
             k++
             if (col < 2 || row < 2) continue
-            if (p.depth(col) < FOG * 1.3f || p.depth(col + EYES_WIDE - 1) < FOG * 1.3f || p.depth(col) > 0.94f || p.depth(col + EYES_WIDE - 1) > 0.94f) continue
+            if (p.depth(col) < EYES_FROM || p.depth(col + EYES_WIDE - 1) < EYES_FROM || p.depth(col) > 0.94f || p.depth(col + EYES_WIDE - 1) > 0.94f) continue
             if ((-1..EYES_WIDE).any { dx -> (0..1).any { p.near[(row + it) * cols + (col + dx).coerceIn(0, cols - 1)] } }) continue
             if (eyes.any { kotlin.math.abs(it.col - col) < 10 && kotlin.math.abs(it.row - row) < 7 }) continue
             val period = 7_000L + (n(k, 972) * 7_000).toLong()
@@ -483,8 +588,14 @@ internal class Forest {
         private val FRONDS = floatArrayOf(-1.15f, -0.75f, -0.35f, 0.3f, 0.7f, 1.1f)
         /** How far from the keyboard (a fraction of the forest's width) the trees grow lower and sparser. */
         private const val EDGE = 0.6f
-        /** How far from the keyboard its colour reaches into the forest as fog, on average. */
-        private const val FOG = 0.2f
+        /** How far over the keyboard the dusk begins (sprite pixels), and how far into the forest (of its width) it is night, and the trees are clear. */
+        private const val DUSK_COLS = 26
+        private const val DUSK = 0.55f
+        private const val CLEAR = 0.7f
+        /** How far from the keyboard the eyes are, at least. */
+        private const val EYES_FROM = 0.4f
+        /** Over how many rows up and down the haze's colour is evened out. */
+        private const val BLUR = 9
 
         /** [a] turned [t] of the way towards [b], round the colour wheel the short way (degrees). */
         private fun mixHue(a: Float, b: Float, t: Float): Float {
