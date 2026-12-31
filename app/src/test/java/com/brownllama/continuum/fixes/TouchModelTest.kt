@@ -213,4 +213,40 @@ class TouchModelTest {
             assertTrue(io.awaitTermination(5, TimeUnit.SECONDS))
         }
     }
+
+    @Test fun `one hand learns on its own and leaves both hands' taps as they were`() {
+        val m = model()
+        repeat(40) { for (w in words) m.learn(qwerty, Mode.MINI, mini(w, 0.4f), w) }
+        val both = m.shape(qwerty, Mode.MINI)!!.dx['o' - 'a']
+        repeat(40) { for (w in words) m.learn(qwerty, Mode.MINI, mini(w, -0.3f), w, TouchModel.Hold.RIGHT) }
+        assertEquals("both hands unchanged", both, m.shape(qwerty, Mode.MINI, TouchModel.Hold.BOTH)!!.dx['o' - 'a'], 0f)
+        assertEquals(-0.3f, m.shape(qwerty, Mode.MINI, TouchModel.Hold.RIGHT)!!.dx['o' - 'a'], 0.08f)
+        // The other hand has learned nothing of its own: it goes by both.
+        assertEquals(both, m.shape(qwerty, Mode.MINI, TouchModel.Hold.LEFT)!!.dx['o' - 'a'], 0f)
+    }
+
+    @Test fun `one hand starts out as both hands and moves away as its own taps add up`() {
+        val m = model()
+        repeat(40) { for (w in words) m.learn(qwerty, Mode.FULL, full(w, 0.2f, 0.2f), w) }
+        val both = m.shape(qwerty, Mode.FULL)!!
+        assertTrue(m.learn(qwerty, Mode.FULL, full("hello", -0.2f, 0.2f), "hello", TouchModel.Hold.LEFT))
+        val few = m.shape(qwerty, Mode.FULL, TouchModel.Hold.LEFT)!!.dx['e' - 'a']
+        assertTrue("one word: still nearer both hands, $few", few in 0.05f..both.dx['e' - 'a'])
+        repeat(40) { for (w in words) m.learn(qwerty, Mode.FULL, full(w, -0.2f, 0.2f), w, TouchModel.Hold.LEFT) }
+        val left = m.shape(qwerty, Mode.FULL, TouchModel.Hold.LEFT)!!
+        assertEquals(-0.2f, left.dx['e' - 'a'], 0.04f)
+        assertEquals("down as both hands", 0.2f, left.dy['e' - 'a'], 0.04f)
+    }
+
+    @Test fun `the way the phone is held now is what the decoder gets, and it is kept`() {
+        val file = File(tmp.root, "touch.tsv")
+        val m = model(file)
+        repeat(40) { for (w in words) m.learn(qwerty, Mode.MINI, mini(w, -0.3f), w, TouchModel.Hold.RIGHT) }
+        assertNull("nothing learned with both hands", m.shape(qwerty, Mode.MINI))
+        m.hold = TouchModel.Hold.RIGHT
+        val right = m.shape(qwerty, Mode.MINI)!!.dx['o' - 'a']
+        assertEquals(-0.3f, right, 0.08f)
+        m.save()
+        assertEquals(right, model(file).shape(qwerty, Mode.MINI, TouchModel.Hold.RIGHT)!!.dx['o' - 'a'], 0f)
+    }
 }

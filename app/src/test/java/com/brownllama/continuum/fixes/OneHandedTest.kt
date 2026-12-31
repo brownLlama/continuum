@@ -43,6 +43,17 @@ class OneHandedTest {
 
     private fun savedDock(k: Keyboard) = PreferenceManager.getDefaultSharedPreferences(k.context).getString(Prefs.DOCK, null)
 
+    @Test fun `taps one-handed are learned as one hand's`() {
+        val k = keyboard(mapOf(Prefs.DOCK to "right"))
+        assertEquals(com.brownllama.continuum.prediction.TouchModel.Hold.RIGHT, k.ime.touch.hold)
+        k.type("hello"); k.space()
+        k.type("there"); k.space()
+        val p = k.ime.pendingTouch
+        assertEquals(com.brownllama.continuum.prediction.TouchModel.Hold.RIGHT, p?.hold)
+        k.ime.onDockChange(Dock.NONE)
+        assertEquals(com.brownllama.continuum.prediction.TouchModel.Hold.BOTH, k.ime.touch.hold)
+    }
+
     @Test fun `holding and dragging the grass moves nothing`() {
         val k = keyboard()
         assertTrue("there is grass", k.view.grassHeight > 0)

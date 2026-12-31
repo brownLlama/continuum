@@ -64,26 +64,38 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         var shape: Shape? = null
     }
 
+    /** How the phone is held: the keyboard across it for both hands, or kept to one side for one. */
+    enum class Hold { BOTH, LEFT, RIGHT }
+
+    /**
+     * How the phone is held now, for [shape]. A thumb reaching across a keyboard kept to one side lands elsewhere than
+     * two hands do: each learns on its own, one hand only how it differs from both, so it starts out as both do.
+     */
+    @Volatile var hold = Hold.BOTH
+
     private val groups = HashMap<String, Group>()
     private var dirty = 0
 
     private val loading = Loading(io) { load() }
 
-    /** How [layout] and [mode] are named in the file. */
-    private fun groupKey(layout: KeyLayout, mode: Mode) = layout.id + "/" + mode.name.lowercase(Locale.ROOT)
+    /** How [layout], [mode] and [hold] are named in the file: both hands as before there was a choice. */
+    private fun groupKey(layout: KeyLayout, mode: Mode, hold: Hold = Hold.BOTH) =
+        layout.id + "/" + mode.name.lowercase(Locale.ROOT) + if (hold == Hold.BOTH) "" else "/" + hold.name.lowercase(Locale.ROOT)
 
-    /** How this user taps on [layout] in [mode], or null while nothing has been learned there. */
-    fun shape(layout: KeyLayout, mode: Mode): Shape? {
+    /** How this user taps on [layout] in [mode] held as [hold], or null while nothing has been learned there. */
+    fun shape(layout: KeyLayout, mode: Mode, hold: Hold = this.hold): Shape? {
         loading.await()
-        val g = groups[groupKey(layout, mode)] ?: return null
-        return g.shape ?: build(g, mode).also { g.shape = it }
+        val both = groups[groupKey(layout, mode)]?.let { g -> g.shape ?: build(g, mode, null).also { g.shape = it } }
+        if (hold == Hold.BOTH) return both
+        val g = groups[groupKey(layout, mode, hold)] ?: return both
+        return g.shape ?: build(g, mode, both).also { g.shape = it }
     }
 
-    /** The user kept the word with letters-only [key], typed with [taps] on [layout] in [mode]. */
-    fun learn(layout: KeyLayout, mode: Mode, taps: List<Tap>, key: String): Boolean {
+    /** The user kept the word with letters-only [key], typed with [taps] on [layout] in [mode] held as [hold]. */
+    fun learn(layout: KeyLayout, mode: Mode, taps: List<Tap>, key: String, hold: Hold = Hold.BOTH): Boolean {
         loading.await()
         if (taps.size != key.length || key.any { it !in 'a'..'z' }) return false
-        val now = shape(layout, mode)
+        val now = shape(layout, mode, hold)
         val used = ArrayList<Int>(taps.size)
         val r = Array(taps.size) { FloatArray(2) }
         for (i in taps.indices) {
@@ -92,29 +104,38 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
             used += i
         }
         if (used.size < MIN_TAPS) return false
-        val group = groups.getOrPut(groupKey(layout, mode)) { Group() }
-        for (i in used) {
-            if (mode == Mode.MINI) spread(group, key[i] - 'a', r[i], now)
-            add(group, key[i] - 'a', r[i])
-            if (mode == Mode.MINI) height(group, layout, key[i] - 'a', taps[i])
-        }
-        changed(group)
+        val both = if (hold == Hold.BOTH) null else shape(layout, mode, Hold.BOTH)
+        val group = groups.getOrPut(groupKey(layout, mode, hold)) { Group() }
+        for (i in used) take(group, layout, mode, taps[i], key[i] - 'a', r[i], now, both)
+        changed()
         return true
     }
 
     /** The user deleted [tap] and typed [letter] in its place: it was meant for [letter]. */
-    fun learnTap(layout: KeyLayout, mode: Mode, tap: Tap, letter: Char): Boolean {
+    fun learnTap(layout: KeyLayout, mode: Mode, tap: Tap, letter: Char, hold: Hold = Hold.BOTH): Boolean {
         loading.await()
         if (tap.exact >= 0 || letter !in 'a'..'z') return false
         val r = FloatArray(2)
-        val now = shape(layout, mode)
+        val now = shape(layout, mode, hold)
         if (!residual(layout, mode, tap, letter - 'a', now, r)) return false
-        val group = groups.getOrPut(groupKey(layout, mode)) { Group() }
-        if (mode == Mode.MINI) spread(group, letter - 'a', r, now)
-        add(group, letter - 'a', r)
-        if (mode == Mode.MINI) height(group, layout, letter - 'a', tap)
-        changed(group)
+        val both = if (hold == Hold.BOTH) null else shape(layout, mode, Hold.BOTH)
+        take(groups.getOrPut(groupKey(layout, mode, hold)) { Group() }, layout, mode, tap, letter - 'a', r, now, both)
+        changed()
         return true
+    }
+
+    /**
+     * Takes [tap] on letter [c], [r] from its key's centre, into [group]; with [both] (one hand), as how far it is from
+     * where both hands' taps land, which is where one hand starts out.
+     */
+    private fun take(group: Group, layout: KeyLayout, mode: Mode, tap: Tap, c: Int, r: FloatArray, now: Shape?, both: Shape?) {
+        if (mode == Mode.MINI) spread(group, c, r, now)
+        if (both != null) {
+            r[0] -= both.dx[c] / Decoder.sigmaX(mode)
+            r[1] -= both.dy[c] / Decoder.sigmaY(mode)
+        }
+        add(group, c, r)
+        if (mode == Mode.MINI) height(group, layout, c, tap)
     }
 
     /** Mini mode: [tap], meant for letter [c], landed this high in [c]'s row. */
@@ -149,9 +170,9 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         group.all.add(r[0], r[1], MAX_ALL_N)
     }
 
-    /** [group] learned something: work its shape out again, save now and then. */
-    private fun changed(group: Group) {
-        group.shape = null
+    /** Something was learned: the shapes are worked out again (one hand's go by both hands'), saved now and then. */
+    private fun changed() {
+        for (g in groups.values) g.shape = null
         if (++dirty >= SAVE_EVERY) save()
     }
 
@@ -221,8 +242,8 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         }
     }
 
-    /** The learned offsets as the decoder uses them. */
-    private fun build(g: Group, mode: Mode): Shape {
+    /** The learned offsets as the decoder uses them; one hand's [g] holds how far they are from [both]'s. */
+    private fun build(g: Group, mode: Mode, both: Shape?): Shape {
         val sx = Decoder.sigmaX(mode)
         val sy = Decoder.sigmaY(mode)
         val a = g.all
@@ -234,25 +255,27 @@ class TouchModel(private val file: File, private val io: Executor? = null) {
         for (c in 0 until 26) {
             val l = g.letters[c]
             val w = l.n / (l.n + PRIOR_LETTER)
-            dx[c] = (gx + (l.dx - gx) * w).coerceIn(-MAX_OFFSET, MAX_OFFSET) * sx
-            dy[c] = if (mode == Mode.FULL) (gy + (l.dy - gy) * w).coerceIn(-MAX_OFFSET, MAX_OFFSET) * sy else 0f
+            val fromX = (both?.dx?.get(c) ?: 0f) / sx
+            val fromY = (both?.dy?.get(c) ?: 0f) / sy
+            dx[c] = (fromX + gx + (l.dx - gx) * w).coerceIn(-MAX_OFFSET, MAX_OFFSET) * sx
+            dy[c] = if (mode == Mode.FULL) (fromY + gy + (l.dy - gy) * w).coerceIn(-MAX_OFFSET, MAX_OFFSET) * sy else 0f
         }
         if (mode != Mode.MINI) return Shape(dx, dy)
-        val spread = spreadOf(g)
+        val spread = spreadOf(g, both?.spread ?: 1f)
         // Each row's height, from the overall average height toward the row's own as its taps add up.
         val rows = g.rows
         val total = rows.sumOf { it.n.toDouble() }.toFloat()
-        if (total < MIN_ROW_TAPS) return Shape(dx, dy, spread = spread)
+        if (total < MIN_ROW_TAPS) return Shape(dx, dy, both?.rowY, both?.rowSpread ?: 1f, spread)
         val all = rows.sumOf { (it.n * it.mean).toDouble() }.toFloat() / total
         val rowY = FloatArray(3) { r -> all + (rows[r].mean - all) * rows[r].n / (rows[r].n + PRIOR_ROW) }
         val pooled = sqrt(rows.sumOf { (it.n * it.variance).toDouble() }.toFloat() / total)
         return Shape(dx, dy, rowY, maxOf(MIN_ROW_SPREAD, pooled * ROW_SPREAD_FACTOR), spread)
     }
 
-    /** How widely [g]'s taps spread, times the usual: from 1 toward the user's own as taps add up, never quite as little. */
-    private fun spreadOf(g: Group): Float {
+    /** How widely [g]'s taps spread, times the usual: from [from] toward the user's own as taps add up, never quite as little. */
+    private fun spreadOf(g: Group, from: Float): Float {
         val own = (SPREAD_BASE + SPREAD_SHARE * sqrt(g.spread)).coerceIn(MIN_SPREAD, MAX_SPREAD)
-        return 1f + (own - 1f) * g.spreadN / (g.spreadN + PRIOR_SPREAD)
+        return from + (own - from) * g.spreadN / (g.spreadN + PRIOR_SPREAD)
     }
 
     /** Where letter [c]'s key is across, in [mode]'s units. */

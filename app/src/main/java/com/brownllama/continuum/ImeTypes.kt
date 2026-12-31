@@ -4,11 +4,13 @@ package com.brownllama.continuum
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
+import com.brownllama.continuum.prediction.TouchModel
 import com.brownllama.continuum.stats.TypingStats
 
-/** The last committed word's taps, for [touch] once it's clear the word was kept. */
+/** The last committed word's taps, for [touch] once it's clear the word was kept; [hold] is how the phone was held. */
 internal class PendingTouch(
     val layout: KeyLayout, val mode: Mode, val taps: List<Tap>, val key: String, val fixed: List<Pair<Tap, Char>>,
+    val hold: TouchModel.Hold = TouchModel.Hold.BOTH,
 )
 
 /** The last committed word, for [stats] once it's clear it was kept ([flushTouch]) or taken back. */
