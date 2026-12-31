@@ -13,7 +13,7 @@ internal fun ContinuumIME.setShift(s: Shift) {
 }
 
 /** Capitalise at the start of a field and after sentence-ending punctuation. */
-internal fun ContinuumIME.updateAutoShift() {
+internal fun ContinuumIME.updateAutoShift(): Unit = traced("autoShift") {
     if (shift == Shift.LOCK) return
     if (!autoCaps || !capsAllowed || taps.isNotEmpty()) {
         if (taps.isEmpty() && shift == Shift.ON && !autoCaps) setShift(Shift.OFF)
@@ -57,7 +57,8 @@ internal fun ContinuumIME.alternativesFor(word: String): List<String>? {
 
 /** The cursor, or the place [back] characters before it, is at the start of the field, a line, or a sentence ("Done. |"). */
 internal fun ContinuumIME.atSentenceStart(ic: InputConnection? = editor(), back: Int = 0): Boolean {
-    val before = ic?.getTextBeforeCursor(3 + back, 0)?.toString()?.dropLast(back) ?: return false
+    val read = if (back == 0 && freshBefore != null) textBefore(3) else ic?.getTextBeforeCursor(3 + back, 0)
+    val before = read?.toString()?.dropLast(back) ?: return false
     val trimmed = before.trimEnd(' ')
     return trimmed.isEmpty() && before.length < 3 ||
         trimmed.isNotEmpty() && trimmed.last() in SENTENCE_END && before.endsWith(" ") ||

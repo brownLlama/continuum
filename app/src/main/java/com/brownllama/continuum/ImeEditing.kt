@@ -16,7 +16,7 @@ import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.stats.TypingStats
 
 /** A tap on the letters: joins the word being typed (or expands a text shortcut). */
-internal fun ContinuumIME.handleLetterTap(tap: Tap) {
+internal fun ContinuumIME.handleLetterTap(tap: Tap): Unit = traced("tap") {
     val upper = shift != Shift.OFF
     val t = tap.copy(upper = upper)
     lastExpansion = null
@@ -117,7 +117,7 @@ internal fun ContinuumIME.handleText(text: String, insideWord: Boolean = false) 
 }
 
 /** Backspace: takes the last letter off the word being typed, else deletes or undoes what came before. */
-internal fun ContinuumIME.handleBackspace() {
+internal fun ContinuumIME.handleBackspace(): Unit = traced("backspace") {
     val ic = editor() ?: return
     if (taps.isNotEmpty()) {
         rememberDeletedWord()
@@ -245,7 +245,7 @@ internal fun ContinuumIME.handleDeleteWord() {
 }
 
 /** Space: commits the word being typed, with a space (after a space, may make it a full stop). */
-internal fun ContinuumIME.handleSpace(tap: Tap? = null) {
+internal fun ContinuumIME.handleSpace(tap: Tap? = null): Unit = traced("space") {
     val ic = editor() ?: return
     lastExpansion = null
     pendingGlue = null
@@ -332,7 +332,7 @@ internal fun ContinuumIME.handleShift() {
 }
 
 /** Suggestion [slot] was tapped: it takes the place of the word being typed, or follows the last one. */
-internal fun ContinuumIME.handleSuggestion(slot: Int) {
+internal fun ContinuumIME.handleSuggestion(slot: Int): Unit = traced("suggestion") {
     val word = slots.getOrNull(slot).orEmpty()
     if (word.isEmpty()) return
     val ic = editor() ?: return

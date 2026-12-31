@@ -92,7 +92,7 @@ internal fun ContinuumIME.applyTouchPrefs() {
 }
 
 /** The last committed word was kept (another word started, or the field was left). */
-internal fun ContinuumIME.flushTouch() {
+internal fun ContinuumIME.flushTouch(): Unit = traced("flushTouch") {
     pendingWord?.let {
         stats.word(it.mode, it.outcome)
         if (it.split) stats.split(it.mode)

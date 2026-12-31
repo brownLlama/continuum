@@ -1,5 +1,6 @@
 package com.brownllama.continuum.prediction
 
+import com.brownllama.continuum.traced
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
@@ -51,9 +52,18 @@ class NextWordNet private constructor(
     /** Sentences being worked out now, by another thread too: whoever needs one meanwhile waits for it. */
     private val pending = HashMap<List<String>, java.util.concurrent.CountDownLatch>()
 
-    /** The last few sentences asked about (the word typed, and the one before when it is read again), and their [lifts]. */
-    private val recent = object : LinkedHashMap<List<String>, FloatArray>(8, 0.75f, true) {
+    /**
+     * The last few sentences asked about, and their [lifts]: the word typed, the readings of the last two words that the
+     * next one may fix ([Decoder.recheck], [Decoder.recheckTwo]) and the sentences before them. By their last [MAX_WORDS]
+     * words, all that is read of them.
+     */
+    private val recent = object : LinkedHashMap<List<String>, FloatArray>(KEEP, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<String>, FloatArray>?) = size > KEEP
+    }
+
+    /** What the GRU had read after each start of the last few sentences ([state]): a word more is one step. */
+    private val states = object : LinkedHashMap<List<String>, FloatArray>(KEEP_STATES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<String>, FloatArray>?) = size > KEEP_STATES
     }
 
     /**
@@ -61,17 +71,17 @@ class NextWordNet private constructor(
      * is on the whole (ln), by [id]; a word it doesn't know gets what unknown words share.
      */
     fun lifts(words: List<String>): FloatArray {
-        val key = words.toList()
+        val key = words.takeLast(MAX_WORDS)
         while (true) {
             val other = synchronized(lock) {
                 recent[key]?.let { return it }
                 pending[key].also { if (it == null) pending[key] = java.util.concurrent.CountDownLatch(1) }
             }
             if (other == null) break
-            other.await()
+            traced("netWait") { other.await() }
         }
         try {
-            val out = work(key)
+            val out = traced("netWork") { work(key) }
             synchronized(lock) { recent[key] = out }
             return out
         } finally {
@@ -99,11 +109,28 @@ class NextWordNet private constructor(
         return out
     }
 
-    /** What the GRU has read of [words]. */
+    /** What the GRU has read of [words]: from the state after the longest start of them read lately ([states]). */
     private fun state(words: List<String>): FloatArray {
-        var state = step(FloatArray(h), START)
-        for (w in words.takeLast(MAX_WORDS)) state = step(state, id(w).let { if (it < 0) UNKNOWN else it })
+        val w = words.takeLast(MAX_WORDS)
+        var n = w.size
+        var found: FloatArray? = null
+        synchronized(lock) {
+            while (found == null && n >= 0) {
+                found = states[w.subList(0, n)]
+                if (found == null) n--
+            }
+        }
+        var state = found ?: step(FloatArray(h), START).also { n = 0; keepState(emptyList(), it) }
+        for (i in n until w.size) {
+            state = step(state, id(w[i]).let { if (it < 0) UNKNOWN else it })
+            keepState(w.subList(0, i + 1).toList(), state)
+        }
         return state
+    }
+
+    /** Keeps [state], what the GRU had read after [words], for [state]. */
+    private fun keepState(words: List<String>, state: FloatArray) {
+        synchronized(lock) { states[words] = state }
     }
 
     /** The last layer: [state] as a point among the word embeddings, with what was learned from the person added. */
@@ -213,7 +240,7 @@ class NextWordNet private constructor(
     }
 
     /** The [lifts] after [words] if they were worked out already (by another thread too), else null: never waits. */
-    fun cached(words: List<String>): FloatArray? = synchronized(lock) { recent[words] }
+    fun cached(words: List<String>): FloatArray? = words.takeLast(MAX_WORDS).let { key -> synchronized(lock) { recent[key] } }
 
     /** How likely word [id] is after the sentence [lifts] were worked out for (ln). */
     fun logProb(lifts: FloatArray, id: Int): Float = lifts[id] + unigram[id]
@@ -263,8 +290,10 @@ class NextWordNet private constructor(
         const val START = 1
         /** Of a long sentence, only its last words are read. */
         const val MAX_WORDS = 24
-        /** Sentences whose lifts are kept. */
-        private const val KEEP = 8
+        /** Sentences whose lifts are kept: what the last few words asked for, about four each (120 KB each). */
+        private const val KEEP = 16
+        /** Starts of sentences whose GRU state is kept ([states]; 1.3 KB each). */
+        private const val KEEP_STATES = 64
         /** How far one word typed moves the correction learned from the person ([learn]). */
         @JvmField var LEARN = 0.005f
         /** How much of the correction fades with each word learned: half of it is gone after about 30,000 words. */

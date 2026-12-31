@@ -1,5 +1,6 @@
 package com.brownllama.continuum.prediction
 
+import com.brownllama.continuum.traced
 import com.brownllama.continuum.keyboard.KeyLayout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.exp
@@ -20,7 +21,7 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
     fun share(language: Language): Float = shares.last().let { if (language == a.dict.language) it else 1 - it }
 
     /** The [words] (keys) before the cursor, first to last: what is typed next is likely in their language. */
-    fun readAfter(words: List<String>) {
+    fun readAfter(words: List<String>): Unit = traced("readAfter") {
         val out = FloatArray(words.size + 1)
         var p = prior
         out[0] = p
