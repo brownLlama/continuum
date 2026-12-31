@@ -13,7 +13,7 @@ internal object Wind {
     /** The wind dies down this long after the last touch (a keyboard left open costs nothing then); a gust blows to its end. */
     const val REST_AFTER_MS = 20_000L
     /** Columns that lean together, so neighbours stay joined up and it looks like grass, not static. */
-    const val SEGMENT = 10
+    const val SEGMENT = 12
     private const val MAX_GUST_MS = 3_400L
     private const val MAX_SWEEP_MS = 1_800L
     private const val CALM_SHARE = 0.1f
@@ -83,7 +83,7 @@ internal object Wind {
     }
 
     /** How many pixels the tips lean at most, in grass [rows] tall (for the strongest gust). */
-    internal fun maxLean(rows: Int) = (rows * 0.3f).coerceIn(1f, 3f)
+    internal fun maxLean(rows: Int) = (rows * 0.3f).coerceIn(1f, 3.7f)
 
     /** How hard the wind blows at [col] of [columns] at [now] (uptime ms, 0: calm .. 1: the gust's peak, times its force). */
     fun strength(col: Int, columns: Int, now: Long): Float {

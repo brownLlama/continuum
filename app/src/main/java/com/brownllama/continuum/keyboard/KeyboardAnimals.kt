@@ -54,6 +54,8 @@ internal fun KeyboardView.randomBetween(range: LongRange) = range.first + kotlin
 /** Draws the visiting animal and asks for its next frame (or the next visit once it has gone). */
 internal fun KeyboardView.drawAnimal(c: Canvas) {
     if (!animal.visiting) return
+    // Where the grass is thick, below its longest blades.
+    animal.grassTop = grassBottom - grassHeight * 0.75f
     val next = animal.draw(c, width.toFloat(), SystemClock.uptimeMillis())
     leavePrints()
     // Redraw only when it next moves a pixel or changes frame, not every display frame.
@@ -61,7 +63,7 @@ internal fun KeyboardView.drawAnimal(c: Canvas) {
 }
 
 /** How many sprite pixels above the bottom of the grass the animals walk, so there is grass under their feet. */
-internal const val ANIMAL_FEET_ROWS = 3
+internal const val ANIMAL_FEET_ROWS = 4
 
 /** How many sprite pixels above the ground of the grass the animals' feet are. */
 internal fun KeyboardView.animalFeetRows(): Int {

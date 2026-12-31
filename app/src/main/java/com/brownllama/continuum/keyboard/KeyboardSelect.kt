@@ -83,7 +83,7 @@ internal fun KeyboardView.performSelectionButton(cut: Boolean) {
     jarChosen = if (cut) 2 else 1
     jarAt = now
     val u = spritePx
-    fireflies.funnel(if (cut) spotCutX else spotCopyX, jarTop() + 13 * u, cut, now)
+    fireflies.funnel(if (cut) spotCutX else spotCopyX, jarTop() + 18 * u, cut, now)
     timer.removeCallbacks(jarClick)
     timer.removeCallbacks(jarDone)
     timer.postDelayed(jarClick, JAR_SHUT_MS)
@@ -129,18 +129,18 @@ internal fun KeyboardView.drawJars(c: Canvas) {
         val x = if (cut) spotCutX else spotCopyX
         val chosen = jarChosen == j
         var alpha = 255
-        var lift = 5f * u + (kotlin.math.sin(now / 320.0 + j).toFloat() * 0.6f * u)
+        var lift = 7f * u + (kotlin.math.sin(now / 320.0 + j).toFloat() * 0.9f * u)
         var glow = 0f
         var sparks = 0f
         if (!choosing) {
             if (!chosen) {
                 // The other jar stays until the fireflies are in and the lid has shut, then it goes.
                 if (t > JAR_SHUT_MS) alpha = (255 * (1f - (t - JAR_SHUT_MS) / JAR_OTHER_FADE_MS.toFloat())).toInt().coerceIn(0, 255)
-                lift = if (t < JAR_LID_MS) lift else 5f * u
+                lift = if (t < JAR_LID_MS) lift else 7f * u
             } else {
                 lift = when {
-                    t < JAR_LID_MS -> 5f * u
-                    t < JAR_SHUT_MS -> 5f * u * (1f - (t - JAR_LID_MS).toFloat() / (JAR_SHUT_MS - JAR_LID_MS))
+                    t < JAR_LID_MS -> 7f * u
+                    t < JAR_SHUT_MS -> 7f * u * (1f - (t - JAR_LID_MS).toFloat() / (JAR_SHUT_MS - JAR_LID_MS))
                     else -> 0f
                 }
                 // Lit from inside as the fireflies come in, brightest just after the click.
@@ -162,72 +162,98 @@ private fun KeyboardView.drawJar(c: Canvas, cx: Float, top: Float, cut: Boolean,
     val left = cx - JAR_W * u / 2f
     val accent = if (cut) CUT_ICON else COPY_ICON
     // Fills with [argb] at [a], faded by the jar's [alpha].
-    fun fillColor(argb: Int, a: Int = 255) { fill.color = ColorUtils.setAlphaComponent(argb, (a * alpha / 255).coerceIn(0, 255)) }
-    // The glass: a tint of the jar's colour, brighter when it is lit from inside, with a pale highlight down its left.
-    for (r in 3 until JAR_ROWS) {
-        val row = JAR[r]
-        var col = 0
-        while (col < JAR_W) {
-            val ch = row[col]
-            if (ch == '.') { col++; continue }
-            var end = col
-            while (end < JAR_W && row[end] == ch) end++
-            when (ch) {
-                '#' -> fillColor(0xFFFFFF, 190)
-                'g' -> fillColor(accent, (50 + 120 * glow).toInt())
-                'h' -> fillColor(0xFFFFFF, 120)
+    fun fillColor(argb: Int, a: Int = 255) { pixels.color = ColorUtils.setAlphaComponent(argb, (a * alpha / 255).coerceIn(0, 255)) }
+    // Rows [rows] of the jar, [up] px above their place, each run of a kind in the colour [color] sets.
+    fun rows(rows: IntRange, up: Float, color: (Char) -> Unit) {
+        for (r in rows) {
+            val row = JAR[r]
+            var col = 0
+            while (col < JAR_W) {
+                val ch = row[col]
+                var end = col + 1
+                while (end < JAR_W && row[end] == ch) end++
+                if (ch != '.') {
+                    color(ch)
+                    c.drawRect(left + col * u, top - up + r * u, left + end * u, top - up + (r + 1) * u, pixels)
+                }
+                col = end
             }
-            c.drawRect(left + col * u, top + r * u, left + end * u, top + (r + 1) * u, fill)
-            col = end
         }
     }
-    // The lid: a metal band lifted [lift] px above the neck while it is open.
+    // The glass: a tint of the jar's colour, deeper at its right and foot, brighter when it is lit from inside, with a pale shine down its left.
+    rows(JAR_LID until JAR_ROWS, 0f) { ch ->
+        when (ch) {
+            '#' -> fillColor(0xFFFFFF, 190)
+            'h' -> fillColor(0xFFFFFF, 120)
+            's' -> fillColor(ColorUtils.blendARGB(accent, 0xFF000000.toInt(), 0.35f), (80 + 90 * glow).toInt())
+            else -> fillColor(accent, (50 + 120 * glow).toInt())
+        }
+    }
+    // The lid: a ribbed metal band lifted [lift] px above the neck while it is open.
     val lidTop = top - lift
-    for (r in 0 until 3) {
-        val row = JAR[r]
-        for (col in 0 until JAR_W) {
-            val ch = row[col]
-            if (ch == '.') continue
-            fillColor(if (ch == 'l') LID_DARK else LID_LIGHT)
-            c.drawRect(left + col * u, lidTop + r * u, left + (col + 1) * u, lidTop + (r + 1) * u, fill)
-        }
-    }
+    rows(0 until JAR_LID, lift) { ch -> fillColor(if (ch == 'L') LID_SHINE else if (ch == 'M') LID_LIGHT else LID_DARK) }
     // A flash of sparks off the lid at the click.
     if (sparks > 0f) {
         fillColor(0xFFFFFF, (255 * (1f - sparks)).toInt())
-        val d = (2 + 4 * sparks) * u
+        val d = (3 + 6 * sparks) * u
         val mx = cx
         val my = lidTop + u
-        c.drawRect(mx - d - u, my, mx - d, my + u, fill)
-        c.drawRect(mx + d, my, mx + d + u, my + u, fill)
-        c.drawRect(mx, my - d, mx + u, my - d + u, fill)
-        c.drawRect(mx - d, my - d * 0.7f, mx - d + u, my - d * 0.7f + u, fill)
-        c.drawRect(mx + d, my - d * 0.7f, mx + d + u, my - d * 0.7f + u, fill)
+        c.drawRect(mx - d - u, my, mx - d, my + u, pixels)
+        c.drawRect(mx + d, my, mx + d + u, my + u, pixels)
+        c.drawRect(mx, my - d, mx + u, my - d + u, pixels)
+        c.drawRect(mx - d, my - d * 0.7f, mx - d + u, my - d * 0.7f + u, pixels)
+        c.drawRect(mx + d, my - d * 0.7f, mx + d + u, my - d * 0.7f + u, pixels)
     }
     // The label: a paper sticker on the glass, with the name on it and a stripe of the jar's colour along its foot.
     val stickerLeft = left + STICKER_COL * u
     val stickerTop = top + STICKER_ROW * u
+    // Its shade on the glass, the paper, its lower edge a little darker, and a corner worn off.
+    fillColor(0x000000, 50)
+    c.drawRect(stickerLeft + u, stickerTop + u, stickerLeft + (STICKER_W + 1) * u, stickerTop + (STICKER_H + 1) * u, pixels)
     fillColor(TAG_PAPER)
-    c.drawRect(stickerLeft, stickerTop, stickerLeft + STICKER_W * u, stickerTop + STICKER_H * u, fill)
+    c.drawRect(stickerLeft, stickerTop, stickerLeft + (STICKER_W - 1) * u, stickerTop + u, pixels)
+    c.drawRect(stickerLeft, stickerTop + u, stickerLeft + STICKER_W * u, stickerTop + STICKER_H * u, pixels)
+    fillColor(TAG_SHADE)
+    c.drawRect(stickerLeft, stickerTop + (STICKER_H - 3) * u, stickerLeft + STICKER_W * u, stickerTop + (STICKER_H - 2) * u, pixels)
     fillColor(accent)
-    c.drawRect(stickerLeft, stickerTop + (STICKER_H - 1) * u, stickerLeft + STICKER_W * u, stickerTop + STICKER_H * u, fill)
-    drawText(c, label, cx, stickerTop + (STICKER_H - 1) * u / 2f, dpu(11f), ColorUtils.setAlphaComponent(TAG_INK, alpha), medium)
+    c.drawRect(stickerLeft, stickerTop + (STICKER_H - 2) * u, stickerLeft + STICKER_W * u, stickerTop + STICKER_H * u, pixels)
+    drawText(c, label, cx, stickerTop + (STICKER_H - 2) * u / 2f, dpu(11f), ColorUtils.setAlphaComponent(TAG_INK, alpha), medium)
 }
 
-/** The jar, [JAR_W] sprite pixels wide and [JAR_ROWS] high. */
-private val JAR: Array<String> = run {
-    val w = JAR_W
-    // [core] in the middle of a row [JAR_W] wide.
-    fun centred(core: String) = core.padStart((w + core.length) / 2, '.').padEnd(w, '.')
-    val rows = ArrayList<String>()
-    val lid = 12
-    rows += centred("L".repeat(lid))
-    rows += centred("Ll".repeat(lid / 2))
-    rows += centred("L".repeat(lid))
-    rows += centred("#" + ".".repeat(lid / 2) + "#")
-    rows += centred("#" + "g".repeat(w - 4) + "#")
-    for (r in 5 until JAR_ROWS - 2) rows += "." + "#" + (if (r in 6..JAR_ROWS - 5) "h" + "g".repeat(w - 5) else "g".repeat(w - 4)) + "#" + "."
-    rows += centred("#" + "g".repeat(w - 4) + "#")
-    rows += centred("#".repeat(w - 4))
-    rows.toTypedArray()
-}
+/** The rows of the lid. */
+private const val JAR_LID = 4
+
+/** The jar, [JAR_W] sprite pixels wide and [JAR_ROWS] high: '#' the glass's edge, 'g' the glass, 'h' its shine, 's' its shaded side; the lid's metal 'L', 'M', 'D'. */
+private val JAR = listOf(
+    "......MMLLLLLMMMMMDD......",
+    "....MMLLLLLMMMMMMDDDDD....",
+    "....MMDLLDLMDMMDMDDDDD....",
+    "....MMMMMMMMMDDDDDDDDD....",
+    ".....#hggggggggggggs#.....",
+    ".....#hggggggggggggs#.....",
+    "...#hhgggggggggggggggs#...",
+    "..#hhgggggggggggggggggs#..",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ghhgggggggggggggggggss#.",
+    ".#ggggggggggggggggggggss#.",
+    ".#ggggggggggggggggggggss#.",
+    ".#ghggggggggggggggggggss#.",
+    ".#ghgggggggggggggggggsss#.",
+    ".#gggggggggggggggggggsss#.",
+    ".#gggggggggggggggggggsss#.",
+    "..#gggsssssssssssssssss#..",
+    "...#ssssssssssssssssss#...",
+    "....##################....",
+)

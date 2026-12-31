@@ -25,7 +25,15 @@ internal fun KeyboardView.treeBase() = grassBottom - systemBottom - dpu(GESTURE_
 internal fun KeyboardView.drawTree(c: Canvas) {
     if (!tree.present || panel.big || gifSearching) return
     val next = tree.draw(c, SystemClock.uptimeMillis(), grass.treePalette())
+    // At night the tree stands before the dimmed grass, lighting it.
+    if (!cursorMode) drawFoot(c, tree.homeLeft + tree.width * 0.3f, tree.homeLeft + tree.width * 0.7f)
     if (next >= 0) postInvalidateOnAnimation()
+}
+
+/** Blades of the grass before the foot of what stands in it from [left] to [right] (px): it grows there, it isn't pasted on. */
+internal fun KeyboardView.drawFoot(c: Canvas, left: Float, right: Float, tall: Int = 6) {
+    val u = spritePx
+    if (grassHeight > 0) grass.drawFoot(c, grassBottom, (left / u).toInt(), (right / u).toInt(), kotlin.math.floor((grassBottom - treeBase()) / u).toInt(), tall)
 }
 
 /** The cursor mode is night. */
@@ -42,8 +50,8 @@ internal fun KeyboardView.drawCursorMode(c: Canvas) {
         val sx = kotlin.math.floor(GrassField.noise(k, 301) * width / u) * u
         val sy = kotlin.math.floor(GrassField.noise(k, 302) * keyboardHeight * 0.92f / u) * u
         val bright = (k * 7 + now / 650) % 4L == 0L
-        fill.color = ColorUtils.setAlphaComponent(0xFFFFFF, if (bright) 220 else 90)
-        c.drawRect(sx, sy, sx + u, sy + u, fill)
+        pixels.color = ColorUtils.setAlphaComponent(0xFFFFFF, if (bright) 220 else 90)
+        c.drawRect(sx, sy, sx + u, sy + u, pixels)
     }
     // The tree is the lamp: a warm haze round its apples.
     val lampX = if (tree.present) tree.homeLeft + tree.width / 2f else width * 0.8f
@@ -63,7 +71,7 @@ internal fun KeyboardView.drawCursorMode(c: Canvas) {
     val down = pointers.values.any { it.area == Area.CURSOR }
     drawJars(c)
     fireflies.step(now, down, cursorFingerX, cursorFingerY)
-    fireflies.draw(c, fill, now)
+    fireflies.draw(c, pixels, now)
     // A frame at a time while it lasts (a few seconds at most); with the system's animations off, only as fingers move.
     if (animating) postInvalidateDelayed(FIREFLY_FRAME_MS)
 }

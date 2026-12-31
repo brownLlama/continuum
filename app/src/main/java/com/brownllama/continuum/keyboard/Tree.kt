@@ -4,7 +4,6 @@ package com.brownllama.continuum.keyboard
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LightingColorFilter
-import android.graphics.Paint
 import androidx.core.graphics.createBitmap
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -12,7 +11,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** A pixel tree in the grass, in the same chunky pixels ([unit] screen pixels each) as the grass and the animals. */
 internal class Tree(private val unit: Float) {
@@ -47,7 +45,7 @@ internal class Tree(private val unit: Float) {
         if (!present) return null
         val x = (noise(k, 51) * cols).toInt()
         val y = (noise(k, 52) * rows * 0.66f).toInt()
-        return if (grid[y * cols + x] in DARK..HIGHLIGHT) x to y else null
+        return if (grid[y * cols + x] in DEEP..HIGHLIGHT) x to y else null
     }
 
     /** The cursor mode is on: the tree is solid and glowing. */
@@ -58,7 +56,7 @@ internal class Tree(private val unit: Float) {
     private var grid = IntArray(0)
     private var image: Bitmap? = null
     private var builtKey = 0L
-    private val paint = Paint().apply { alpha = ALPHA }
+    private val paint = pixelPaint().apply { alpha = ALPHA }
     private val glow = LightingColorFilter(0xFFFFFFFF.toInt(), 0x002A2A14)
 
     val present get() = rows > 0
@@ -110,35 +108,36 @@ internal class Tree(private val unit: Float) {
 
     /** At night the apples are lanterns: each a warm bright pixel with a soft cross of light round it. */
     private fun lanterns(c: Canvas, left: Float) {
+        // An apple is three pixels each way; its lit corner tells where it is.
         for (i in grid.indices) {
-            if (grid[i] != APPLE) continue
+            if (grid[i] != APPLE_LIGHT) continue
             val x = left + (i % cols) * unit
             val y = homeTop + (i / cols) * unit
+            // [w] × [h] pixels of light from ([dx], [dy]).
+            fun light(dx: Int, dy: Int, w: Int, h: Int, argb: Int) {
+                paint.color = argb
+                c.drawRect(x + dx * unit, y + dy * unit, x + (dx + w) * unit, y + (dy + h) * unit, paint)
+            }
             paint.colorFilter = null
-            paint.color = 0x60FFC24A
-            c.drawRect(x - unit, y, x, y + unit, paint)
-            c.drawRect(x + unit, y, x + 2 * unit, y + unit, paint)
-            c.drawRect(x, y - unit, x + unit, y, paint)
-            c.drawRect(x, y + unit, x + unit, y + 2 * unit, paint)
-            paint.color = 0xE6FFE08A.toInt()
-            c.drawRect(x, y, x + unit, y + unit, paint)
+            light(-2, 0, 7, 3, 0x2EFFC24A)
+            light(0, -2, 3, 7, 0x2EFFC24A)
+            light(-1, -1, 5, 5, 0x50FFC24A)
+            light(0, 0, 3, 3, 0xE6FFC75A.toInt())
+            light(0, 0, 2, 2, 0xF0FFF0B4.toInt())
         }
         paint.color = 0xFF000000.toInt()
     }
 
-    /** The colours the tree is drawn in (the grass's greens, browns, apples and the outline). */
-    class Palette(
-        val outline: Int, val dark: Int, val mid: Int, val light: Int, val highlight: Int,
-        val trunk: Int, val trunkDark: Int, val trunkLight: Int, val apple: Int,
-    )
+    /** The colours the tree is drawn in: [colors] by slot, from [OUTLINE] on. */
+    class Palette(val colors: IntArray)
 
     /** The tree as a bitmap, painted again only when its size or colours change. */
     private fun imageFor(p: Palette): Bitmap {
-        val key = (p.mid.toLong() shl 20) xor (p.trunk.toLong() shl 4) xor (rows.toLong() shl 40) xor cols.toLong()
+        val key = (p.colors.contentHashCode().toLong() shl 16) xor (rows.toLong() shl 8) xor cols.toLong()
         image?.takeIf { builtKey == key }?.let { return it }
         val bmp = createBitmap(max(1, (cols * unit).roundToInt()), max(1, (rows * unit).roundToInt()))
         val canvas = Canvas(bmp)
-        val solid = Paint()
+        val solid = pixelPaint()
         val grid = if (dress == Dress.NONE) grid else dressedGrid()
         for (r in 0 until rows) {
             var col = 0
@@ -147,18 +146,7 @@ internal class Tree(private val unit: Float) {
                 var end = col + 1
                 if (slot != NONE) {
                     while (end < cols && grid[r * cols + end] == slot) end++
-                    solid.color = when (slot) {
-                        OUTLINE -> p.outline
-                        DARK -> p.dark
-                        MID -> p.mid
-                        LIGHT -> p.light
-                        HIGHLIGHT -> p.highlight
-                        TRUNK -> p.trunk
-                        TRUNK_DARK -> p.trunkDark
-                        TRUNK_LIGHT -> p.trunkLight
-                        in DRESS until DRESS + DRESS_COLORS.size -> DRESS_COLORS[slot - DRESS]
-                        else -> p.apple
-                    }
+                    solid.color = if (slot >= DRESS) DRESS_COLORS[slot - DRESS] else p.colors[slot - OUTLINE]
                     canvas.drawRect(col * unit, r * unit, end * unit, (r + 1) * unit, solid)
                 }
                 col = end
@@ -176,37 +164,38 @@ internal class Tree(private val unit: Float) {
         // The slot in [x], [y] of the plain tree.
         fun plain(x: Int, y: Int) = if (x in 0 until cols && y in 0 until rows) grid[y * cols + x] else NONE
         // Whether [slot] is foliage or an apple in it.
-        fun leafy(slot: Int) = slot in DARK..HIGHLIGHT || slot == APPLE
+        fun leafy(slot: Int) = slot in DEEP..HIGHLIGHT || slot >= APPLE
         val bare = if (dress == Dress.AUTUMN) build(rows, cols, crowned = false) else IntArray(0)
         for (y in 0 until rows) for (x in 0 until cols) {
             val i = y * cols + x
             val slot = grid[i]
             if (!leafy(slot)) continue
             // Leaves turn, open and fall in little clusters.
-            val cluster = x / 2 * 97 + y / 2
+            val cluster = (x + y / 2 % 2) / 3 * 97 + y / 2
             when (dress) {
                 Dress.NONE -> {}
-                Dress.SNOW -> {
+                Dress.SNOW -> if (slot < APPLE) {
                     // How many pixels of leaves are above this one, up to where the sky begins.
                     var depth = 0
                     while (depth < SNOW_DEEP && leafy(plain(x, y - 1 - depth))) depth++
-                    val deep = 1 + (part * 2.5f).toInt() - (if (noise(x, 53) < 0.4f) 1 else 0)
-                    if (depth < deep) out[i] = if (depth == 0) WHITE else WHITE_SHADE
+                    val deep = 1 + (part * 4f + 1.6f * GrassField.wave(x, 3f, 53)).toInt()
+                    if (depth < deep) out[i] = if (depth < deep - 1) WHITE else WHITE_SHADE
                     // And here and there on the clusters below.
-                    else if (slot == HIGHLIGHT && noise(cluster, 54) < part * 0.7f) out[i] = WHITE_SHADE
+                    else if (slot >= LIGHT && slot <= HIGHLIGHT && noise(cluster, 54) < part * 0.7f) out[i] = if (slot == HIGHLIGHT) WHITE else WHITE_SHADE
                 }
                 Dress.BLOSSOM -> if (noise(cluster, 55) < 0.25f + 0.65f * part) {
-                    out[i] = when (slot) { DARK -> PINK_DARK; MID, APPLE -> PINK; else -> PINK_LIGHT }
+                    out[i] = when (slot) { DEEP -> PINK_DEEP; DARK -> PINK_DARK; LIGHT -> PINK_LIGHT; HIGHLIGHT -> PINK_WHITE; else -> PINK }
                 }
                 Dress.AUTUMN -> {
                     val turned = noise(cluster, 56) < part / 0.45f
-                    val red = noise(cluster, 57) < (part - 0.25f) / 0.6f
-                    val fallen = noise(cluster, 58) < (part - 0.4f) * 1.25f
+                    // Whole boughs turn red, others gold, a few leaves among them the other way.
+                    val red = patch(x, y) * 0.8f + noise(cluster, 57) * 0.2f < 0.2f + (part - 0.25f) * 0.5f
+                    val fallen = slot < APPLE && noise(cluster, 58) < (part - 0.45f) * 1.2f
                     out[i] = when {
                         fallen -> bare[i]
-                        slot == APPLE || !turned -> slot
-                        red -> if (slot == DARK) RED_DARK else if (slot == HIGHLIGHT) ORANGE else RED
-                        else -> if (slot == DARK) ORANGE else if (slot == MID) GOLD else GOLD_LIGHT
+                        slot >= APPLE || !turned -> slot
+                        red -> when (slot) { DEEP -> RED_DEEP; DARK -> RED_DARK; HIGHLIGHT -> ORANGE; else -> RED }
+                        else -> when (slot) { DEEP -> BROWN; DARK -> ORANGE; MID -> GOLD; HIGHLIGHT -> GOLD_PALE; else -> GOLD_LIGHT }
                     }
                 }
             }
@@ -224,7 +213,7 @@ internal class Tree(private val unit: Float) {
     companion object {
         /** What [draw] returns when nothing needs redrawing until something happens. */
         const val REST = -2L
-        const val MIN_ROWS = 8
+        const val MIN_ROWS = 12
         /** How see-through it is (of 255): the keys behind it can be read. */
         const val ALPHA = 190
         /** How long a single tap makes it shake. */
@@ -232,14 +221,17 @@ internal class Tree(private val unit: Float) {
 
         const val NONE = 0
         const val OUTLINE = 1
-        const val DARK = 2
-        const val MID = 3
-        const val LIGHT = 4
-        const val HIGHLIGHT = 5
-        const val TRUNK = 6
-        const val TRUNK_DARK = 7
-        const val APPLE = 8
+        const val DEEP = 2
+        const val DARK = 3
+        const val MID = 4
+        const val LIGHT = 5
+        const val HIGHLIGHT = 6
+        const val TRUNK = 7
+        const val TRUNK_DARK = 8
         const val TRUNK_LIGHT = 9
+        const val APPLE = 10
+        const val APPLE_LIGHT = 11
+        const val APPLE_DARK = 12
         /** The first slot of the seasons' colours ([DRESS_COLORS]), and each of them. */
         private const val DRESS = 20
         private const val WHITE = DRESS
@@ -252,18 +244,43 @@ internal class Tree(private val unit: Float) {
         private const val ORANGE = DRESS + 7
         private const val RED = DRESS + 8
         private const val RED_DARK = DRESS + 9
+        private const val PINK_DEEP = DRESS + 10
+        private const val PINK_WHITE = DRESS + 11
+        private const val BROWN = DRESS + 12
+        private const val GOLD_PALE = DRESS + 13
+        private const val RED_DEEP = DRESS + 14
         private val DRESS_COLORS = intArrayOf(
-            0xFFF4F8FF.toInt(), 0xFFCBDAEE.toInt(), 0xFFF29BBB.toInt(), 0xFFFBD3E1.toInt(), 0xFFC96A92.toInt(),
-            0xFFD99A2B.toInt(), 0xFFF0C04A.toInt(), 0xFFC76A24.toInt(), 0xFFBE3F2B.toInt(), 0xFF842A22.toInt(),
+            0xFFF4F8FF.toInt(), 0xFFC3D3EA.toInt(), 0xFFF29BBB.toInt(), 0xFFFBC8DB.toInt(), 0xFFC96A92.toInt(),
+            0xFFDD9F2E.toInt(), 0xFFF2C44C.toInt(), 0xFFC76A24.toInt(), 0xFFC6452E.toInt(), 0xFF8A2C24.toInt(),
+            0xFF93456C.toInt(), 0xFFFFEAF2.toInt(), 0xFF8A461C.toInt(), 0xFFFBE38C.toInt(), 0xFF5A1C1E.toInt(),
         )
         /** How far down from the top of the crown snow can lie. */
-        private const val SNOW_DEEP = 4
+        private const val SNOW_DEEP = 7
 
         /** The picture's width for a tree [rows] tall. */
-        fun crownWidth(rows: Int): Int = (rows * 0.78f).roundToInt().let { if (it % 2 == 0) it + 1 else it }.coerceAtLeast(9)
+        fun crownWidth(rows: Int): Int = (rows * 0.8f).roundToInt().let { if (it % 2 == 0) it + 1 else it }.coerceAtLeast(9)
 
         /** How many of [rows] the crown takes. */
-        private fun crownRows(rows: Int) = (rows * 0.66f).roundToInt().coerceIn(5, rows - 3)
+        private fun crownRows(rows: Int) = (rows * 0.68f).roundToInt().coerceIn(5, rows - 3)
+
+        /** A bough of leaves: where its middle is and how big it is, in the crown's half width and height. */
+        private class Bough(val x: Float, val y: Float, val r: Float)
+
+        /** The crown's boughs, which together make a full round one. */
+        private val BOUGHS = listOf(
+            Bough(0.02f, -0.60f, 0.40f), Bough(-0.46f, -0.44f, 0.40f), Bough(0.50f, -0.40f, 0.38f), Bough(-0.70f, 0.02f, 0.38f),
+            Bough(0.71f, 0.06f, 0.36f), Bough(0.06f, -0.14f, 0.42f), Bough(-0.36f, 0.24f, 0.38f), Bough(0.40f, 0.30f, 0.38f),
+            Bough(-0.52f, 0.52f, 0.30f), Bough(0.56f, 0.56f, 0.28f), Bough(0.02f, 0.58f, 0.38f),
+        )
+
+        /** A smooth random value for ([x], [y]), 0..1, changing over about [PATCH] pixels. */
+        private fun patch(x: Int, y: Int): Float {
+            fun at(dx: Int, dy: Int) = GrassField.noise(x / PATCH + dx, y / PATCH + dy, 59)
+            val tx = x % PATCH / PATCH.toFloat()
+            val ty = y % PATCH / PATCH.toFloat()
+            return (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty
+        }
+        private const val PATCH = 7
 
         /** A repeatable "random" number in 0..1 for [i] and [salt]. */
         private fun noise(i: Int, salt: Int) = GrassField.noise(i, salt)
@@ -275,105 +292,48 @@ internal class Tree(private val unit: Float) {
             val mid = cols / 2
             // Sets one cell, inside the grid.
             fun put(x: Int, y: Int, slot: Int) { if (x in 0 until cols && y in 0 until rows) g[y * cols + x] = slot }
-
-            // ---- trunk, behind the crown: flares at the base, a little crooked, with two branches up into it.
-            val trunkW = max(2, cols / 8)
-            val top = crown - 3
-            for (y in top until rows) {
-                val t = (y - top).toFloat() / max(1, rows - 1 - top)
-                val bend = if (noise(rows, 5) < 0.5f) 1 else -1
-                val centre = mid + (bend * sin(t * PI) * 0.8).roundToInt()
-                val flare = if (y >= rows - 2) 2 else if (y >= rows - 4) 1 else 0
-                val half = trunkW / 2
-                for (x in centre - half - flare..centre + half - (1 - trunkW % 2) + flare) {
-                    val rel = (x - (centre - half)).toFloat() / max(1, trunkW - 1)
-                    put(x, y, when {
-                        x < centre - half || x > centre + half -> TRUNK_DARK
-                        rel < 0.5f -> TRUNK_LIGHT
-                        rel > 0.85f -> TRUNK_DARK
-                        else -> TRUNK
-                    })
-                }
-                // Bark: a darker mark here and there.
-                if (y > top + 2 && noise(y, 11) < 0.35f) put(centre + (noise(y, 12) * trunkW).toInt() - trunkW / 2, y, TRUNK_DARK)
-            }
-            for (side in intArrayOf(-1, 1)) {
-                val len = max(2, cols / 4)
-                for (i in 0..len) put(mid + side * i, top - i * 2 / 3, if (i % 2 == 0) TRUNK else TRUNK_DARK)
-            }
+            trunk(rows, cols, crown, ::put)
             if (!crowned) {
-                // Its bare branches, up into where the crown was.
-                for (k in 0 until 5) {
-                    val reach = (crown * (0.55f + 0.3f * noise(k, 61))).roundToInt()
-                    for (i in 0..reach) put(mid + ((k - 2) * i * 0.42f).roundToInt(), top - i, if (i < reach / 2) TRUNK else TRUNK_DARK)
-                }
+                bare(cols, crown, ::put)
                 return g
             }
 
-            // ---- crown: a big middle lobe and smaller ones around it, overlapping into one bumpy cloud.
-            data class Lobe(val cx: Float, val cy: Float, val rx: Float, val ry: Float)
-            val cx0 = mid.toFloat()
-            val cy0 = 1f + crown / 2f
-            val rx0 = (cols - 2) / 2f
-            val ry0 = crown / 2f
-            val lobes = ArrayList<Lobe>()
-            lobes += Lobe(cx0, cy0, rx0 * 0.62f, ry0 * 0.7f)
-            val around = 6 + cols / 10
-            for (k in 0 until around) {
-                val a = 2 * PI * (k + 0.35 * noise(k, 21)) / around
-                // How far out its middle is and how big it is: together no further than the crown's box.
-                val size = 0.3f + 0.12f * noise(k, 23)
-                val reach = 0.98f - size - 0.06f * noise(k, 22)
-                lobes += Lobe(
-                    cx0 + (Math.cos(a) * rx0 * reach).toFloat(), cy0 + (sin(a) * ry0 * reach).toFloat(),
-                    rx0 * size, ry0 * size * 1.05f,
+            // ---- crown: boughs of leaves over a dark heart, the lower ones before the upper ones' feet.
+            val cx = mid + 0.5f
+            val cy = crown / 2f + 0.5f
+            val rx = (cols - 3) / 2f
+            val ry = crown / 2f - 0.5f
+            for (y in 0 until rows) for (x in 0 until cols) {
+                val u = (x + 0.5f - cx) / (rx * 0.74f)
+                val v = (y + 0.5f - cy) / (ry * 0.74f)
+                if (u * u + v * v < 1f) put(x, y, DEEP)
+            }
+            // Each a little out of its place.
+            val boughs = BOUGHS.mapIndexed { k, b ->
+                Bough(
+                    cx + (b.x + (noise(k + rows, 21) - 0.5f) * 0.1f) * rx, cy + (b.y + (noise(k + rows, 22) - 0.5f) * 0.1f) * ry, b.r * (rx + ry) / 2,
                 )
-            }
-            val owner = IntArray(rows * cols) { -1 }
-            for (y in 1..crown) for (x in 1 until cols - 1) {
-                // The lobe this pixel is most inside of (smallest distance relative to its size).
-                var best = Float.MAX_VALUE
-                var bl = lobes[0]
-                var bi = 0
-                for ((i, l) in lobes.withIndex()) {
-                    val dx = (x - l.cx) / l.rx
-                    val dy = (y - l.cy) / l.ry
-                    val d = sqrt(dx * dx + dy * dy)
-                    if (d < best) { best = d; bl = l; bi = i }
-                }
-                if (best > 1f) continue
-                owner[y * cols + x] = bi
-                // Light from the top left: the lobe's own top left is bright, its bottom right dark.
-                val nx = (x - bl.cx) / bl.rx
-                val ny = (y - bl.cy) / bl.ry
-                var light = -(nx * 0.55f + ny * 0.75f) * 0.55f + (1f - best) * 0.25f
-                light += (noise((x / 2) * 53 + y / 2, 31) - 0.5f) * 0.34f + (noise(x * 53 + y, 32) - 0.5f) * 0.14f
-                // The underside of the whole crown is in shadow.
-                light -= max(0f, (y - (crown - crown / 6f)) / (crown / 6f)) * 0.5f
-                g[y * cols + x] = when {
-                    light > 0.62f -> HIGHLIGHT
-                    light > 0.22f -> LIGHT
-                    light > -0.18f -> MID
-                    else -> DARK
+            }.sortedBy { it.y }
+            for (b in boughs) {
+                // The crown's own light, from the top left, and the bough's.
+                val sun = -((b.x - cx) / rx * 0.30f + (b.y - cy) / ry * 0.62f)
+                for (y in floor(b.y - b.r - 1).toInt()..ceil(b.y + b.r + 1).toInt()) for (x in floor(b.x - b.r - 2).toInt()..ceil(b.x + b.r + 2).toInt()) {
+                    if (y !in 1..crown || x !in 1 until cols - 1) continue
+                    val u = (x + 0.5f - b.x) / (b.r * 1.06f)
+                    val v = (y + 0.5f - b.y) / b.r
+                    // Leafy edges.
+                    if (u * u + v * v + (GrassField.noise(x, y, 32) - 0.5f) * 0.30f > 1f) continue
+                    val light = -(u * 0.42f + v * 0.80f) * 0.80f + 0.10f + sun * 0.55f + (GrassField.noise(x, y, 33) - 0.5f) * 0.30f
+                    put(x, y, when {
+                        light > 0.74f -> HIGHLIGHT
+                        light > 0.34f -> LIGHT
+                        light > -0.12f -> MID
+                        light > -0.62f -> DARK
+                        else -> DEEP
+                    })
                 }
             }
-            // Where one lobe meets the next, a shade darker: the crown reads as clusters of leaves.
-            for (y in 1..crown) for (x in 1 until cols - 1) {
-                val o = owner[y * cols + x]
-                if (o < 0) continue
-                val edge = (owner.getOrElse(y * cols + x + 1) { -1 }.let { it >= 0 && it != o }) ||
-                    (owner.getOrElse((y + 1) * cols + x) { -1 }.let { it >= 0 && it != o })
-                if (edge && g[y * cols + x] > DARK) g[y * cols + x] -= 1
-            }
-            // Apples, in fixed places inside the crown.
-            var apples = 0
-            var tries = 0
-            while (apples < 2 + cols / 8 && tries++ < 80) {
-                val x = 2 + (noise(tries, 41) * (cols - 4)).toInt()
-                val y = 2 + (noise(tries, 42) * (crown - 3)).toInt()
-                val inside = (-1..1).all { dx -> (-1..1).all { dy -> g[(y + dy) * cols + x + dx] in DARK..HIGHLIGHT } }
-                if (inside && g[y * cols + x] != APPLE) { g[y * cols + x] = APPLE; apples++ }
-            }
+            apples(cols, crown, g, ::put)
 
             // ---- outline: every empty pixel beside a coloured one.
             val src = g.copyOf()
@@ -384,6 +344,71 @@ internal class Tree(private val unit: Float) {
                 if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) g[y * cols + x] = OUTLINE
             }
             return g
+        }
+
+        /** The trunk, a little crooked, its roots spreading at its foot, lit from the left; two boughs from it hold the [crown]. */
+        private fun trunk(rows: Int, cols: Int, crown: Int, put: (Int, Int, Int) -> Unit) {
+            val mid = cols / 2
+            val wide = max(3, (cols / 7f).roundToInt())
+            val top = (crown * 0.62f).roundToInt()
+            val way = if (noise(rows, 5) < 0.5f) 1 else -1
+            for (y in top until rows) {
+                val t = (y - top) / max(1, rows - 1 - top).toFloat()
+                val centre = mid + 0.5f + sin(t * PI).toFloat() * 1.1f * way
+                val root = max(0f, (t - 0.72f) / 0.28f)
+                val half = wide / 2f + root * root * wide * 0.8f
+                for (x in floor(centre - half).toInt()..ceil(centre + half).toInt()) {
+                    val across = (x + 0.5f - centre + half) / (2 * half)
+                    if (across < 0f || across > 1f) continue
+                    val slot = if (across < 0.32f) TRUNK_LIGHT else if (across < 0.70f) TRUNK else TRUNK_DARK
+                    // Bark: a mark here and there.
+                    put(x, y, if (GrassField.noise(x, y / 3, 11) >= 0.20f) slot else if (slot == TRUNK) TRUNK_DARK else TRUNK)
+                }
+            }
+            for (side in intArrayOf(-1, 1)) for (i in 0 until (cols / 3.4f).roundToInt()) {
+                val up = (i * 0.8f).roundToInt()
+                put(mid + side * (i + 1), crown - 1 - up, if (side < 0) TRUNK else TRUNK_DARK)
+                put(mid + side * (i + 1), crown - up, TRUNK_DARK)
+            }
+        }
+
+        /** Its bare branches, forking up into where the [crown] was. */
+        private fun bare(cols: Int, crown: Int, put: (Int, Int, Int) -> Unit) {
+            // One branch from ([x], [y]), [angle] from straight up, [long], and the thinner ones it forks into.
+            fun branch(x: Float, y: Float, angle: Float, long: Float, forks: Int, salt: Int) {
+                val dx = sin(angle.toDouble()).toFloat()
+                val dy = -kotlin.math.cos(angle.toDouble()).toFloat()
+                for (i in 0..long.toInt()) {
+                    val px = (x + dx * i).toInt()
+                    val py = (y + dy * i).toInt()
+                    put(px, py, if (forks > 1) TRUNK else TRUNK_DARK)
+                    if (forks > 1) put(px + 1, py, TRUNK_DARK)
+                }
+                if (forks == 0) return
+                for (side in intArrayOf(-1, 1)) {
+                    val turn = side * (0.35f + 0.3f * noise(salt * 2 + side, 61))
+                    branch(x + dx * long, y + dy * long, angle + turn, long * (0.6f + 0.15f * noise(salt * 2 + side, 62)), forks - 1, salt * 2 + (side + 3) / 2)
+                }
+            }
+            for ((k, angle) in floatArrayOf(-0.75f, -0.05f, 0.7f).withIndex()) branch(cols / 2 + 0.5f, crown * 0.86f, angle, crown * 0.30f, 2, k + 1)
+        }
+
+        /** Apples, each three pixels across, in fixed places among the leaves in [g]. */
+        private fun apples(cols: Int, crown: Int, g: IntArray, put: (Int, Int, Int) -> Unit) {
+            val placed = ArrayList<Pair<Int, Int>>()
+            for (k in 0 until 200) {
+                if (placed.size >= 2 + cols / 8) break
+                val x = 3 + (noise(k, 41) * (cols - 6)).toInt()
+                val y = 3 + (noise(k, 42) * (crown - 6)).toInt()
+                if (placed.any { kotlin.math.abs(it.first - x) < 6 && kotlin.math.abs(it.second - y) < 5 }) continue
+                if (!(-1..1).all { dx -> (-1..1).all { dy -> g.getOrElse((y + dy) * cols + x + dx) { NONE } in DARK..HIGHLIGHT } }) continue
+                placed += x to y
+                for (dx in -1..1) for (dy in -1..1) put(x + dx, y + dy, APPLE)
+                put(x - 1, y - 1, APPLE_LIGHT)
+                put(x + 1, y + 1, APPLE_DARK)
+                put(x, y + 1, APPLE_DARK)
+                put(x, y - 2, TRUNK_DARK)
+            }
         }
     }
 }

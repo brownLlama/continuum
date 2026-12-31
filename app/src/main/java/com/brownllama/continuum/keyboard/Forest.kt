@@ -11,13 +11,15 @@ import androidx.core.graphics.createBitmap
 import com.brownllama.continuum.keyboard.KeyboardView.Dock
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-/** A little thing standing in the grass at one end ([art], one character a sprite pixel, '.' clear). */
-internal class Marker(private val art: List<String>, private val colors: Map<Char, Int>, val to: Dock) {
+/** A little thing standing in the grass at one end. */
+internal class Marker(sprite: Sprite, val to: Dock) {
     var present = false
     var left = 0f
     var top = 0f
@@ -26,11 +28,26 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
     private var nudgeAt = -NUDGE_MS
     private var sproutAt = -SPROUT_MS
 
-    /** Whether nothing of it is above ([row], [col]): where snow comes to lie, and on the pine's branches' ends. */
-    private fun open(row: Int, col: Int) = art[row][col] != '.' && (row == 0 || art[row - 1][col] == '.' || art[row][col] == 'l')
+    private val art = sprite.rows
+    val cols = art[0].length
+    val rows = art.size
 
-    val cols get() = art[0].length
-    val rows get() = art.size
+    /** Its colours, bare and with snow on it, row by row; 0 for none. */
+    private val bare = art.map { row -> IntArray(row.length) { SeasonSprites.INK[row[it]] ?: 0 } }
+    private val snowy = bare.mapIndexed { r, row -> IntArray(row.size) { c -> if (row[c] == 0) 0 else snowOn(r, c) ?: row[c] } }
+
+    /** The snow in column [col], [row], if some lies there: on the top edges, two pixels deep, and on the pine's boughs where they are lit. */
+    private fun snowOn(row: Int, col: Int): Int? {
+        // Whether nothing of it is [up] rows above.
+        fun open(up: Int) = row - up < 0 || art[row - up][col] == '.'
+        if (row >= rows - 3) return null
+        return when {
+            open(1) || open(2) -> SNOW
+            art[row][col] == 'g' && GrassField.noise(row * 31 + col, 53) < 0.6f -> if (art[row - 1][col] == 'g') SNOW_SHADE else SNOW
+            open(3) && to == Dock.RIGHT -> SNOW_SHADE
+            else -> null
+        }
+    }
 
     /** A single tap: the sapling sways, the mushroom hops, to show it heard. */
     fun nudge(now: Long) {
@@ -48,21 +65,26 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
         val t = now - nudgeAt
         val moving = t in 0 until NUDGE_MS
         val wave = if (moving) sin(2 * Math.PI * t / (NUDGE_MS / 2.0)).toFloat() else 0f
-        val sway = if (to == Dock.LEFT) floor(wave * 1.5f) * u else 0f
-        val hop = if (to == Dock.RIGHT && moving) -floor(kotlin.math.abs(wave) * 2f) * u else 0f
+        val sway = if (to == Dock.LEFT) floor(wave * 2.2f) * u else 0f
+        val hop = if (to == Dock.RIGHT && moving) -floor(kotlin.math.abs(wave) * 3f) * u else 0f
         val up = now - sproutAt
         val sprouting = up in 0 until SPROUT_MS
         val tall = if (sprouting) springy(up / SPROUT_MS.toFloat(), 2.2f).coerceAtLeast(0f) else 1f
-        val foot = top + rows * u
-        for ((r, line) in art.withIndex()) {
+        val foot = (top + rows * u).roundToInt().toFloat()
+        for ((r, line) in (if (snow) snowy else bare).withIndex()) {
             // The sapling sways from its foot: the higher the row, the further it leans.
             val lean = if (sway != 0f) floor(sway / u * (rows - r) / rows) * u else 0f
-            for ((col, ch) in line.withIndex()) {
-                val color = colors[ch] ?: continue
-                fill.color = if (snow && open(r, col)) SNOW else color
-                val x = left + col * u + lean
-                val y = foot - (rows - r) * u * tall + hop
-                c.drawRect(x, y, x + u, y + u * tall, fill)
+            val y = foot - (rows - r) * u * tall + hop
+            var col = 0
+            while (col < cols) {
+                val color = line[col]
+                var end = col + 1
+                while (end < cols && line[end] == color) end++
+                if (color != 0) {
+                    fill.color = color
+                    c.drawRect(left + col * u + lean, y, left + end * u + lean, y + u * tall, fill)
+                }
+                col = end
             }
         }
         return moving || sprouting
@@ -77,46 +99,13 @@ internal class Marker(private val art: List<String>, private val colors: Map<Cha
         const val SPROUT_MS = 420L
         private const val SNOW = 0xFFF4F8FF.toInt()
 
+        private const val SNOW_SHADE = 0xFFC3D3EA.toInt()
+
         /** A young pine: the way to the left. */
-        fun sapling() = Marker(
-            listOf(
-                "....l....",
-                "...lgl...",
-                "...ggg...",
-                "..lgggl..",
-                "...gdg...",
-                "..lgggl..",
-                ".lggdggl.",
-                "...gdg...",
-                "..ggdgg..",
-                ".lgggggl.",
-                "lggdgdggl",
-                "....t....",
-                "....t....",
-            ),
-            mapOf('l' to 0xFF7FBF6A.toInt(), 'g' to 0xFF4C9A4A.toInt(), 'd' to 0xFF2F6B39.toInt(), 't' to 0xFF7A5234.toInt()),
-            Dock.LEFT,
-        )
+        fun sapling() = Marker(SeasonSprites.PINE, Dock.LEFT)
 
         /** A red mushroom with white spots: the way to the right. */
-        fun mushroom() = Marker(
-            listOf(
-                "...rrr...",
-                ".rrrwrrr.",
-                "rrwrrrrwr",
-                "rrrrrwrrr",
-                ".kkkkkkk.",
-                "...sss...",
-                "...sss...",
-                "..ssSss..",
-                "..sssss..",
-            ),
-            mapOf(
-                'r' to 0xFFD8403A.toInt(), 'w' to 0xFFF6EFE3.toInt(), 'k' to 0xFF8E2B27.toInt(),
-                's' to 0xFFEDE3CC.toInt(), 'S' to 0xFFCDBF9F.toInt(),
-            ),
-            Dock.RIGHT,
-        )
+        fun mushroom() = Marker(SeasonSprites.TOADSTOOL, Dock.RIGHT)
     }
 }
 
@@ -131,8 +120,8 @@ internal class Forest {
     private var builtOnLeft = false
     private val src = Rect()
     private val dst = RectF()
-    private val pixels = Paint().apply { isFilterBitmap = false }
-    private val fill = Paint()
+    private val pixels = pixelPaint()
+    private val fill = pixelPaint()
 
     /** A pair of eyes: its left eye's grid column and row, and when it shows (see [drawEyes]). */
     private class Eyes(val col: Int, val row: Int, val period: Long, val offset: Long, val shown: Long)
@@ -205,14 +194,20 @@ internal class Forest {
                 next = min(next, changes.first { it > t } - t)
             }
             if (!open || shy) continue
-            for (dx in intArrayOf(0, 2)) {
-                val x = left + (e.col + dx) * u
-                val y = top + e.row * u
-                fill.color = ColorUtils.setAlphaComponent(EYE_RED, 60)
-                c.drawRect(x - u, y - u, x + 2 * u, y + 2 * u, fill)
-                fill.color = EYE_RED
-                c.drawRect(x, y, x + u, y + u, fill)
+            val x = left + e.col * u
+            val y = top + e.row * u
+            // [w] × [h] pixels from ([dx], [dy]).
+            fun glow(dx: Int, dy: Int, w: Int, h: Int, argb: Int) {
+                fill.color = argb
+                c.drawRect(x + dx * u, y + dy * u, x + (dx + w) * u, y + (dy + h) * u, fill)
             }
+            glow(-2, -1, EYES_WIDE + 4, 4, ColorUtils.setAlphaComponent(EYE_RED, 26))
+            glow(-1, -2, EYES_WIDE + 2, 6, ColorUtils.setAlphaComponent(EYE_RED, 26))
+            // Slanting towards each other, brightest at their lower, inner ends.
+            glow(0, 0, 2, 1, EYE_RED)
+            glow(3, 0, 2, 1, EYE_RED)
+            glow(1, 1, 1, 1, EYE_LIT)
+            glow(3, 1, 1, 1, EYE_LIT)
         }
         return if (!live || next == Long.MAX_VALUE) -1 else next
     }
@@ -230,6 +225,16 @@ internal class Forest {
         fun blend(i: Int, color: Int, a: Float) {
             if (a > 0f) px[i] = ColorUtils.blendARGB(px[i], color, a.coerceAtMost(1f))
         }
+
+        /** Colours [col], [row], if it is in the picture; [near]: no eyes there. */
+        fun put(col: Int, row: Int, color: Int, near: Boolean) {
+            if (col !in 0 until cols || row !in 0 until rows) return
+            px[row * cols + col] = color
+            if (near) this.near[row * cols + col] = true
+        }
+
+        /** What rounds every other pixel up and the rest down, so two shades meet in a checked edge, not a line. */
+        fun dither(col: Int, row: Int) = if ((col + row) % 2 == 0) 0.25f else -0.25f
     }
 
     /** Paints the forest, [cols] × [rows] pixels, beside a keyboard on the left ([onLeft]) or the right. */
@@ -238,29 +243,15 @@ internal class Forest {
         val pal = Palette(background)
         fogColor = pal.fog
         val p = Canvas2(cols, rows, onLeft)
-        // The sky: deep at the top, lighter towards the treeline, with a few faint stars.
-        for (r in 0 until rows) {
-            val color = ColorUtils.blendARGB(pal.skyTop, pal.skyLow, r / rows.toFloat())
-            for (col in 0 until cols) p.px[r * cols + col] = color
-        }
-        for (k in 0 until cols / 10 + 2) {
-            val col = (n(k, 901) * cols).toInt().coerceIn(0, cols - 1)
-            val r = (n(k, 902) * rows * 0.2f).toInt().coerceIn(0, rows - 1)
-            if (p.depth(col) > 0.35f) p.px[r * cols + col] = pal.star
-        }
-        // Far to near: a hazy far row, mist, a middle row, thinner mist, the near trees and the undergrowth.
-        trees(p, 0, pal.far, pal.farRim, pal.trunk, 0.03f, 0.24f, 3, 8, 3, pines = 0.35f, solid = true)
-        mist(p, pal.mist, 0.34f, 0.08f, 0.7f, 11)
-        trees(p, 1, pal.mid, pal.midRim, pal.trunk, 0.18f, 0.40f, 3, 7, 3, pines = 0.5f, solid = true)
-        mist(p, pal.mist, 0.58f, 0.06f, 0.5f, 12)
-        trees(p, 2, pal.near, pal.nearRim, pal.trunk, 0.30f, 0.56f, 4, 9, 5, pines = 0.4f, solid = false)
-        trees(p, 3, pal.near, pal.nearRim, pal.trunk, 0.88f, 0.96f, 2, 4, 3, pines = 0f, solid = false, trunks = false)
-        for (col in 0 until cols) {
-            p.px[(rows - 1) * cols + col] = pal.near
-            p.near[(rows - 1) * cols + col] = true
-        }
-        // Low mist along the foot of the trees, over the meadow's edge.
-        mist(p, pal.mist, 0.97f, 0.07f, 0.45f, 13)
+        sky(p, pal)
+        // Far to near: a hazy row, mist, a nearer one, thinner mist, tall trees close by, and ferns.
+        row(p, 0, Needles(pal.far, pal.farRim, pal.farShade), 0.24f, 0.36f, 0.24f, 0.34f, step = 5f, ground = 0.52f)
+        mist(p, pal.mist, 0.50f, 0.12f, 0.50f, 1)
+        row(p, 1, Needles(pal.mid, pal.midRim, pal.midShade), 0.32f, 0.46f, 0.34f, 0.46f, step = 9f, ground = 0.72f)
+        mist(p, pal.mist, 0.70f, 0.10f, 0.42f, 2)
+        tall(p, pal)
+        ferns(p, pal)
+        mist(p, pal.mist, 0.95f, 0.09f, 0.34f, 3)
         // Towards the keyboard the mist thickens into its colour, in uneven wisps, not a straight edge.
         edgeFog(p, background)
         val bmp = createBitmap(cols, rows)
@@ -274,111 +265,167 @@ internal class Forest {
         return bmp
     }
 
-    /** One row of trees ([solid]: a wall down to the ground; else on trunks, marked as near). */
-    private fun trees(
-        p: Canvas2, seed: Int, color: Int, rim: Int, trunk: Int, topFrom: Float, topTo: Float,
-        rMin: Int, rMax: Int, step: Int, pines: Float, solid: Boolean, trunks: Boolean = true,
-    ) {
+    /** The sky in bands, lighter towards the trees, their edges dithered; stars, and a full moon in its halo. */
+    private fun sky(p: Canvas2, pal: Palette) {
         val cols = p.cols
         val rows = p.rows
-        var cx = -rMax + (n(seed, 911) * step).toInt()
-        var k = 0
-        while (cx < cols + rMax) {
-            val t = k++
-            val here = cx
-            cx += step + (n(t, 960 + seed) * step).toInt()
-            val edge = 1f - (p.depth(here.coerceIn(0, cols - 1)) / EDGE).coerceAtMost(1f) // 1 at the keyboard
-            // Sparser near the keyboard: some trees are left out, more the closer it is.
-            if (edge > 0f && n(t, 965 + seed) < edge * 0.75f) continue
-            val radius = rMin + (n(t, 920 + seed) * (rMax - rMin + 1)).toInt()
-            val lower = (edge * edge * rows * 0.35f).toInt()
-            val cy = (rows * (topFrom + (topTo - topFrom) * n(t, 930 + seed))).toInt() + radius + lower
-            val pine = n(t, 935 + seed) < pines
-            val bottom = crown(p, here, cy, radius, pine, color, rim, seed, solid)
-            // Some round crowns grow a second, smaller lobe to one side, a little lower: no two alike.
-            if (!pine && n(t, 936 + seed) < 0.4f) {
-                val side = if (n(t, 937 + seed) < 0.5f) -1 else 1
-                val r2 = max(2, (radius * (0.55f + 0.25f * n(t, 938 + seed))).toInt())
-                crown(p, here + side * (radius * 0.75f).toInt(), cy + radius / 3, r2, false, color, rim, seed, solid)
-            }
-            if (!solid && trunks) {
-                // The trunk, from the crown down to the ground, now and then with a bare branch.
-                val trunkW = if (n(t, 950) < 0.5f) 2 else 3
-                for (r in bottom until rows) for (w in 0 until trunkW) {
-                    val col = here - trunkW / 2 + w
-                    if (col !in 0 until cols) continue
-                    p.px[r * cols + col] = trunk
-                    p.near[r * cols + col] = true
+        val bands = IntArray(SKY_BANDS + 1) { ColorUtils.blendARGB(pal.skyTop, pal.skyLow, it / SKY_BANDS.toFloat()) }
+        for (r in 0 until rows) for (col in 0 until cols) {
+            val t = min(1f, r / (rows * 0.62f)) * SKY_BANDS + p.dither(col, r)
+            p.px[r * cols + col] = bands[t.roundToInt().coerceIn(0, SKY_BANDS)]
+        }
+        for (k in 0 until cols / 4) {
+            val col = (n(k, 901) * cols).toInt()
+            val r = (n(k, 902) * rows * 0.34f).toInt()
+            p.blend(r * cols + col, pal.star, if (n(k, 903) < 0.3f) 0.9f else 0.35f)
+        }
+        val mx = cols * if (p.onLeft) 0.66f else 0.34f
+        val my = rows * 0.14f
+        val size = min(MOON, cols * 0.2f)
+        for (r in 0 until min(rows, (my + size * 4).toInt())) for (col in 0 until cols) {
+            val dx = col + 0.5f - mx
+            val dy = r + 0.5f - my
+            val d = hypot(dx, dy)
+            val i = r * cols + col
+            when {
+                d < size -> {
+                    val dark = MOON_SPOTS.any { hypot(dx - it[0] * size, dy - it[1] * size) < it[2] * size }
+                    p.px[i] = if (dx * 0.5f + dy * 0.8f < size * 0.26f) { if (dark) pal.moonShade else pal.moon } else if (dark) pal.moonDark else pal.moonShade
                 }
-                var r = bottom + 2 + (n(t, 951) * 4).toInt()
-                var b = 0
-                while (r < rows - 4) {
-                    if (n(t * 7 + b, 952 + seed) < 0.45f) {
-                        // Up and out to one side, a pixel at a time.
-                        val dir = if (n(t * 7 + b, 953 + seed) < 0.5f) -1 else 1
-                        val len = 2 + (n(t * 7 + b, 954 + seed) * 3).toInt()
-                        for (j in 1..len) {
-                            val col = here + dir * (trunkW / 2 + j)
-                            val row = r - j / 2
-                            if (col !in 0 until cols || row < 0) continue
-                            p.px[row * cols + col] = trunk
-                            p.near[row * cols + col] = true
-                        }
+                d < size * 1.5f -> p.blend(i, pal.moonlight, 0.30f)
+                d < size * 2.3f -> p.blend(i, pal.moonlight, 0.17f)
+                d < size * 3.4f -> p.blend(i, pal.moonlight, 0.08f)
+            }
+        }
+    }
+
+    /** The colours of a pine: its [body], the moonlit ends of its boughs, and their undersides. */
+    private class Needles(val body: Int, val rim: Int, val shade: Int)
+
+    /** One pine, [h] tall from row [top] on, its lowest boughs reaching [half] to each side; [near] keeps the eyes off it. */
+    private fun pine(p: Canvas2, x: Int, top: Int, h: Int, half: Float, colors: Needles, near: Boolean) {
+        val key = x * 3 + top
+        val big = h > 30
+        // Its stem, then bough under bough, drooping, each a little longer or shorter than the one above.
+        for (y in top until top + h) {
+            p.put(x, y, colors.body, near)
+            p.put(if (big) x + 1 else x, y, colors.shade, near)
+        }
+        var y = top + 2f
+        var b = 0
+        while (y < top + h) {
+            val t = (y - top) / h
+            for (side in intArrayOf(-1, 1)) {
+                val long = half * (0.12f + 0.88f * t.pow(0.85f)) * (0.72f + 0.42f * n(key * 5 + b * 2 + (side + 1) / 2, 941))
+                val thick = 1.4f + 2.4f * t * if (h < 34) 1f else 1.35f
+                for (q in 0..long.toInt()) {
+                    val out = q / max(1f, long)
+                    val at = (y + out * out * long * 0.30f).toInt()
+                    val deep = max(1, (thick * (1 - out * 0.75f)).roundToInt())
+                    for (k in 0 until deep) {
+                        val lit = k == 0 && (if (side < 0) out > 0.35f else out > 0.75f && n(key + q + b * 7, 942) < 0.35f)
+                        val color = if (lit) colors.rim else if (k == deep - 1 && deep > 1) colors.shade else colors.body
+                        p.put(x + side * q + (if (side > 0 && big) 1 else 0), at + k, color, near)
                     }
-                    r += 4 + (n(t * 7 + b, 955 + seed) * 6).toInt()
+                }
+            }
+            y += (if (h < 34) 2.4f else 3.2f) * (0.8f + 0.5f * n(key + b, 943))
+            b++
+        }
+    }
+
+    /**
+     * A row of pines, [step] columns apart: their tops between [y0] and [y1] of the height and [h0] to [h1] of it tall,
+     * standing in a dark that fills everything from [ground] down. Lower and sparser near the keyboard.
+     */
+    private fun row(p: Canvas2, salt: Int, colors: Needles, y0: Float, y1: Float, h0: Float, h1: Float, step: Float, ground: Float) {
+        val rows = p.rows
+        var x = -4f
+        var k = 0
+        while (x < p.cols + 4) {
+            val edge = (1 - p.depth(x.toInt().coerceIn(0, p.cols - 1)) / EDGE).coerceAtLeast(0f)
+            if (n(k, 965 + salt) >= edge * 0.7f) {
+                val h = (rows * (h0 + (h1 - h0) * n(k, 930 + salt))).toInt()
+                val top = (rows * (y0 + (y1 - y0) * n(k, 931 + salt)) + edge * edge * rows * 0.22f).toInt()
+                pine(p, x.toInt(), top, h, h * 0.20f * (0.85f + 0.3f * n(k, 932 + salt)), colors, near = false)
+            }
+            x += step * (0.6f + 0.8f * n(k, 933 + salt))
+            k++
+        }
+        for (r in 0 until rows) for (col in 0 until p.cols) if (r > rows * ground + 3 * sin(col * 0.21f + salt)) p.px[r * p.cols + col] = colors.body
+    }
+
+    /** The tall trees close by: bare trunks, the moon on their left edge, with a dead branch here and there, under dark crowns. */
+    private fun tall(p: Canvas2, pal: Palette) {
+        val rows = p.rows
+        var x = 6f
+        var k = 0
+        while (x < p.cols) {
+            val edge = (1 - p.depth(x.toInt()) / 0.45f).coerceAtLeast(0f)
+            if (n(k, 966) > edge * 0.8f) {
+                val wide = 2 + (n(k, 950) * 2.4f).toInt()
+                val top = (rows * (0.30f + 0.12f * n(k, 951))).toInt()
+                for (y in top until rows) {
+                    val bend = sin((y - top) / (rows - top).toFloat() * 3 + k) * 0.9f
+                    val root = if (y > rows - 3) 1.8f else if (y > rows - 7) 0.8f else 0f
+                    val from = floor(x + bend - root).toInt()
+                    for (q in from until ceil(x + bend + wide + root).toInt()) {
+                        p.put(q, y, if (q == from) pal.bark else if (n(q * 13 + y / 4, 952) < 0.25f) pal.trunkShade else pal.trunk, true)
+                    }
+                }
+                var y = top + 10 + (n(k, 953) * 6).toInt()
+                var b = k * 9
+                while (y < rows * 0.8f) {
+                    val side = if (n(b, 954) < 0.5f) -1 else 1
+                    for (i in 0 until 3 + (n(b, 955) * 5).toInt()) {
+                        p.put((x + (if (side > 0) wide else -1) + side * i).toInt(), y - (i * 0.55f).toInt(), if (side < 0) pal.nearRim else pal.trunk, true)
+                    }
+                    y += 9 + (n(b, 956) * 10).toInt()
                     b++
                 }
+                val h = (rows * (0.34f + 0.14f * n(k, 958))).toInt()
+                // Its crown, over the top of the trunk.
+                val crown = top - (rows * (0.13f + 0.09f * n(k, 959))).toInt()
+                pine(p, (x + wide / 2f - 0.5f).toInt(), crown, h, h * 0.27f, Needles(pal.near, pal.nearRim, pal.nearShade), near = true)
             }
+            x += 17 + n(k, 957) * 13
+            k++
         }
     }
 
-    /** Paints one tree crown centred on column [x]. */
-    private fun crown(p: Canvas2, x: Int, cy: Int, radius: Int, pine: Boolean, color: Int, rim: Int, seed: Int, solid: Boolean): Int {
-        val cols = p.cols
+    /** Ferns arching out of the dark at the trees' feet. */
+    private fun ferns(p: Canvas2, pal: Palette) {
         val rows = p.rows
-        val top = if (pine) cy - radius * 2 else cy - radius
-        val crownBottom = if (pine) cy + radius / 2 else cy + radius
-        for (r in max(0, top)..min(rows - 1, if (solid) rows - 1 else crownBottom)) {
-            val half = if (r > crownBottom) radius else halfWidth(r, top, cy, radius, pine)
-            for (col in max(0, x - half)..min(cols - 1, x + half)) {
-                val i = r * cols + col
-                val speck = n(col * 31 + r, 940 + seed)
-                // Moonlight on the crown's top edge, and a leaf lighter or darker here and there.
-                val firstRow = r == max(0, top) || (r > 0 && kotlin.math.abs(col - x) > halfWidth(r - 1, top, cy, radius, pine))
-                p.px[i] = when {
-                    firstRow && r <= crownBottom -> rim
-                    speck < 0.06f -> ColorUtils.blendARGB(color, rim, 0.5f)
-                    speck > 0.95f -> ColorUtils.blendARGB(color, 0xFF000000.toInt(), 0.4f)
-                    else -> color
-                }
-                if (!solid) p.near[i] = true
+        for (col in 0 until p.cols) for (y in rows - 3 - (2 * GrassField.wave(col + seed % 997, 7f, 958)).toInt() until rows) p.put(col, y, pal.nearShade, true)
+        var x = 0
+        while (x < p.cols + 4) {
+            val h = 5 + n(x, 959) * 7
+            for (a in FRONDS) for (i in 0 until (h * 1.3f).toInt()) {
+                val t = i / (h * 1.3f)
+                val col = (x + sin(a) * i).toInt()
+                val y = (rows - 2 - kotlin.math.cos(a) * i * (1 - 0.55f * t)).toInt()
+                p.put(col, y, if (a < 0 && t > 0.3f) pal.bark else pal.near, true)
+                // Leaflets under each frond.
+                if (i % 2 == 1) p.put(col, y + 1, pal.trunk, true)
             }
+            x += 8 + (n(x, 960) * 7).toInt()
         }
-        return crownBottom
     }
 
-    /** How far a crown reaches to each side of its centre at row [r] (-1 above its top). */
-    private fun halfWidth(r: Int, top: Int, cy: Int, radius: Int, pine: Boolean): Int = when {
-        r < top -> -1
-        pine -> min(radius, ((r - top) * 0.45f).toInt() - ((r - top) % 3 == 0).compareTo(false) + 1)
-        else -> sqrt((radius * radius - (r - cy) * (r - cy)).toFloat().coerceAtLeast(0f)).toInt()
-    }
-
-    /** A band of mist across the forest at height fraction [at]. */
+    /** A bank of mist across the forest at height fraction [at], [thick] of the height to each side: in steps, their edges dithered. */
     private fun mist(p: Canvas2, color: Int, at: Float, thick: Float, strength: Float, band: Int) {
         val rows = p.rows
-        val seed = band + this.seed % 997 // each forest's mist lies differently
         val half = max(1f, thick * rows)
+        val lie = band + seed % 997 // each forest's mist lies differently
         for (col in 0 until p.cols) {
-            val wave = (sin(col * 0.11 + seed) * 0.6 + sin(col * 0.037 + seed * 2) * 0.4).toFloat()
-            val centre = at * rows + wave * half * 0.8f
+            val centre = at * rows + sin(col * 0.09f + lie) * half * 0.5f
             // Patchy along its length, and thinning out towards the keyboard, where it drifts off.
-            val out = ((p.depth(col) - 0.08f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-            val patch = (0.55f + 0.45f * sin(col * 0.05 + seed * 3).toFloat()) * out
-            for (r in max(0, (centre - half * 1.5f).toInt())..min(rows - 1, (centre + half * 1.5f).toInt())) {
+            val out = ((p.depth(col) - 0.06f) / 0.35f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+            val patch = strength * out * (0.6f + 0.4f * sin(col * 0.05f + lie * 3))
+            for (r in max(0, (centre - half).toInt())..min(rows - 1, (centre + half).toInt())) {
                 val d = (r - centre) / half
-                val a = strength * patch * (1f - d * d).coerceAtLeast(0f)
-                p.blend(r * p.cols + col, color, a)
+                val steps = (patch * (1 - d * d) * MIST_STEPS + p.dither(col, r)).roundToInt()
+                p.blend(r * p.cols + col, color, steps / MIST_STEPS)
             }
         }
     }
@@ -387,11 +434,11 @@ internal class Forest {
     private fun edgeFog(p: Canvas2, background: Int) {
         for (r in 0 until p.rows) {
             // Smooth from row to row: a slow swell, a quicker ripple, and gentle noise eased between points.
-            val b = r / 6f
+            val b = r / 9f
             val i = b.toInt()
             val f = (b - i).let { it * it * (3f - 2f * it) }
             val wisp = n(i, 981) * (1f - f) + n(i + 1, 981) * f
-            val reach = FOG * (0.8f + 0.22f * sin(r * 0.09 + 1.7 + seed).toFloat() + 0.12f * sin(r * 0.31).toFloat() + 0.3f * (wisp - 0.5f))
+            val reach = FOG * (0.8f + 0.22f * sin(r * 0.065 + 1.7 + seed).toFloat() + 0.12f * sin(r * 0.22).toFloat() + 0.3f * (wisp - 0.5f))
             for (col in 0 until p.cols) {
                 val t = (p.depth(col) / reach).coerceIn(0f, 1f)
                 val a = 1f - t * t * (3f - 2f * t) // smoothstep: soft at both ends
@@ -405,16 +452,16 @@ internal class Forest {
         eyes.clear()
         val cols = p.cols
         val rows = p.rows
-        val want = max(2, cols / 40)
+        val want = max(2, cols / 34)
         var k = 0
-        while (eyes.size < want && k < 600) {
-            val col = (n(k, 970) * (cols - 3)).toInt()
-            val row = (rows * (0.64f + 0.2f * n(k, 971))).toInt().coerceAtMost(rows - 3)
+        while (eyes.size < want && k < 900) {
+            val col = (n(k, 970) * (cols - EYES_WIDE - 1)).toInt()
+            val row = (rows * (0.60f + 0.24f * n(k, 971))).toInt().coerceAtMost(rows - 4)
             k++
-            if (col < 1 || row < 1) continue
-            if (p.depth(col) < FOG * 1.3f || p.depth(col + 2) > 0.92f) continue
-            if (p.near[row * cols + col] || p.near[row * cols + col + 2]) continue
-            if (eyes.any { kotlin.math.abs(it.col - col) < 6 && kotlin.math.abs(it.row - row) < 4 }) continue
+            if (col < 2 || row < 2) continue
+            if (p.depth(col) < FOG * 1.3f || p.depth(col + EYES_WIDE - 1) < FOG * 1.3f || p.depth(col) > 0.94f || p.depth(col + EYES_WIDE - 1) > 0.94f) continue
+            if ((-1..EYES_WIDE).any { dx -> (0..1).any { p.near[(row + it) * cols + (col + dx).coerceIn(0, cols - 1)] } }) continue
+            if (eyes.any { kotlin.math.abs(it.col - col) < 10 && kotlin.math.abs(it.row - row) < 7 }) continue
             val period = 7_000L + (n(k, 972) * 7_000).toLong()
             val shown = 2_500L + (n(k, 973) * 2_500).toLong()
             eyes += Eyes(col, row, period, (n(k, 974) * period).toLong(), shown)
@@ -423,7 +470,17 @@ internal class Forest {
 
     companion object {
         private const val BLINK_MS = 160L
-        private const val EYE_RED = 0xFFE8322B.toInt()
+        /** The eyes: how far across a pair is, and their two reds. */
+        private const val EYES_WIDE = 5
+        private const val EYE_RED = 0xFFFF4A3A.toInt()
+        private const val EYE_LIT = 0xFFFFAA78.toInt()
+        private const val SKY_BANDS = 7
+        private const val MIST_STEPS = 8f
+        /** The moon's size (sprite pixels) and its darker patches: where from its middle and how big, in its size. */
+        private const val MOON = 6.2f
+        private val MOON_SPOTS = listOf(floatArrayOf(-0.32f, -0.22f, 0.24f), floatArrayOf(0.32f, 0.26f, 0.20f), floatArrayOf(-0.10f, 0.45f, 0.16f))
+        /** How far each frond of a fern leans. */
+        private val FRONDS = floatArrayOf(-1.15f, -0.75f, -0.35f, 0.3f, 0.7f, 1.1f)
         /** How far from the keyboard (a fraction of the forest's width) the trees grow lower and sparser. */
         private const val EDGE = 0.6f
         /** How far from the keyboard its colour reaches into the forest as fog, on average. */
@@ -439,22 +496,30 @@ internal class Forest {
     /** The forest's colours, from the keyboard's [background]. */
     private class Palette(background: Int) {
         private val hsl = FloatArray(3).also { ColorUtils.colorToHSL(background, it) }
-        private val hue = mixHue(hsl[0], 150f, if (hsl[1] < 0.08f) 0.6f else 0.3f)
-        private val sat = (hsl[1] * 0.8f + 0.12f).coerceIn(0.12f, 0.32f)
+        private val hue = mixHue(hsl[0], 162f, if (hsl[1] < 0.08f) 0.6f else 0.35f)
+        private val sat = (hsl[1] * 0.8f + 0.12f).coerceIn(0.14f, 0.36f)
         /** The colour of lightness [l] in the forest's hue and saturation. */
         private fun c(l: Float, h: Float = hue, s: Float = sat) = ColorUtils.HSLToColor(floatArrayOf(h, s, l))
-        // The sky starts from the keyboard's own darkness (dark at most), so the two meet at the top too.
-        val skyTop = c((hsl[2] * 0.75f).coerceIn(0.05f, 0.11f), hsl[0])
-        val skyLow = c((hsl[2] * 1.05f).coerceIn(0.08f, 0.16f), hsl[0], sat * 0.8f)
-        val star = c(0.5f, hsl[0], 0.15f)
-        val mist = c(0.42f, hsl[0], sat * 0.45f)
+        val skyTop = c(0.065f, hsl[0])
+        val skyLow = c(0.21f, hsl[0], sat * 0.9f)
+        val star = c(0.8f, hsl[0], 0.2f)
+        val moon = c(0.9f, 48f, 0.35f)
+        val moonShade = c(0.8f, 48f, 0.35f)
+        val moonDark = c(0.7f, 48f, 0.35f)
+        val moonlight = c(0.75f, 48f, 0.3f)
+        val mist = c(0.44f, hsl[0], sat * 0.5f)
         val fog = c(0.5f, hsl[0], sat * 0.35f)
-        val far = c(0.2f, hue, sat * 0.7f)
-        val farRim = c(0.27f, hue, sat * 0.7f)
-        val mid = c(0.125f)
-        val midRim = c(0.19f)
-        val near = c(0.07f)
-        val nearRim = c(0.115f)
-        val trunk = c(0.05f)
+        val far = c(0.215f, hsl[0], sat * 0.8f)
+        val farRim = c(0.27f, hsl[0], sat * 0.8f)
+        val farShade = c(0.19f, hsl[0], sat * 0.8f)
+        val mid = c(0.135f)
+        val midRim = c(0.20f)
+        val midShade = c(0.11f)
+        val near = c(0.085f)
+        val nearRim = c(0.185f)
+        val nearShade = c(0.05f)
+        val bark = c(0.135f)
+        val trunk = c(0.065f)
+        val trunkShade = c(0.045f)
     }
 }

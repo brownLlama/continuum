@@ -271,8 +271,9 @@ class TreeCursorTest {
                 return super.saveLayer(left, top, right, bottom, paint)
             }
             override fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: android.graphics.Paint) {
-                if (paint.xfermode != null) masks++
-                if (paint.shader != null && paint.xfermode == null) halos++
+                val light = k.view.nightLight
+                if (paint === light.mask) masks++
+                if (paint === light.halo || paint === light.tint) halos++
                 super.drawRect(left, top, right, bottom, paint)
             }
         }

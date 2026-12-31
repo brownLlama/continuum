@@ -121,7 +121,10 @@ internal fun KeyboardView.drawMarkers(c: Canvas) {
     fitMarkers()
     val now = SystemClock.uptimeMillis()
     var moving = false
-    for (m in listOf(sapling, mushroom)) moving = m.draw(c, fill, spritePx, now) || moving
+    for (m in listOf(sapling, mushroom)) {
+        moving = m.draw(c, pixels, spritePx, now) || moving
+        if (m.present) drawFoot(c, m.left + m.cols * spritePx * 0.25f, m.left + m.cols * spritePx * 0.75f, tall = 3)
+    }
     if (moving) postInvalidateOnAnimation()
 }
 

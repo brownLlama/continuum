@@ -38,7 +38,7 @@ class WindTest {
         for (t in times) for (col in 0 until 200 step 7) {
             assertEquals(0, Wind.lean(col, 0, 200, 15, t))
             val l = Wind.lean(col, 14, 200, 15, t)
-            assertTrue(l in -4..4)
+            assertTrue("leans $l", l in -5..5)
             if (l > 0) right = true
             if (l < 0) left = true
         }

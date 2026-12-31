@@ -3,7 +3,6 @@ package com.brownllama.continuum.keyboard
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
@@ -22,7 +21,7 @@ internal class Grass(private val unit: Float) : Sway {
     private var builtLight = false
     private var builtBackground = 0
     /** No anti-aliasing: hard pixel edges, like the animals. */
-    private val paint = Paint()
+    private val paint = pixelPaint()
     private var field = GrassField(0, 0)
     private var colors = IntArray(GrassField.SLOTS)
     private var builtWidth = 0
@@ -43,18 +42,16 @@ internal class Grass(private val unit: Float) : Sway {
     /** Whether any grass in column [col] stands in front of a passing animal (for tests). */
     internal fun inFront(col: Int) = field.hasFront(col)
 
-    /** The tree's colours: the grass's greens, a brown trunk, red apples and the grass's outline. */
+    /** The tree's colours, on a dark keyboard a little softer, as the grass's are. */
     internal fun treePalette(): Tree.Palette = treePal ?: Tree.Palette(
-        outline = colors[GrassField.OUTLINE], dark = colors[GrassField.BACK_GREEN], mid = colors[GrassField.MID_GREEN],
-        light = colors[GrassField.LIGHT], highlight = colors[GrassField.HIGHLIGHT],
-        trunk = 0xFF8A5A33.toInt(), trunkDark = 0xFF5E3B20.toInt(), trunkLight = 0xFFB07A4A.toInt(), apple = 0xFFD6303F.toInt(),
+        TREE.map { if (builtLight) it else ColorUtils.blendARGB(it, builtBackground, 0.1f) }.toIntArray(),
     ).also { treePal = it }
     /** Kept (and dropped when the colours change), so a frame allocates nothing for it. */
     private var treePal: Tree.Palette? = null
 
     /** The flowers' stems and leaves, in the grass's own greens. */
-    internal val stemColor get() = colors[GrassField.MID_GREEN]
-    internal val leafColor get() = colors[GrassField.LIGHT]
+    internal val stemColor get() = colors[GrassField.LIGHT]
+    internal val leafColor get() = colors[GrassField.HIGH]
 
     /** The flowers' petal and centre colours by kind, for the keyboard the grass was last built for. */
     internal var petals = IntArray(0)
@@ -131,6 +128,16 @@ internal class Grass(private val unit: Float) : Sway {
         }
     }
 
+    /** Short blades (up to [tall] pixels) before the foot of what stands in the grass from column [fromCol] to [toCol], its lowest pixels [base] rows up from the ground at [bottom]. */
+    fun drawFoot(c: Canvas, bottom: Float, fromCol: Int, toCol: Int, base: Int, tall: Int) {
+        if (image == null) return
+        GrassField.foot(fromCol, toCol, base, tall) { col, row, slot ->
+            paint.color = colors[if (snow > 0 && slot == GrassField.HIGH) SNOW else slot]
+            val left = col * unit
+            c.drawRect(left, bottom - (row + 1) * unit, left + unit, bottom - row * unit, paint)
+        }
+    }
+
     /** The grass as a bitmap, painted again only when its size or colours change. */
     private fun imageFor(width: Int, height: Int, light: Boolean, background: Int): Bitmap {
         image?.takeIf {
@@ -141,7 +148,7 @@ internal class Grass(private val unit: Float) : Sway {
         val columns = ceil(width / unit).toInt()
         if (field.columns != columns || field.rows != rows) field = GrassField(columns, rows)
         colors = grassColors(light, background) + coverColors(light, background)
-        if (snow > 0) tips = IntArray(columns) { col -> (rows - 1 downTo 0).firstOrNull { field.at(col, it) > GrassField.OUTLINE } ?: -1 }
+        if (snow > 0) tips = IntArray(columns) { col -> (rows - 1 downTo 0).firstOrNull { field.at(col, it) != 0 } ?: -1 }
         treePal = null
         petals = petalColors(light, background)
         centres = centreColors(light, background)
@@ -165,20 +172,20 @@ internal class Grass(private val unit: Float) : Sway {
     private fun covered(col: Int, row: Int, slot: Int, ground: Boolean = false): Int {
         if (snow > 0) {
             val drift = drift(col)
-            if (row < drift) return if (!ground) 0 else if (row == drift - 1) SNOW else SNOW_SHADE
+            if (row < drift) return if (!ground) 0 else if (row >= drift - 2) SNOW else SNOW_SHADE
             val tip = tips.getOrElse(col) { -1 }
-            if (slot > GrassField.OUTLINE && row <= tip && row > tip - (snow + 1) / 2 && GrassField.noise(col, 59) < 0.3f + 0.14f * snow) return SNOW
+            if (slot != 0 && row <= tip && row > tip - 1 - snow / 2 && GrassField.noise(col, 59) < 0.3f + 0.14f * snow) return SNOW
         }
         // Leaves lie among the lower blades.
-        if (leaves > 0 && slot != 0 && row in 1..3 + leaves && GrassField.noise(col / 2 * 37 + row, 60) < 0.04f * leaves) {
-            return LEAF + (GrassField.noise(col / 2 + row * 91, 57) * LEAF_KINDS).toInt()
+        if (leaves > 0 && slot != 0 && row in 1..4 + leaves * 3 / 2 && GrassField.noise((col + row % 2) / 3 * 37 + row / 2, 60) < 0.04f * leaves) {
+            return LEAF + (GrassField.noise((col + row % 2) / 3 + row / 2 * 91, 57) * LEAF_KINDS).toInt()
         }
         return slot
     }
 
     /** How many rows of snow lie on the ground in column [col]. */
     internal fun drift(col: Int): Int =
-        if (snow == 0) 0 else (snow * 0.8f + 3.2f * GrassField.wave(col, 13f, 58) - 0.8f).toInt().coerceIn(1, 5)
+        if (snow == 0) 0 else (snow * 1.1f + 4.5f * GrassField.wave(col, 18f, 58) - 1.1f).toInt().coerceIn(2, 7)
 
     /** Column [col] of pixels on the ground at [bottom], by the slot [slotAt] gives each row (0: none), a rectangle per run. */
     private inline fun column(c: Canvas, col: Int, bottom: Float, slotAt: (Int) -> Int) {
@@ -204,13 +211,19 @@ internal class Grass(private val unit: Float) : Sway {
         private const val LEAF = SNOW + 2
         private const val LEAF_KINDS = 4
 
+        /** The tree's colours, in the order of [Tree]'s slots: the outline, its leaves (dark to light), the trunk's three and the apples' three. */
+        private val TREE = intArrayOf(
+            0xFF12261E.toInt(), 0xFF17352B.toInt(), 0xFF1F4A33.toInt(), 0xFF2F6A40.toInt(), 0xFF549350.toInt(), 0xFF93C268.toInt(),
+            0xFF8A5A36.toInt(), 0xFF56341F.toInt(), 0xFFB98552.toInt(), 0xFFD8323C.toInt(), 0xFFFF8A84.toInt(), 0xFF94202C.toInt(),
+        )
+
         /** The colours of those slots: snow in the light and in the shade, and the leaves. */
         private fun coverColors(light: Boolean, background: Int): IntArray =
             soften(intArrayOf(0xFFF4F8FF.toInt(), 0xFFCBDAEE.toInt()) + SeasonSprites.LEAF_COLORS, light, background)
 
         /** The greens by slot: under a dark keyboard pulled a little towards its background, so the grass stays calm. */
         fun grassColors(light: Boolean, background: Int): IntArray =
-            GrassField.palette(light).map { if (it == 0) 0 else ColorUtils.blendARGB(it, background, if (light) 0.08f else 0.2f) }
+            GrassField.palette(light).map { if (it == 0) 0 else ColorUtils.blendARGB(it, background, if (light) 0.08f else 0.14f) }
                 .toIntArray()
 
         /** The flowers' petals and centres, by kind (white, yellow, pink, lilac), a little softer under a dark keyboard. */

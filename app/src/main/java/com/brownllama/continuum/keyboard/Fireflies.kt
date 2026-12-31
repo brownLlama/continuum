@@ -102,7 +102,7 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
             retargetAt[i] = now + random.nextLong(0, 1500)
             phase[i] = random.nextFloat() * 6.2832f
             flicker[i] = 2.2f + random.nextFloat() * 3f
-            orbit[i] = unit * (3f + random.nextFloat() * 7f)
+            orbit[i] = unit * (4f + random.nextFloat() * 10f)
             spin[i] = (0.9f + random.nextFloat() * 1.3f) * (if (random.nextBoolean()) 1f else -1f)
             targetX[i] = x[i]
             targetY[i] = y[i]
@@ -129,13 +129,13 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
             if (funneling && now >= funnelAt + i * FUNNEL_STAGGER_MS) {
                 // Inside the jar: flutters about its middle, in a space a few pixels wide and high.
                 val a = phase[i] + now * spin[i] * 2f / 1000f
-                val r = unit * (1.2f + (i % 4) * 0.8f)
+                val r = unit * (1.7f + (i % 4) * 1.1f)
                 targetX[i] = funnelX + cos(a) * r
                 targetY[i] = funnelY + sin(a) * r * 1.8f
             } else if (hovering || funneling) {
                 // Waiting, round the spot between the jars (or, in the stagger, still round where they were).
                 val a = phase[i] + now * spin[i] / 1000f
-                val r = unit * (9f + (i % 5) * 1.8f)
+                val r = unit * (12.6f + (i % 5) * 2.5f)
                 targetX[i] = hoverX + cos(a) * r
                 targetY[i] = hoverY + sin(a) * r * 0.7f
             } else if (gather) {
@@ -161,8 +161,8 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
             y[0] = (y[0] + (fy - y[0]) * f).coerceIn(0f, height)
             if (now - lastSparkAt >= SPARK_EVERY_MS) {
                 lastSparkAt = now
-                sparkX[nextSpark] = x[0] + (random.nextFloat() - 0.5f) * unit * 2f
-                sparkY[nextSpark] = y[0] + (random.nextFloat() - 0.5f) * unit * 2f
+                sparkX[nextSpark] = x[0] + (random.nextFloat() - 0.5f) * unit * 3f
+                sparkY[nextSpark] = y[0] + (random.nextFloat() - 0.5f) * unit * 3f
                 sparkBorn[nextSpark] = now
                 nextSpark = (nextSpark + 1) % SPARKS
             }
@@ -195,25 +195,28 @@ internal class Fireflies(private val unit: Float, private val random: Random = R
             }
             // The two groups that are to be chosen glow a little harder.
             val halo = (((if (lead) 120 else if (hovering || funneling) 100 else 70) * f)).toInt()
+            val size = if (lead) 3 else 2
+            // A round glow in two steps, its corners left out; then the firefly, a spark in its middle.
+            paint.color = (halo * 2 / 5 shl 24) or glow
+            dot(c, paint, x[i] - 2 * unit, y[i] - unit, size + 4, size + 2)
+            dot(c, paint, x[i] - unit, y[i] - 2 * unit, size + 2, size + 4)
             paint.color = (halo shl 24) or glow
-            val r = if (lead) 2 else 1
-            val size = if (lead) 2 else 1
-            for (d in 1..r) {
-                dot(c, paint, x[i] - (d + size - 1) * unit, y[i], size)
-                dot(c, paint, x[i] + d * unit, y[i], size)
-                dot(c, paint, x[i], y[i] - (d + size - 1) * unit, size)
-                dot(c, paint, x[i], y[i] + d * unit, size)
-            }
+            dot(c, paint, x[i] - unit, y[i], size + 2, size)
+            dot(c, paint, x[i], y[i] - unit, size, size + 2)
             paint.color = ((120 + (135 * f).toInt()) shl 24) or core
             dot(c, paint, x[i], y[i], size)
+            if (f > 0.8f) {
+                paint.color = 0xE6FFFFFF.toInt()
+                dot(c, paint, x[i] + (size / 2) * unit, y[i], 1)
+            }
         }
     }
 
-    /** A square [size] sprite pixels wide with its top left at ([px], [py]), snapped to the grid. */
-    private fun dot(c: Canvas, paint: Paint, px: Float, py: Float, size: Int) {
+    /** [w] × [h] sprite pixels (a square, unless said) with their top left at ([px], [py]), snapped to the grid. */
+    private fun dot(c: Canvas, paint: Paint, px: Float, py: Float, w: Int, h: Int = w) {
         val l = floor(px / unit) * unit
         val t = floor(py / unit) * unit
-        c.drawRect(l, t, l + size * unit, t + size * unit, paint)
+        c.drawRect(l, t, l + w * unit, t + h * unit, paint)
     }
 
     companion object {

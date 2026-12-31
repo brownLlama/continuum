@@ -167,7 +167,7 @@ internal fun KeyboardView.seasonDrive(visitor: Species): Boolean? {
 internal fun KeyboardView.leavePrints() {
     if (!scenery.has(Effect.FOOTPRINTS) || !animal.visiting || grassHeight <= 0) return
     // Under its hind feet, or the car's back wheels.
-    val behind = if (animal.inCar) 0 else 5
+    val behind = if (animal.inCar) 0 else 7
     val col = if (animal.heading > 0) animal.gridLeft + behind else animal.gridLeft + Species.W - 2 - behind
     if (col in 0 until scenery.stage.cols.toInt()) scenery.track(col, animal.inCar)
 }
@@ -232,7 +232,12 @@ internal fun KeyboardView.drawSeasonBack(c: Canvas): Long {
     val now = SystemClock.uptimeMillis()
     fitStage()
     val h = grassHeight
-    val next = scenery.drawBack(c, now, seasonAwake(now)) { from, to -> if (h > 0) grass.drawFront(c, grassBottom - h, from, to, meadow) }
+    val next = scenery.drawBack(c, now, seasonAwake(now)) { from, to ->
+        if (h > 0) {
+            grass.drawFront(c, grassBottom - h, from, to, meadow)
+            drawFoot(c, (from + 1) * spritePx, (to - 1) * spritePx)
+        }
+    }
     dressScene()
     return next
 }
@@ -250,14 +255,14 @@ private fun KeyboardView.drawCaps(c: Canvas) {
         val from = kotlin.math.floor(capRect.left / u).toInt()
         val to = maxOf(from + 3, kotlin.math.ceil(capRect.right / u).toInt())
         val foot = capRect.top
-        fill.color = under
-        c.drawRect(from * u, foot - u, to * u, foot, fill)
-        fill.color = top
-        // One row, uneven at first, then a second with its ends rounded off.
+        pixels.color = under
+        c.drawRect(from * u, foot - u, to * u, foot, pixels)
+        pixels.color = top
+        // Uneven on top, a heap deeper than the first fall, its ends rounded off.
         for (col in from until to) {
-            val edge = col == from || col == to - 1
-            val rows = if (edge) level - 1 else level - if (GrassField.noise(col + i * 31, 63) < 0.35f) 1 else 0
-            if (rows > 0) c.drawRect(col * u, foot - (1 + rows) * u, (col + 1) * u, foot - u, fill)
+            val end = minOf(col - from, to - 1 - col)
+            val rows = 1 + level - (if (end == 0) level else if (end == 1) 1 else 0) - if (GrassField.noise(col / 2 + i * 31, 63) < 0.35f) 1 else 0
+            if (rows > 0) c.drawRect(col * u, foot - (1 + rows) * u, (col + 1) * u, foot - u, pixels)
         }
     }
 }
@@ -286,8 +291,8 @@ private val WITH_ANIMALS = setOf(
     Effect.KUKUR, Effect.GAI, Effect.BHAI_TIKA, Effect.DASHAMI, Effect.NAVAMI,
 )
 /** How far things keep from the pine and the mushroom, and Schimba's place from the tree (sprite pixels). */
-private const val STAGE_GAP = 4f
-private const val SHADE_COLS = 6
+private const val STAGE_GAP = 6f
+private const val SHADE_COLS = 8
 /** Scratch for [findCap]: the letter's outline, and where its top is. */
 private val capBounds = Rect()
 private val capRect = RectF()

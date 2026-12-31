@@ -3,6 +3,7 @@ package com.brownllama.continuum.keyboard
 
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** The grass as a grid of pixels, [columns] wide and [rows] tall, row 0 the ground. */
@@ -13,73 +14,122 @@ internal class GrassField(val columns: Int, val rows: Int) {
     /** The colour slot of the pixel in [col], [row] (row 0: the ground), or 0 for none. */
     fun at(col: Int, row: Int): Int = if (inside(col, row)) cells[row * columns + col].toInt() else 0
 
-    /** The slot of the pixel in [col], [row] if it stands in front of an animal (a front tuft or its outline), else 0. */
+    /** The slot of the pixel in [col], [row] if it stands in front of an animal (a front tuft), else 0. */
     fun frontAt(col: Int, row: Int): Int = if (inside(col, row)) fronts[row * columns + col].toInt() else 0
 
     /** Whether anything in column [col] stands in front of an animal. */
     fun hasFront(col: Int): Boolean = (0 until rows).any { frontAt(col, it) != 0 }
 
+    /** The shades of a tuft: round its blades, then at their roots, up to their middles, above those, and at the tips. */
+    private class Tones(val round: Int, val root: Int, val dark: Int, val body: Int, val tip: Int)
+
     init {
         if (columns > 0 && rows > 0) grow()
     }
 
-    /** Plants the blades: short dark ones behind, then tufts in the middle and in front. */
+    /** Plants the blades, back to front: a dark thicket, tufts in its shade, lit ones, a few before the animals, and ears of seed. */
     private fun grow() {
-        // Back: a short, dark blade in every column.
+        // A dark blade in every column: what the tufts stand out from.
         for (col in 0 until columns) {
-            val h = height(0.3f, 0.65f, noise(col, BACK_HEIGHT))
-            blade(col, h, lean(h, noise(col, BACK_LEAN) - 0.5f), BACK, front = false, thick = false)
+            val h = height(0.34f, 0.94f, noise(col, 11) * 0.62f + wave(col, 9f, 12) * 0.38f)
+            val root = rows * 0.16f + wave(col, 5f, 14) * 2
+            for (r in 0 until h) put(col, r, when {
+                r < root -> DEEP
+                r < h - 2 -> SHADE
+                r < h - 1 || h < rows * 0.6f -> BACK
+                else -> BACK_TIP
+            }, front = false)
         }
-        // Middle: tufts every two to four columns.
+        tufts(gap = 6, spread = 5, salt = 17) { tuft(it, 1000, 0.64f, 1f, Tones(SHADE, SHADE, BACK, BACK, BACK_TIP), front = false) }
+        tufts(gap = 8, spread = 6, salt = 18) {
+            val dry = noise(it, 47) < DRY_SHARE
+            tuft(it, 2000, 0.46f, 0.86f, if (dry) Tones(SHADE, DARK, DRY, DRY, DRY_TIP) else Tones(SHADE, DARK, DARK, MID, LIGHT), front = false)
+        }
+        // Before the animals: low, in stretches, so it hides their feet and not the rest of them.
+        val low = minOf(0.34f, FRONT_LOW / rows)
+        val high = minOf(0.70f, FRONT_HIGH / rows)
+        tufts(gap = 9, spread = 7, salt = 19) {
+            if (wave(it, FRONT_STRETCH, 23) > 0.46f) tuft(it, 3000, low, high, Tones(DARK, DARK, MID, LIGHT, HIGH), front = true)
+        }
+        stalks()
+        fill()
+    }
+
+    /** Now and then a stalk with an ear of seeds, thick at its foot and pointed. */
+    private fun stalks() {
+        var col = 9
+        while (col < columns) {
+            val h = height(0.74f, 0.96f, noise(col, 53))
+            val bend = (noise(col, 54) - 0.5f) * 6
+            for (r in 0 until h) put(col + (bend * (r / maxOf(1f, h - 1f)).pow(2)).roundToInt(), r, DRY, front = false)
+            val ear = (h * 0.68f).toInt()
+            for (r in ear until h) {
+                val x = col + (bend * (r / maxOf(1f, h - 1f)).pow(2)).roundToInt()
+                put(x, r, DRY_TIP, front = false)
+                if ((r - ear) % 2 == 0 && r < h - 1) {
+                    put(x - 1, r, DRY_TIP, front = false)
+                    put(x + 1, r, DRY, front = false)
+                }
+            }
+            col += 44 + (noise(col, 55) * 60).toInt()
+        }
+    }
+
+    /** Closes the holes among the blades: only between their tips does the keyboard show through. */
+    private fun fill() {
+        for (r in 0 until rows - 1) for (col in 0 until columns) {
+            if (at(col, r) != 0) continue
+            val beside = (if (col == 0 || at(col - 1, r) != 0) 1 else 0) + if (col == columns - 1 || at(col + 1, r) != 0) 1 else 0
+            if (at(col, r + 1) != 0 || beside == 2 && r < rows * 0.7f) put(col, r, if (r < rows * 0.3f) DEEP else SHADE, front = false)
+        }
+    }
+
+    /** Places tufts across the grass, [gap] columns apart and up to [spread] more. */
+    private inline fun tufts(gap: Int, spread: Int, salt: Int, plant: (Int) -> Unit) {
         var col = -2
         while (col < columns + 2) {
-            tuft(col, MIDDLE, 0.55f, 1f, front = false)
-            col += 2 + (noise(col, MIDDLE_GAP) * 3).toInt()
-        }
-        // Front: tufts every four to seven columns, in the stretches where grass stands before the animals.
-        col = -2
-        while (col < columns + 2) {
-            if (wave(col, FRONT_STRETCH, FRONT_PLACE) > 0.5f) tuft(col, FRONT, 0.45f, 0.9f, front = true)
-            col += 4 + (noise(col, FRONT_GAP) * 4).toInt()
-        }
-        outline()
-    }
-
-    /** Three to five blades from about [col], fanning out; heights between [low] and [high] of the grass. */
-    private fun tuft(col: Int, layer: Int, low: Float, high: Float, front: Boolean) {
-        val salt = layer * 1000
-        val count = 3 + (noise(col, salt + TUFT_COUNT) * 3).toInt()
-        val tallest = height(low, high, noise(col, salt + TUFT_HEIGHT))
-        val dry = layer == MIDDLE && noise(col, DRY_PLACE) < DRY_SHARE
-        for (k in 0 until count) {
-            val side = k - count / 2
-            val base = col + (if (side < 0) -1 else 1) * (abs(side) + 1) / 2
-            val h = (tallest * (1f - 0.17f * abs(side) - 0.12f * noise(col + k, salt + BLADE_HEIGHT))).roundToInt().coerceAtLeast(1)
-            val bend = side * (0.7f + 0.6f * noise(col + k, salt + BLADE_LEAN)) + 0.4f * (noise(col, salt + TUFT_LEAN) - 0.5f)
-            blade(base, h, lean(h, bend), if (dry) DRY_LAYER else layer, front, thick = side == 0)
+            plant(col)
+            col += gap + (noise(col, salt) * spread).toInt()
         }
     }
 
-    /** A blade standing in [base], [h] pixels tall, its tip [lean] pixels to the side (curving more towards the tip). */
-    private fun blade(base: Int, h: Int, lean: Int, layer: Int, front: Boolean, thick: Boolean) {
+    /** Three to five blades from about [col], fanning out, the middle ones in front; heights between [low] and [high] of the grass. */
+    private fun tuft(col: Int, salt: Int, low: Float, high: Float, tones: Tones, front: Boolean) {
+        val count = 3 + (noise(col, salt + 29) * 2.99f).toInt()
+        val tallest = height(low, high, noise(col, salt + 31))
+        val sway = (noise(col, salt + 37) - 0.5f) * tallest * 0.22f
+        val middle = (count - 1) / 2f
+        // The outer ones first, each over the shade round it.
+        for (k in (0 until count).sortedByDescending { abs(it - middle) }) {
+            val side = k - middle
+            val h = (tallest * (1 - 0.15f * abs(side) - 0.15f * noise(col * 7 + k, salt + 41))).roundToInt().coerceAtLeast(3)
+            val bend = (side * tallest * 0.13f + sway).coerceIn(-h * 0.5f, h * 0.5f)
+            val base = col + (side * 1.9f).roundToInt()
+            blade(base, h, bend, tones, front, around = true)
+            blade(base, h, bend, tones, front, around = false)
+        }
+    }
+
+    /**
+     * A blade standing in [base], [h] pixels tall: two wide, a pixel at its tip, which is [bend] pixels to the side; or just
+     * the shade [around] it, which never stands before an animal.
+     */
+    private fun blade(base: Int, h: Int, bend: Float, tones: Tones, front: Boolean, around: Boolean) {
         for (r in 0 until minOf(h, rows)) {
-            val t = if (h <= 1) 0f else r / (h - 1f)
-            val x = base + (lean * t * t).roundToInt()
-            val slot = shade(layer, r, h)
-            put(x, r, slot, front)
-            if (thick && r < maxOf(1, h / 4)) put(x + 1, r, slot, front)
-        }
-    }
-
-    /** The colour slot of a pixel [r] rows up a blade [h] tall in [layer]: dark at the ground, light at the tip. */
-    private fun shade(layer: Int, r: Int, h: Int): Int {
-        val root = r < maxOf(1, h / 4)
-        val tip = h >= 3 && r == h - 1
-        return when (layer) {
-            BACK -> if (r == 0) SHADOW else BACK_GREEN
-            MIDDLE -> when { r == 0 -> SHADOW; root -> BACK_GREEN; tip -> LIGHT; else -> MID_GREEN }
-            DRY_LAYER -> when { r == 0 -> SHADOW; root -> MID_GREEN; tip -> DRY_TIP; else -> DRY }
-            else -> when { r == 0 -> BACK_GREEN; root -> MID_GREEN; tip -> HIGHLIGHT; else -> LIGHT }
+            val t = r / maxOf(1f, h - 1f)
+            val x = base + (bend * t * t).roundToInt()
+            val wide = if (t < 0.55f && h > 5) 2 else 1
+            if (around) {
+                if (r < h - 1) for (dx in intArrayOf(-1, wide)) if (at(x + dx, r) != 0) put(x + dx, r, tones.round, front = false)
+                continue
+            }
+            // Lit from the left, and the more the higher up.
+            for (k in 0 until wide) put(x + k, r, when {
+                t < 0.18f -> tones.root
+                k == 1 || t < 0.40f -> tones.dark
+                t > 0.80f -> tones.tip
+                else -> tones.body
+            }, front)
         }
     }
 
@@ -91,75 +141,57 @@ internal class GrassField(val columns: Int, val rows: Int) {
         fronts[row * columns + col] = if (front) slot.toByte() else 0
     }
 
-    /** The outline: every empty pixel beside a blade (left, right or above it) becomes the dark outline. */
-    private fun outline() {
-        val grass = cells.copyOf()
-        val front = fronts.copyOf()
-        // Whether [a] has a pixel at [c], [r].
-        fun filled(a: ByteArray, c: Int, r: Int) = inside(c, r) && a[r * columns + c] != 0.toByte()
-        for (r in 0 until rows) for (c in 0 until columns) {
-            if (filled(grass, c, r)) continue
-            if (filled(grass, c - 1, r) || filled(grass, c + 1, r) || filled(grass, c, r - 1)) {
-                cells[r * columns + c] = OUTLINE.toByte()
-                if (filled(front, c - 1, r) || filled(front, c + 1, r) || filled(front, c, r - 1)) {
-                    fronts[r * columns + c] = OUTLINE.toByte()
-                }
-            }
-        }
-    }
-
     /** Whether [col], [row] is on the field. */
     private fun inside(col: Int, row: Int) = col in 0 until columns && row in 0 until rows
 
     /** A blade height between [low] and [high] of the grass, by [n] (0..1), at least one pixel. */
     private fun height(low: Float, high: Float, n: Float) = (rows * (low + (high - low) * n)).roundToInt().coerceIn(1, rows)
 
-    /** How far the tip of a blade [h] tall leans, for a bend of [bend] (in pixels), kept so the blade stays joined up. */
-    private fun lean(h: Int, bend: Float) = bend.roundToInt().coerceIn(-(h - 1) / 2, (h - 1) / 2)
-
     companion object {
-        /** Colour slots (0: no pixel), darkest to lightest, then the dry tuft's two. */
-        const val OUTLINE = 1
-        const val SHADOW = 2
-        const val BACK_GREEN = 3
-        const val MID_GREEN = 4
-        const val LIGHT = 5
-        const val HIGHLIGHT = 6
-        const val DRY = 7
-        const val DRY_TIP = 8
-        const val SLOTS = 9
+        /** Colour slots (0: no pixel): the thicket behind, then the tufts, darkest to lightest, then what is dry. */
+        const val DEEP = 1
+        const val SHADE = 2
+        const val BACK = 3
+        const val BACK_TIP = 4
+        const val DARK = 5
+        const val MID = 6
+        const val LIGHT = 7
+        const val HIGH = 8
+        const val DRY = 9
+        const val DRY_TIP = 10
+        const val SLOTS = 11
 
-        /** Layers. */
-        private const val BACK = 0
-        private const val MIDDLE = 1
-        private const val FRONT = 2
-        private const val DRY_LAYER = 3
-
-        /** Hash salts. */
-        private const val BACK_HEIGHT = 11
-        private const val BACK_LEAN = 13
-        private const val MIDDLE_GAP = 17
-        private const val FRONT_GAP = 19
-        private const val FRONT_PLACE = 23
-        private const val TUFT_COUNT = 29
-        private const val TUFT_HEIGHT = 31
-        private const val TUFT_LEAN = 37
-        private const val BLADE_HEIGHT = 41
-        private const val BLADE_LEAN = 43
-        private const val DRY_PLACE = 47
-
-        /** About how many columns a stretch with (or without) grass in front of the animals spans. */
-        private const val FRONT_STRETCH = 9f
-        /** The share of middle tufts that are dry. */
-        private const val DRY_SHARE = 0.12f
+        /** About how many columns a stretch with (or without) grass in front of the animals spans, and how many rows tall it is. */
+        private const val FRONT_STRETCH = 13f
+        private const val FRONT_LOW = 7f
+        private const val FRONT_HIGH = 16f
+        /** The share of tufts that are dry. */
+        private const val DRY_SHARE = 0.10f
 
         /** The greens by slot (index 0 unused), for a light keyboard or a dark one (before softening, see Grass). */
         fun palette(light: Boolean): IntArray = if (light) {
-            intArrayOf(0, 0xFF27482A.toInt(), 0xFF3F7337.toInt(), 0xFF4F8A43.toInt(), 0xFF64A350.toInt(), 0xFF80BC64.toInt(),
-                0xFFA9D788.toInt(), 0xFFA3A24E.toInt(), 0xFFC9C477.toInt())
+            intArrayOf(0, 0xFF2B5A3C.toInt(), 0xFF397048.toInt(), 0xFF46854E.toInt(), 0xFF5E9F5C.toInt(), 0xFF4E8F4A.toInt(), 0xFF68AB50.toInt(),
+                0xFF8CC763.toInt(), 0xFFBFE48A.toInt(), 0xFFA79E52.toInt(), 0xFFD9CC80.toInt())
         } else {
-            intArrayOf(0, 0xFF13251A.toInt(), 0xFF1D3823.toInt(), 0xFF27492D.toInt(), 0xFF335E37.toInt(), 0xFF467A45.toInt(),
-                0xFF66A05A.toInt(), 0xFF6C6E3A.toInt(), 0xFF8E8D52.toInt())
+            intArrayOf(0, 0xFF10241F.toInt(), 0xFF17352B.toInt(), 0xFF1D4433.toInt(), 0xFF2A5C3F.toInt(), 0xFF2B5C3B.toInt(), 0xFF3B7845.toInt(),
+                0xFF5B9950.toInt(), 0xFF93C268.toInt(), 0xFF77703F.toInt(), 0xFFB3A562.toInt())
+        }
+
+        /**
+         * Short blades, up to [tall] pixels, before the foot of what stands in the grass from column [from] to [to], up from
+         * row [base]: their pixels' columns, rows and slots, in order.
+         */
+        fun foot(from: Int, to: Int, base: Int, tall: Int, put: (Int, Int, Int) -> Unit) {
+            var col = from - 1
+            while (col <= to + 1) {
+                val h = 2 + (noise(col, 67) * (tall - 1)).toInt()
+                val bend = (noise(col, 68) - 0.5f) * 3
+                for (r in 0 until h) {
+                    val t = r / (h - 1f)
+                    put(col + (bend * t * t).roundToInt(), base + r, if (t < 0.3f) DARK else if (t < 0.6f) MID else if (t < 0.95f) LIGHT else HIGH)
+                }
+                col += 1 + (noise(col, 69) * 2.4f).toInt()
+            }
         }
 
         /** A smooth wave through random values every [period] columns, 0..1. */
@@ -169,6 +201,9 @@ internal class GrassField(val columns: Int, val rows: Int) {
             val t = (at - i).let { it * it * (3 - 2 * it) }
             return noise(i, salt) * (1 - t) + noise(i + 1, salt) * t
         }
+
+        /** [noise] for a place in two directions: no pattern runs across it slantwise. */
+        fun noise(x: Int, y: Int, salt: Int): Float = noise(x * 7 + (noise(y, salt + 500) * 1_000_000).toInt(), salt)
 
         /** A number in 0..1 that looks random but is always the same for the same [i] and [salt]. */
         fun noise(i: Int, salt: Int): Float {

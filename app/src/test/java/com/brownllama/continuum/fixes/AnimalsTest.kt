@@ -250,7 +250,8 @@ class AnimalsTest {
                 assertEquals(2, style.size)
                 for (f in style) {
                     val what = "${s.key} car $i"
-                    assertEquals("$what height", s.height + com.brownllama.continuum.keyboard.Cars.LIFT, f.size)
+                    // Every car is as tall as the next, whoever drives it, with its outline above and below.
+                    assertEquals("$what height", com.brownllama.continuum.keyboard.Cars.H + 2, f.size)
                     for ((y, row) in f.withIndex()) {
                         assertEquals("$what row $y", com.brownllama.continuum.keyboard.Cars.W, row.length)
                         for ((x, ch) in row.withIndex()) {

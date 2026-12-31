@@ -14,8 +14,8 @@ internal class NightLight {
     val layer = Paint().apply { colorFilter = LightingColorFilter(0xFFC4CCC4.toInt(), 0) }
     /** Keeps only what the lamp reaches: full near the tree, dimming slowly, none at the far end. */
     val mask = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-    /** Warm light on the grass near the tree. */
-    val tint = Paint()
+    /** Warm light on the grass near the tree, and only on it: in the air, it would end in a line where the layer does. */
+    val tint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }
     /** A warm haze round the crown, in the air. */
     val halo = Paint()
     /** How far the light reaches, in px: to the far end of the keyboard. */
