@@ -79,6 +79,20 @@ class UserModel(
         return pairTotals[prev] ?: 0
     }
 
+    /** How many different words were typed after [prev]. */
+    fun followerKinds(prev: String?): Int {
+        if (prev == null) return 0
+        loading.await()
+        return bigrams[prev]?.size ?: 0
+    }
+
+    /** How many different words were typed after [prev2] then [prev]. */
+    fun followerKinds2(prev2: String?, prev: String?): Int {
+        if (prev2 == null || prev == null) return 0
+        loading.await()
+        return trigrams[tripleKey(prev2, prev)]?.size ?: 0
+    }
+
     /** How many words were typed after [prev2] then [prev] (0 when either is unknown). */
     fun followers2(prev2: String?, prev: String?): Int {
         if (prev2 == null || prev == null) return 0

@@ -3,10 +3,12 @@ package com.brownllama.continuum.fixes
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.prediction.Decoder
+import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Language
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.NextWordNet
 import com.brownllama.continuum.prediction.Tap
+import com.brownllama.continuum.prediction.UserModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,6 +103,30 @@ class NextWordNetTest {
         while (queued.isNotEmpty()) { val q = queued.toList(); queued.clear(); q.forEach { it.run() }; later.idle() }
         assertEquals(now.bar, later.bar)
         assertTrue("the network changes them", before != later.bar)
+    }
+
+    @Test fun `after a word followed all sorts of ways the network leads the suggestions, and a habit keeps its place`() {
+        val k = Keyboard(mapOf(Prefs.MODE to "mini", Prefs.LAYOUT to "qwertz", Prefs.LANGUAGE to "en")).also { it.waitReady() }
+        val d = k.ime.decoder as Decoder
+        val u = k.ime.user
+        // After "i", six words twice each; after "thanks", the same word every time.
+        val scattered = listOf("quilt", "harbor", "meadow", "walrus", "pebble", "lantern")
+        repeat(2) { for (w in scattered) u.learn("i", w) }
+        repeat(6) { u.learn("thanks", "bro") }
+        fun first(prev: String): String? {
+            d.sentence = listOf(prev)
+            d.net!!.lifts(listOf(prev))
+            return d.predict(prev, sentenceStart = false, limit = 3, prev2 = UserModel.START).firstOrNull()?.let(Dictionary::keyOf)
+        }
+        val kinds = Decoder.PREDICT_KINDS
+        try {
+            Decoder.PREDICT_KINDS = 0.0
+            assertTrue("counted by uses alone, the user's own lead", first("i") in scattered)
+        } finally {
+            Decoder.PREDICT_KINDS = kinds
+        }
+        assertFalse(first("i") in scattered)
+        assertEquals("bro", first("thanks"))
     }
 
     @Test fun `the keyboard uses it, and reads the taps with the sentence in mind`() {

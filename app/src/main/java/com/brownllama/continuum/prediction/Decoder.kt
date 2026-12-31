@@ -810,8 +810,13 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     internal fun likely(prev: String?, sentenceStart: Boolean, prev2: String?): List<Pair<String, Double>> {
         val start = sentenceStart || prev == null
         val userPrev = prev ?: UserModel.START
+        // The network reads the whole sentence. Only if [prepare] has it ready: the suggestions are shown again when it does.
+        val nn = net
+        val lifts = nn?.let { history(if (start) null else prev, if (start) null else prev2, start)?.let(it::cached) }
         val n = user.followers(userPrev)
-        val lambda = n / (n + PREDICT_TAU)
+        // With the network, the user's pairs after a word they follow all sorts of ways count for less.
+        val kinds = if (lifts != null) PREDICT_KINDS * maxOf(0, user.followerKinds(userPrev) - 1) else 0.0
+        val lambda = n / (n + PREDICT_TAU + kinds)
         // Key → (probability, how it's shown).
         val p = HashMap<String, Pair<Double, String>>()
         val ctx = dict.context(if (start) null else prev, start, 1f, if (start) null else prev2)
@@ -820,10 +825,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             val k = dict.key(idx)
             if (v > (p[k]?.first ?: 0.0)) p[k] = v to dict.display(idx)
         }
-        // The network reads the whole sentence: it and the word pairs share what the word list's model says.
-        val nn = net
-        // Only if [prepare] has them ready: the suggestions are shown again when it does.
-        val lifts = nn?.let { history(if (start) null else prev, if (start) null else prev2, start)?.let(it::cached) }
+        // The network and the word pairs share what the word list's model says.
         if (nn != null && lifts != null) {
             fun q(id: Int) = if (id < 0) 0.0 else kotlin.math.exp(nn.logProb(lifts, id).toDouble())
             for (e in p.entries) e.setValue(((1 - NET_PREDICT) * e.value.first + NET_PREDICT * (1 - lambda) * q(nn.id(e.key))) to e.value.second)
@@ -841,7 +843,8 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         val two = if (prev != null && !start) prev2 else null
         val n2 = user.followers2(two, prev)
         if (n2 > 0) {
-            val mu = n2 / (n2 + PREDICT_TAU2)
+            val kinds2 = if (lifts != null) PREDICT_KINDS2 * maxOf(0, user.followerKinds2(two, prev) - 1) else 0.0
+            val mu = n2 / (n2 + PREDICT_TAU2 + kinds2)
             for (e in p.entries) e.setValue((1 - mu) * e.value.first to e.value.second)
             for (k in user.following2(two, prev, USER_FOLLOWERS)) {
                 val before = p[k]?.first ?: run {
@@ -1207,18 +1210,25 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         }.apply { allowCoreThreadTimeOut(true) }
 
         /** Next-word predictions: [net]'s share of what the word list's model says, and the words it adds. */
-        @JvmField var NET_PREDICT = 0.5
+        @JvmField var NET_PREDICT = 0.8
         private const val NET_PREDICT_WORDS = 20
 
-        /** Next-word predictions ([predict]). */
+        /**
+         * Next-word predictions ([predict]): how many words the user has typed after a word before their own pairs count half,
+         * and, once the network has read the sentence, how many more for each different word after the first they typed
+         * after it. A word they always follow the same way is theirs as soon as before; after one followed by all sorts, the
+         * network leads.
+         */
         private const val PREDICT_TAU = 10.0
+        @JvmField var PREDICT_KINDS = 20.0
         /** How much the conversation's words count (see [recentBoost], [predict]). */
         private const val RECENT_SHARE = 0.3
         private const val RECENT_PRIOR = 20.0
         private const val RECENT_MAX = 3f
         private const val RECENT_MIN_LENGTH = 3
-        /** As [PREDICT_TAU], for what the user typed after two words in a row (see [predict]). */
+        /** As [PREDICT_TAU] and [PREDICT_KINDS], for what the user typed after two words in a row (see [predict]). */
         private const val PREDICT_TAU2 = 2.0
+        private const val PREDICT_KINDS2 = 6.0
         private const val USER_FOLLOWERS = 50
     }
 }
