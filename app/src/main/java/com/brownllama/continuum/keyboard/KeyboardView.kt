@@ -662,7 +662,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     /** Where [grassLayer] goes: from the top of the grass to the bottom of the view. */
     private fun placeGrassLayer() {
         val h = grassHeight
-        val top = if (h <= 0) height else (height - h - ceil(2 * spritePx).toInt()).coerceAtLeast(0)
+        val top = if (h <= 0) height else (height - h - ceil(3 * spritePx).toInt()).coerceAtLeast(0)
         if (grassLayer.left == 0 && grassLayer.top == top && grassLayer.right == width && grassLayer.bottom == height) return
         grassLayer.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height - top, MeasureSpec.EXACTLY))
         grassLayer.layout(0, top, width, height)
@@ -848,8 +848,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     // ---- visiting animals --------------------------------------------------------------------
 
-    /** 2 dp per sprite pixel, in whole screen pixels so it stays crisp: the animals' and the grass's. */
-    internal val spritePx = max(1f, (2f * density).roundToInt().toFloat())
+    /** 1.5 dp per sprite pixel, in whole screen pixels so it stays crisp: the animals' and the grass's. */
+    internal val spritePx = max(1f, ceil(1.5f * density - 0.5f))
     /** The flowers in the grass, which the animals eat. */
     internal val meadow = Meadow()
     internal val animal = Animal(spritePx).also { it.meadow = meadow }
@@ -1106,6 +1106,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val popupRadius get() = dpu(14f)
     internal val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = regular }
     internal val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** What pixel art is painted with: nothing smoothed, so neighbouring pixels meet without a seam. */
+    internal val pixels = pixelPaint()
     internal val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND

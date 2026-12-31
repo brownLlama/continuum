@@ -17,10 +17,7 @@ private const val NIGHT_0 = 0xFF242933.toInt()
 private const val NIGHT_1 = 0xFF2E3440.toInt()
 private const val NIGHT_3 = 0xFF3B4252.toInt()
 private const val SNOW_2 = 0xFFECEFF4.toInt()
-private const val FROST_1 = 0xFF88C0D0.toInt()
-private const val FROST_2 = 0xFF81A1C1.toInt()
 private const val NIGHT_2 = 0xFF434C5E.toInt()
-private const val NIGHT_4 = 0xFF4C566A.toInt()
 private const val FROST_0 = 0xFF8FBCBB.toInt()
 private const val FROST_3 = 0xFF5E81AC.toInt()
 private const val AURORA_GREEN = 0xFFA3BE8C.toInt()
@@ -29,32 +26,69 @@ private const val AURORA_PURPLE = 0xFFB48EAD.toInt()
 private const val AURORA_EDGE = 0xFFC2E6A6.toInt()
 /** The pines against the sky: darker than the night. */
 private const val PINES = 0xFF1C2028.toInt()
+private const val PINES_FAR = 0xFF2A303C.toInt()
 
-/** The bin, in the animals' pixel art: lid shut, and lid flipped open (with a word over it). */
-private val BIN_BODY = listOf(
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "..dddddddd..",
-    "..glgdglgd..",
-    "..glgdglgd..",
-    "...dddddd...",
+/** The bin, of ribbed metal: '1' where it catches the light to '5' in the shade, '6' round it. Its lid shut, and lifted (with a word over it). */
+private val BIN_SHUT = listOf(
+    "......................",
+    "......................",
+    "......................",
+    "........666666........",
+    ".......62223346.......",
+    "....66662666646666....",
+    "...6112222333344456...",
+    "..611122223333444456..",
+    "..633334444444555556..",
+    "...6333223335445556...",
+    "...6111111113224336...",
+    "...6222112224335446...",
+    "...6222112224335446...",
+    "...6222112224335446...",
+    "....62311222434546....",
+    "....62311222434546....",
+    "....63422333545556....",
+    "....61211111323436....",
+    "....62311222434546....",
+    "....62311222434546....",
+    ".....632122243456.....",
+    ".....632122243456.....",
+    ".....632122243456.....",
+    ".....643233354556.....",
+    "......6666666666......",
 )
-private val BIN_SHUT = Species.outlined(
-    listOf("............", "....dddd....", "..llllllll..", ".dddddddddd.") + BIN_BODY,
+private val BIN_OPEN = listOf(
+    ".............66.......",
+    "...........66226......",
+    ".........6611226.66...",
+    ".......6611223366346..",
+    ".....66112233445666...",
+    "...6611223344666......",
+    "..61122334456.........",
+    "..6334455666..........",
+    "..6556666666666666....",
+    "...6333223335445556...",
+    "...6111111113224336...",
+    "...6222112224335446...",
+    "...6222112224335446...",
+    "...6222112224335446...",
+    "....62311222434546....",
+    "....62311222434546....",
+    "....63422333545556....",
+    "....61211111323436....",
+    "....62311222434546....",
+    "....62311222434546....",
+    ".....632122243456.....",
+    ".....632122243456.....",
+    ".....632122243456.....",
+    ".....643233354556.....",
+    "......6666666666......",
 )
-private val BIN_OPEN = Species.outlined(
-    listOf(".......lldd.", ".....lldd...", "...lldd.....", "..dd........") + BIN_BODY,
-)
-/** The bin in the night's own greys, its ridges catching the light; with a word over it, frost blue. */
+/** The bin in the night's own greys; with a word over it, frost blue. */
 private val BIN_COLORS = mapOf(
-    'g' to NIGHT_4, 'l' to 0xFF6A7891.toInt(), 'd' to NIGHT_2, '#' to PINES,
+    '1' to 0xFF93A2BD.toInt(), '2' to 0xFF6F7E99.toInt(), '3' to 0xFF56627A.toInt(), '4' to NIGHT_2, '5' to 0xFF333A49.toInt(), '6' to 0xFF171A21.toInt(),
 )
 private val BIN_OVER_COLORS = mapOf(
-    'g' to FROST_3, 'l' to FROST_1, 'd' to FROST_2, '#' to PINES,
+    '1' to 0xFFD3EEF4.toInt(), '2' to 0xFF9BD0DE.toInt(), '3' to 0xFF81A9CB.toInt(), '4' to FROST_3, '5' to 0xFF46648C.toInt(), '6' to 0xFF171F2C.toInt(),
 )
 
 /** A suggestion was held ([FORGET_HOLD_MS]). */
@@ -127,8 +161,8 @@ internal fun KeyboardView.endForgetDrag() {
 private fun KeyboardView.drawArt(c: Canvas, art: List<String>, colors: Map<Char, Int>, left: Float, top: Float, px: Float, alpha: Int) {
     for ((r, row) in art.withIndex()) for ((col, ch) in row.withIndex()) {
         if (ch == '.') continue
-        fill.color = ColorUtils.setAlphaComponent(colors.getValue(ch), alpha)
-        c.drawRect(left + col * px, top + r * px, left + (col + 1) * px, top + (r + 1) * px, fill)
+        pixels.color = ColorUtils.setAlphaComponent(colors.getValue(ch), alpha)
+        c.drawRect(left + col * px, top + r * px, left + (col + 1) * px, top + (r + 1) * px, pixels)
     }
 }
 
@@ -150,10 +184,10 @@ internal fun KeyboardView.drawNorthernLights(c: Canvas, w: Float, bottom: Float,
     for (col in 0 until cols step wide) {
         val x = col * u
         val edge = bottom * 0.5f +
-            bottom * 0.07f * sin(col * 0.028 + t * 0.08).toFloat() +
-            bottom * 0.03f * sin(col * 0.09 - t * 0.05).toFloat()
+            bottom * 0.07f * sin(col * 0.020 + t * 0.08).toFloat() +
+            bottom * 0.03f * sin(col * 0.064 - t * 0.05).toFloat()
         // The curtain is stronger in some stretches than others, and each ray has its own light.
-        val stretch = 0.5f + 0.5f * sin(col * 0.021 - t * 0.06).toFloat()
+        val stretch = 0.5f + 0.5f * sin(col * 0.015 - t * 0.06).toFloat()
         val ray = 0.5f + 0.5f * sin(col * 1.37 + 3 * sin(col * 0.29).toFloat() + t * 0.25).toFloat()
         val strength = stretch * (0.45f + 0.55f * ray)
         if (strength < 0.06f) continue
@@ -171,8 +205,24 @@ internal fun KeyboardView.drawNorthernLights(c: Canvas, w: Float, bottom: Float,
             }
             // Brightest at the edge, fading as the ray rises.
             val alpha = strength * (if (step == 0) 150f else 95f * (1f - k) * (1f - k)) * shown
-            fill.color = ColorUtils.setAlphaComponent(color, alpha.toInt().coerceIn(0, 255))
-            c.drawRect(x, y0, x + wide * u, y1, fill)
+            pixels.color = ColorUtils.setAlphaComponent(color, alpha.toInt().coerceIn(0, 255))
+            c.drawRect(x, y0, x + wide * u, y1, pixels)
+        }
+    }
+}
+
+/** A pine's outline against the sky in the colour set, [h] sprite pixels tall with its foot on row [ground]: boughs under each other, each drooping at its ends. */
+private fun KeyboardView.pine(c: Canvas, x: Int, ground: Int, h: Int, k: Int) {
+    val u = spritePx
+    val tiers = max(3, h / 4)
+    for (y in 0 until h) {
+        val down = y / h.toFloat() * tiers
+        val tier = floor(down)
+        // Out along a bough, then in again under it.
+        val reach = h * 0.34f * (0.1f + 0.9f * y / h) * (0.45f + 0.55f * (down - tier))
+        for (side in intArrayOf(-1, 1)) {
+            val long = (reach * (0.8f + 0.35f * GrassField.noise(k * 31 + tier.toInt() * 2 + side, 703))).toInt()
+            c.drawRect((if (side < 0) x - long else x + 1) * u, (ground - h + y) * u, (if (side < 0) x + 1 else x + 1 + long) * u, (ground - h + y + 1) * u, pixels)
         }
     }
 }
@@ -205,29 +255,25 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     for (k in 0 until 12) {
         val sx = floor(GrassField.noise(k, 511) * w / u) * u
         val sy = floor(GrassField.noise(k, 512) * bottom * 0.5f / u) * u
-        fill.color = ColorUtils.setAlphaComponent(SNOW_2, ((60 + 60 * GrassField.noise(k, 513)) * shown).toInt())
-        c.drawRect(sx, sy, sx + u, sy + u, fill)
+        pixels.color = ColorUtils.setAlphaComponent(SNOW_2, ((60 + 60 * GrassField.noise(k, 513)) * shown).toInt())
+        c.drawRect(sx, sy, sx + u, sy + u, pixels)
     }
     drawNorthernLights(c, w, bottom, now, shown)
     // The forest: a line of pines along the bottom, dark against the sky.
     val ground = bottom - max(grassHeight.toFloat(), dpu(18f))
-    fill.color = ColorUtils.setAlphaComponent(PINES, a)
-    c.drawRect(0f, ground, w, bottom, fill)
-    var x0 = -u * 4
-    var i = 0
-    while (x0 < w + u * 4) {
-        val h = floor(dpu(16f + 26f * GrassField.noise(i, 701)) / u) * u
-        val halfW = floor(h * 0.32f / u) * u
-        // Tiers: wider towards the bottom of each, a pixel at a time.
-        var y = 0f
-        while (y < h) {
-            val k = y / h
-            val span = floor(halfW * k / u) * u
-            c.drawRect(floor(x0 / u) * u - span, ground - h + y, floor(x0 / u) * u + span + u, ground - h + y + u, fill)
-            y += u
+    // Two rows of them, the further one paler and lower.
+    for (row in 0..1) {
+        pixels.color = ColorUtils.setAlphaComponent(if (row == 0) PINES_FAR else PINES, a)
+        val foot = if (row == 0) ground - floor(dpu(3f) / u) * u else ground
+        c.drawRect(0f, foot, w, bottom, pixels)
+        var x0 = -u * 6
+        var i = row * 500
+        while (x0 < w + u * 6) {
+            val h = (dpu(if (row == 0) 16f + 18f * GrassField.noise(i, 701) else 15f + 27f * GrassField.noise(i, 701)) / u).toInt()
+            pine(c, floor(x0 / u).toInt(), floor(foot / u).toInt(), h, i)
+            x0 += h * u * 0.32f + dpu((if (row == 0) 1f else 5f) + 9f * GrassField.noise(i, 702))
+            i++
         }
-        x0 += halfW * 1.3f + dpu(4f + 10f * GrassField.noise(i, 702))
-        i++
     }
     c.translate(kbLeft, 0f)
 
@@ -250,7 +296,7 @@ internal fun KeyboardView.drawForgetDrag(c: Canvas) {
     val fromX = forgetX.coerceIn(half + dpu(4f), kbWidth - half - dpu(4f))
     val fromY = noteY(forgetY).coerceIn(noteH / 2 + dpu(2f), bottom - noteH / 2)
     val x = fromX + (trashX() - fromX) * inT
-    val y = fromY + (binTop + 4 * u - fromY) * inT
+    val y = fromY + (binTop + 9 * u - fromY) * inT
     tmp.set(x - half, y - noteH / 2, x + half, y + noteH / 2)
     fill.color = SNOW_2
     c.drawRoundRect(tmp, dpu(4f), dpu(4f), fill)

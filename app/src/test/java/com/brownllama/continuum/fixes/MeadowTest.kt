@@ -29,21 +29,21 @@ class MeadowTest {
     /** A canvas to draw a visit on. */
     private fun canvas() = Canvas(Bitmap.createBitmap(1080, 400, Bitmap.Config.ARGB_8888))
 
-    /** Grass 180 × 15 pixels, the animals' feet 3 up: a phone's default grass. */
-    private fun meadow(seed: Int) = Meadow(Random(seed)).also { it.fit(180, 15, 3) }
+    /** Grass 270 × 22 pixels of 4, the animals' feet 4 up: a phone's default grass. */
+    private fun meadow(seed: Int) = Meadow(Random(seed)).also { it.fit(270, 22, 4) }
 
     @Test fun `flowers grow inside the grass, apart from each other, and not in grass too short for them`() {
         for (seed in 0 until 100) {
             val m = meadow(seed)
             assertEquals("seed $seed", 3, m.flowers.size)
             for (f in m.flowers) {
-                assertTrue("in from the edges: ${f.col}", f.col in 4 until 176)
-                assertTrue("head inside the grass: ${f.row}", f.row - 1 >= 1 && f.row + 1 <= 14)
-                assertTrue("head above the animals' feet: ${f.row}", f.row > 3)
+                assertTrue("in from the edges: ${f.col}", f.col in 6 until 264)
+                assertTrue("head inside the grass: ${f.row}", f.row - 2 >= 1 && f.row + 2 <= 21)
+                assertTrue("head above the animals' feet: ${f.row}", f.row > 4)
             }
-            for (a in m.flowers) for (b in m.flowers) if (a !== b) assertTrue(abs(a.col - b.col) >= 12)
+            for (a in m.flowers) for (b in m.flowers) if (a !== b) assertTrue(abs(a.col - b.col) >= 17)
         }
-        assertTrue(Meadow(Random(1)).also { it.fit(180, 5, 2) }.flowers.isEmpty())
+        assertTrue(Meadow(Random(1)).also { it.fit(270, 8, 4) }.flowers.isEmpty())
     }
 
     @Test fun `eaten flowers grow back somewhere new, the uneaten stay`() {
@@ -67,8 +67,8 @@ class MeadowTest {
     @Test fun `an animal on the grass eats every flower it comes to, mouth on it, and walks on`() {
         for (s in Species.ALL) repeat(4) { run ->
             val m = meadow(run)
-            val animal = Animal(6f).also { it.meadow = m }
-            animal.start(s, 1080f, 90f - 3 * 6f, now = 0L, groundRows = 3, drive = false)
+            val animal = Animal(4f).also { it.meadow = m }
+            animal.start(s, 1080f, 88f - 4 * 4f, now = 0L, groundRows = 4, drive = false)
             val canvas = canvas()
             var now = 0L
             val bites = HashMap<Flower, Int>()
@@ -90,7 +90,7 @@ class MeadowTest {
 
     @Test fun `an animal not on grass eats nothing`() {
         val m = meadow(3)
-        val animal = Animal(6f).also { it.meadow = m }
+        val animal = Animal(4f).also { it.meadow = m }
         animal.start(Species.ALEX, 1080f, 300f, now = 0L)
         val canvas = canvas()
         var now = 0L
@@ -104,8 +104,8 @@ class MeadowTest {
 
     @Test fun `a visit cut short leaves the flower it was eating whole`() {
         val m = meadow(5)
-        val animal = Animal(6f).also { it.meadow = m }
-        animal.start(Species.NIBU, 1080f, 72f, now = 0L, groundRows = 3, drive = false)
+        val animal = Animal(4f).also { it.meadow = m }
+        animal.start(Species.NIBU, 1080f, 72f, now = 0L, groundRows = 4, drive = false)
         val canvas = canvas()
         var now = 0L
         while (animal.visiting && (animal.eating?.bites ?: 0) < 2) {
@@ -143,23 +143,19 @@ class MeadowTest {
                     val front = f.frontAt(c, r)
                     // Drawn again over an animal, it must look exactly as the grass behind did.
                     if (front != 0) assertEquals("$columns×$rows at $c,$r", f.at(c, r), front)
-                    // The outline only goes round blades, as round the animals.
-                    if (f.at(c, r) == GrassField.OUTLINE) {
-                        val beside = listOf(c - 1 to r, c + 1 to r, c to r - 1)
-                            .any { (x, y) -> f.at(x, y) != 0 && f.at(x, y) != GrassField.OUTLINE }
-                        assertTrue("$columns×$rows: outline at $c,$r beside no blade", beside)
-                    }
+                    // Every pixel has a colour, on a light keyboard and a dark one.
+                    for (light in listOf(true, false)) assertTrue("$columns×$rows at $c,$r: no colour", f.at(c, r) == 0 || GrassField.palette(light)[f.at(c, r)] != 0)
                 }
             }
         }
     }
 
     @Test fun `the tufts in front of an animal stand higher than its legs, over its body`() {
-        // A phone's default grass: 15 pixels, the animals' feet 3 up, their legs about 4 more.
-        val f = GrassField(180, 15)
-        val top = (0 until 180).maxOf { c -> (0 until 15).lastOrNull { f.frontAt(c, it) != 0 } ?: -1 }
-        assertTrue("front tufts reach row $top", top >= 3 + 4 + 3)
-        val share = (0 until 180).count { f.hasFront(it) }
-        assertTrue("$share of 180 columns have grass in front: some, not all", share in 180 / 5..180 * 4 / 5)
+        // A phone's default grass: 22 pixels, the animals' feet 4 up, their legs 5 more (Schibu's 7).
+        val f = GrassField(270, 22)
+        val top = (0 until 270).maxOf { c -> (0 until 22).lastOrNull { f.frontAt(c, it) != 0 } ?: -1 }
+        assertTrue("front tufts reach row $top", top >= 4 + 7)
+        val share = (0 until 270).count { f.hasFront(it) }
+        assertTrue("$share of 270 columns have grass in front: some, not all", share in 270 / 5..270 * 4 / 5)
     }
 }

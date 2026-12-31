@@ -1,49 +1,59 @@
 package com.brownllama.continuum.keyboard
 
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import androidx.core.graphics.ColorUtils
 import kotlin.math.sqrt
 
-/** The cars an animal drives across the keys in now and then ([Animal]). */
+/** The cars an animal drives across the keys in now and then ([Animal]), drawn in [CarArt]. */
 internal object Cars {
-    const val W = 34
-    const val BACK = 4
-    /** How many columns further back the head sits than over the animal's own body: back in the seat. */
-    const val SEAT = 5
-    /** How many rows deeper the bodywork goes than the animal's legs: the car sits high on its wheels. */
-    const val LIFT = 2
+    const val W = 48
+    /** A car's height, without the outline's row above and below. */
+    const val H = 34
+    /** How many columns further back a car reaches than the animal's own picture. */
+    const val BACK = 5
 
     /** The kinds of car; [key]: its value in the setting "Cars" (Settings → Animation). */
     enum class Style(val key: String) { SPORTS("sports"), JEEP("jeep"), CLASSIC("classic"), BUGGY("buggy") }
 
+    /** The picture of a [style]. */
+    private fun art(style: Style) = when (style) {
+        Style.SPORTS -> CarArt.SPORTS
+        Style.JEEP -> CarArt.JEEP
+        Style.CLASSIC -> CarArt.CLASSIC
+        Style.BUGGY -> CarArt.BUGGY
+    }
+
     /** The cars of a saved choice (null: nothing saved, so all of them). */
     fun picked(saved: Set<String>?): List<Style> = if (saved == null) Style.entries else Style.entries.filter { it.key in saved }
 
-    val PROPS = mapOf(
-        '0' to 0xFF86AEF0.toInt(), '1' to 0xFF3D7BE0.toInt(), '2' to 0xFF2552A6.toInt(),
-        '3' to 0xFFFFE27A.toInt(), '4' to 0xFF2E2E34.toInt(), '5' to 0xFFB9BEC6.toInt(), '6' to 0xFFE0484F.toInt(),
-        '7' to 0xFFF4F4F0.toInt(), '8' to 0xFFD9DDE3.toInt(), '9' to 0xFF5FA8D8.toInt(), 'x' to 0xFF55555C.toInt(),
+    /** The paint's characters, light to dark. */
+    val PAINT = '0'..'3'
+
+    /** The paints: light, main, dark, and in the shade. */
+    val PAINTS = listOf(
+        intArrayOf(0xFFF59AA0.toInt(), 0xFFE23B47.toInt(), 0xFFB0242F.toInt(), 0xFF74141E.toInt()),
+        intArrayOf(0xFF9CC0F7.toInt(), 0xFF3D7BE0.toInt(), 0xFF2A58B4.toInt(), 0xFF1B3672.toInt()),
+        intArrayOf(0xFFFDEB9C.toInt(), 0xFFF2C230.toInt(), 0xFFCB9218.toInt(), 0xFF85590E.toInt()),
+        intArrayOf(0xFF9BDCA9.toInt(), 0xFF3FA45B.toInt(), 0xFF297A44.toInt(), 0xFF174A2C.toInt()),
+        intArrayOf(0xFFFBCFE1.toInt(), 0xFFF08BB4.toInt(), 0xFFC75E8D.toInt(), 0xFF82375D.toInt()),
+        intArrayOf(0xFFFBC896.toInt(), 0xFFF08A2E.toInt(), 0xFFC06118.toInt(), 0xFF7A3A10.toInt()),
+        intArrayOf(0xFFC9B2F2.toInt(), 0xFF8A5CD6.toInt(), 0xFF643CAA.toInt(), 0xFF3C226C.toInt()),
+        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF1F1EC.toInt(), 0xFFC6C8C8.toInt(), 0xFF8A8E94.toInt()),
+        intArrayOf(0xFF97E8E6.toInt(), 0xFF2BB5B5.toInt(), 0xFF1D8488.toInt(), 0xFF115056.toInt()),
     )
 
-    /** The paints: light, main, dark. */
-    val PAINTS = listOf(
-        intArrayOf(0xFFF57B84.toInt(), 0xFFE23B47.toInt(), 0xFFA8222E.toInt()),
-        intArrayOf(0xFF86AEF0.toInt(), 0xFF3D7BE0.toInt(), 0xFF2552A6.toInt()),
-        intArrayOf(0xFFFADD7A.toInt(), 0xFFF2C230.toInt(), 0xFFC8961A.toInt()),
-        intArrayOf(0xFF7CCB8F.toInt(), 0xFF3FA45B.toInt(), 0xFF27773D.toInt()),
-        intArrayOf(0xFFF8BCD4.toInt(), 0xFFF08BB4.toInt(), 0xFFC25C88.toInt()),
-        intArrayOf(0xFFF7B57A.toInt(), 0xFFF08A2E.toInt(), 0xFFBF6015.toInt()),
-        intArrayOf(0xFFB79AEB.toInt(), 0xFF8A5CD6.toInt(), 0xFF6239A6.toInt()),
-        intArrayOf(0xFFFFFFFF.toInt(), 0xFFF4F4F0.toInt(), 0xFFC9C9C2.toInt()),
-        intArrayOf(0xFF7FE0E0.toInt(), 0xFF2BB5B5.toInt(), 0xFF1C8080.toInt()),
-    )
+    /** The colours of all of a car, in the first paint. */
+    val PROPS: Map<Char, Int> = CarArt.COLORS + PAINT.associateWith { PAINTS[0][it - PAINT.first] }
+
+    /** The outline's colour round the tyres, the chrome and the glass, and round bodywork in [paint]. */
+    const val EDGE = 0xFF17171C.toInt()
+    fun edge(paint: IntArray) = ColorUtils.blendARGB(paint[3], EDGE, 0.35f)
 
     /** How far (RGB distance) a car's paint stays from the animal's own colours, so the two read apart. */
     const val APART = 120.0
 
     /** The paints that don't look like the animal: far from the three colours most of its [body] is. */
     fun paintsFor(body: List<String>, color: (Char) -> Int): List<IntArray> {
-        val most = body.joinToString("").filter { it != '.' }.groupingBy { it }.eachCount()
+        val most = body.joinToString("").filter { it != '.' && it != '#' }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.take(3).map { color(it.key) }
         return PAINTS.filter { p -> most.all { distance(p[1], it) > APART } }.ifEmpty { PAINTS }
     }
@@ -58,115 +68,15 @@ internal object Cars {
         return sqrt(sum)
     }
 
-    private val TYRE = listOf(".4444.", "445544", "458854", "458854", "445544", ".4444.")
-    private val TYRE_TURN = listOf(".4444.", "455444", "458854", "458854", "444554", ".4444.")
-    private val WHITEWALL = listOf(".4444.", "447744", "475574", "475574", "447744", ".4444.")
-    private val WHITEWALL_TURN = listOf(".4444.", "447744", "455774", "477554", "447744", ".4444.")
-    private val NUMBER = listOf(".77.", "7747", "7747", ".77.")
-
-    /** [body] sitting in a car of [style]. */
-    fun build(body: List<String>, headFrom: Int, headTo: Int, style: Style, turned: Boolean): List<String> {
-        val standing = body.size + 3
-        val h = standing + LIFT
-        val g = Array(h) { CharArray(W) { '.' } }
-        // Sets one pixel, inside the car's width.
-        fun put(r: Int, c: Int, ch: Char) {
-            if (r in 0 until h && c in 1..W - 2) g[r][c] = ch
-        }
-        // The mouth: the lowest pixel of the head's two front columns.
-        var front = -1
-        for (r in 0..headTo) for (c in headFrom until body[r].length) if (body[r][c] != '.') front = maxOf(front, c)
-        var mouthRow = -1
-        var mouthCol = -1
-        for (c in maxOf(headFrom, front - 1)..front) for (r in 0..headTo) {
-            if (body[r][c] != '.' && r >= mouthRow) { mouthRow = r; mouthCol = c }
-        }
-        // The top of the doors: the same height above the ground for every animal.
-        var belt = standing - 8
-        if (style == Style.BUGGY) belt += 2
-        val shift = BACK - SEAT
-        // Only its head shows (and the chest under it, down to the door): the rest of it is down in the seat.
-        val headRows = (0..headTo).filter { r -> (headFrom until body[r].length).any { body[r][it] != '.' } }
-        val mid = (headRows.first() + headRows.last()) / 2.0
-        val half = maxOf(1.0, (headRows.last() - headRows.first()) / 2.0)
-        for ((r, row) in body.withIndex()) {
-            if (r > belt) break
-            val edge = if (r in headRows.first()..headRows.last()) {
-                val t = abs(r - mid) / half
-                headFrom - 1 + (2.5 * t * t).roundToInt()
-            } else headFrom
-            for ((c, ch) in row.withIndex()) if (ch != '.' && c >= edge) g[r][c + shift] = ch
-        }
-        // The windscreen: a dark frame and blue glass.
-        val high = if (style == Style.BUGGY) 3 else 4
-        // The windscreen's slant at row [i] up from the belt (upright in a jeep).
-        fun lean(i: Int) = if (style == Style.JEEP) 0 else 1 - (i + 1) / 2
-        // The front-most column of the animal's head in body row [r], or -1.
-        fun faceFront(r: Int): Int {
-            if (r !in body.indices) return -1
-            var f = -1
-            for (c in headFrom - 1 until body[r].length) if (body[r][c] != '.') f = c + shift
-            return f
-        }
-        var ws = mouthCol + shift + 2
-        for (i in 0..high) ws = maxOf(ws, faceFront(belt - 1 - i) + 2 - lean(i))
-        ws = minOf(ws, W - 6)
-        val bottom = h - 3
-        // The top of the car's body at column [c].
-        fun top(c: Int): Int = when {
-            style == Style.JEEP -> belt
-            c <= 2 -> belt + 2
-            c <= 4 -> belt + 1
-            c < ws -> belt
-            // The bonnet slopes down to the nose.
-            else -> belt + 1 + (c - ws) * 2 / (W - 2 - ws + 1)
-        }
-        for (c in 1..W - 2) {
-            val t = top(c)
-            for (r in t..bottom) put(r, c, '1')
-            put(t, c, '0')
-            put(bottom, c, '2')
-        }
-        // A chrome strip down the classic's side; a stripe down the buggy's.
-        if (style == Style.CLASSIC) for (c in 3..W - 3) put(belt + 3, c, '8')
-        if (style == Style.BUGGY) for (c in 2..W - 3) if (top(c) <= belt + 3) put(belt + 3, c, '7')
-        // Wheels in their arches.
-        val tyre = when {
-            style == Style.CLASSIC -> if (turned) WHITEWALL_TURN else WHITEWALL
-            else -> if (turned) TYRE_TURN else TYRE
-        }
-        for (wc in intArrayOf(6, W - 12)) {
-            for (c in wc - 1..wc + 6) put(h - 7, c, '2')
-            for (c in wc..wc + 5) for (r in h - 6..bottom) put(r, c, '4')
-            for ((i, row) in tyre.withIndex()) for ((j, ch) in row.withIndex()) if (ch != '.') put(h - 6 + i, wc + j, ch)
-        }
-        if (style != Style.BUGGY) {
-            // Door lines and a handle.
-            for (r in belt + 1 until h - 7) { put(r, ws - 2, '2'); put(r, ws - 12, '2') }
-            put(belt + 2, ws - 5, '8'); put(belt + 2, ws - 4, '8')
-        } else {
-            for ((i, row) in NUMBER.withIndex()) for ((j, ch) in row.withIndex()) if (ch != '.') put(belt + 1 + i, ws - 9 + j, ch)
-        }
-        // Headlight, tail light, bumpers.
-        put(top(W - 2) + 1, W - 2, '3'); put(top(W - 2) + 1, W - 3, '3')
-        put(top(1) + 1, 1, '6'); put(top(1) + 2, 1, '6')
-        for (r in bottom - 1..bottom) { put(r, W - 2, '8'); put(r, 1, '8') }
-        for (i in 0 until high) { put(belt - 1 - i, ws + lean(i), 'x'); put(belt - 1 - i, ws + lean(i) + 1, '9') }
-        put(belt - 1 - high, ws + lean(high), 'x')
-        // Side mirror, and the steering wheel in front of the driver.
-        put(belt - 1, ws + 2, '1')
-        put(belt - 1, ws - 3, '4'); put(belt - 2, ws - 2, '4'); put(belt - 1, ws - 2, '4')
-        // Roll bar behind the head (the jeep), roll cage over it (the buggy).
-        val bar = shift + headFrom - 4
-        if (style == Style.JEEP) {
-            for (i in 0..4) { put(belt - 1 - i, bar, 'x'); put(belt - 1 - i, bar + 3, 'x') }
-            for (c in bar..bar + 3) put(belt - 5, c, 'x')
-        }
-        if (style == Style.BUGGY) {
-            for (i in 0..5) put(belt - 1 - i, bar, 'x')
-            for (c in bar..bar + 4) put(belt - 6, c, 'x')
-            for (i in 0..2) put(belt - 6 + i, bar + 5 + i, 'x')
-        }
-        return g.map { String(it) }
+    /** An animal with this [head] in a car of [style], its wheels as drawn or [turned]: down in the seat, its nose just behind the windscreen. */
+    fun build(head: Piece, style: Style, turned: Boolean): List<String> {
+        val car = art(style)
+        val out = List(H) { CharArray(W) { '.' } }
+        Species.lay(out, car.behind)
+        val nose = head.rows.maxOf { row -> row.indexOfLast { it != '.' } }
+        val chin = head.top + head.rows.lastIndex
+        Species.lay(out, head, right = car.nose - nose, down = car.chin - chin)
+        Species.lay(out, car.before[if (turned) 1 else 0])
+        return out.map { String(it) }
     }
 }
