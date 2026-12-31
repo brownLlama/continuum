@@ -65,8 +65,9 @@ class NextWordNetTest {
         k.idle()
         assertNotNull(net.cached(emptyList()))
         k.type("ich"); k.space()
-        // The space didn't wait for it: the sentence is queued, then other readings of "ich" (see Decoder.recheck).
-        assertTrue(queued.size in 1..1 + Decoder.NET_AFTER_READINGS)
+        // The space didn't wait for it: the sentence is queued, then other readings of "ich" (see Decoder.recheck and
+        // Decoder.recheckTwo).
+        assertTrue(queued.size in 1..1 + Decoder.NET_AFTER_READINGS + Decoder.TWO_READINGS)
         assertEquals(null, net.cached(listOf("ich")))
         // The sentence moves on before it runs: only the newer one is worked out.
         d.sentence = listOf("ich", "habe")
