@@ -4,6 +4,7 @@ import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.KeyLayout
 import com.brownllama.continuum.prediction.Tap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +69,19 @@ class RestartingFieldTest {
         k.typeRestarting("bitte", full = true)
         k.ime.onBackspace(); k.restart()
         assertEquals("bitt", k.text)
+    }
+
+    @Test fun `a chat app sending the message starts the next one afresh`() {
+        val want = normally("mini", "dir")
+        val k = keyboard("mini")
+        k.focusField("")
+        k.type("danke"); k.space()
+        // Sent: the app empties its field and restarts the keyboard in it.
+        k.edit.setText(""); k.restart()
+        assertNull("the word sent is not read again", k.ime.lastCommit)
+        assertNull(k.ime.prevWord)
+        k.type("dir"); k.space()
+        assertEquals(want, k.text)
     }
 
     @Test fun `another field starts a new word`() {

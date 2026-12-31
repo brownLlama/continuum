@@ -18,7 +18,7 @@ internal class AfterFix(
  * [text] was just committed after [prev], with [spaced] a space after it and [choice] if it was picked from the bar.
  * Fixes the word before if [text] shows it was misread; returns the one word both became if they were joined, else null.
  */
-internal fun ContinuumIME.fixBefore(ic: InputConnection, prev: LastCommit, text: String, spaced: Boolean, choice: String?): String? {
+internal fun ContinuumIME.fixBefore(ic: InputConnection, prev: LastCommit, text: String, spaced: Boolean, choice: String?): String? = traced("fixBefore") {
     if (exactField || queryEditor != null || !predict || wordGlue != null || afterNumber != null) return null
     if (prev.picked || prev.glue != null || ' ' in prev.text || prev.taps.isEmpty() || prev.taps.any { it.exact >= 0 }) return null
     if (prev.mode == Mode.FULL && !autocorrect) return null
@@ -41,7 +41,7 @@ private fun <T> ContinuumIME.asIfUntyped(prev: LastCommit, block: () -> T): T {
 }
 
 /** A space tapped for a letter between [prev] and [text]: the two as one word, if that reads much better (see [JOIN_MARGIN]). */
-private fun ContinuumIME.joinSlip(ic: InputConnection, prev: LastCommit, text: String, after: String, choice: String?): String? {
+private fun ContinuumIME.joinSlip(ic: InputConnection, prev: LastCommit, text: String, after: String, choice: String?): String? = traced("joinSlip") {
     val space = prev.spaceTap ?: return null
     val d = decoder ?: return null
     if (choice != null || prev.mode != Mode.FULL || tapMode != Mode.FULL || taps.any { it.exact >= 0 }) return null
@@ -75,7 +75,7 @@ private fun ContinuumIME.joinSlip(ic: InputConnection, prev: LastCommit, text: S
 }
 
 /** The word before [text] ([prev]), read again with [text] after it; rewritten if another reading fits much better. */
-private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, text: String, after: String) {
+private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, text: String, after: String): Unit = traced("recheckBefore") {
     val d = decoder ?: return
     val committed = Dictionary.keyOf(prev.text) ?: return
     val next = Dictionary.keyOf(text) ?: return
@@ -101,7 +101,7 @@ private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, te
  * Mini mode: the two words before [text] ([prev] and the one before it), read again together with [text] after them; both
  * rewritten if another reading of the two fits better (see [Decoder.recheckTwo]). True if they were.
  */
-private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit, text: String, after: String): Boolean {
+private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit, text: String, after: String): Boolean = traced("recheckTwoBefore") {
     val first = prev.earlier ?: return false
     if (prev.mode != Mode.MINI || first.mode != Mode.MINI || first.picked || first.glue != null || ' ' in first.text) return false
     if (first.taps.isEmpty() || first.taps.any { it.exact >= 0 }) return false
@@ -138,8 +138,14 @@ private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit,
 }
 
 /** Replaces [typed], right before the cursor, with [fixed]; false if the text there isn't [typed]. */
-private fun replaceBefore(ic: InputConnection, typed: String, fixed: String): Boolean {
+private fun ContinuumIME.replaceBefore(ic: InputConnection, typed: String, fixed: String): Boolean {
     if (ic.getTextBeforeCursor(typed.length, 0)?.toString() != typed) return false
+    // What was read right after the word's edit, changed as this changes the field: read again, it would wait (textBefore).
+    freshBefore = freshBefore?.let { fresh ->
+        val now = fresh.dropLast(typed.length).toString() + fixed
+        // A full read made shorter would pass for all the text there is.
+        now.takeIf { fresh.endsWith(typed) && (fresh.length < LANGUAGE_WINDOW || now.length >= LANGUAGE_WINDOW) }
+    }
     ic.beginBatchEdit()
     ic.deleteSurroundingText(typed.length, 0)
     ic.commitText(fixed, 1)
@@ -150,7 +156,7 @@ private fun replaceBefore(ic: InputConnection, typed: String, fixed: String): Bo
 /** The last fix, if the text it made is still right before the cursor (else it can no longer be undone). */
 internal fun ContinuumIME.standingFix(): AfterFix? {
     val f = afterFix ?: return null
-    if (editor()?.getTextBeforeCursor(f.fixed.length, 0)?.toString() == f.fixed) return f
+    if (textBefore(f.fixed.length)?.toString() == f.fixed) return f
     afterFix = null
     return null
 }

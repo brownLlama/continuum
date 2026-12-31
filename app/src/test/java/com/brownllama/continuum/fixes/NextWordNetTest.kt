@@ -58,6 +58,12 @@ class NextWordNetTest {
         val d = k.ime.decoder as Decoder
         val net = d.net!!
         k.focus()
+        // An empty field: the network reads ahead for its first word.
+        assertTrue(queued.isNotEmpty())
+        queued.toList().forEach { it.run() }
+        queued.clear()
+        k.idle()
+        assertNotNull(net.cached(emptyList()))
         k.type("ich"); k.space()
         // The space didn't wait for it: the sentence is queued, then other readings of "ich" (see Decoder.recheck).
         assertTrue(queued.size in 1..1 + Decoder.NET_AFTER_READINGS)

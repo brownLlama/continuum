@@ -1,5 +1,6 @@
 package com.brownllama.continuum.keyboard
 
+import com.brownllama.continuum.traced
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
@@ -650,7 +651,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
 
-        override fun onDraw(canvas: Canvas) {
+        override fun onDraw(canvas: Canvas): Unit = traced("drawGrass") {
             // Into keyboard coordinates, as the keyboard's own drawing is.
             canvas.translate(0f, overlayH + gifHeaderH - top)
             drawForest(canvas, behindGrass = true)
@@ -956,7 +957,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
             visibility = GONE
         }
 
-        override fun onDraw(canvas: Canvas) {
+        override fun onDraw(canvas: Canvas): Unit = traced("drawSeason") {
             timer.removeCallbacks(again)
             canvas.translate(0f, overlayH + gifHeaderH)
             val next = if (front) drawSeasonFront(canvas) else drawSeasonBack(canvas)
@@ -1147,7 +1148,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     }
 
     /** Draws the whole keyboard. */
-    override fun dispatchDraw(canvas: Canvas) {
+    override fun dispatchDraw(canvas: Canvas): Unit = traced("drawKeyboard") {
         lastDrawAt = SystemClock.uptimeMillis()
         stepDockSlide()
         stepModeSwitch()

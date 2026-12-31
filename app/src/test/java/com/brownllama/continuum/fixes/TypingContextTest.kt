@@ -3,6 +3,8 @@ package com.brownllama.continuum.fixes
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import com.brownllama.continuum.Prefs
+import com.brownllama.continuum.keyboard.KeyboardView
+import com.brownllama.continuum.showPredictions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -112,6 +114,35 @@ class TypingContextTest {
         }
         k.type("purple"); k.space()
         assertEquals("giraffe", k.bar.first())
+    }
+
+    @Test fun `a space reads the field once after its edit, and the bar and shift still follow it`() {
+        val k = Keyboard(full + mapOf(Prefs.AUTOCAPS to true))
+        k.waitReady()
+        k.focus(text = "Hello there. ")
+        // A read made once the app has taken an edit in waits for the app's next frame: only one, right behind it.
+        var edited = false
+        var readsAfter = 0
+        k.ime.ic = object : InputConnectionWrapper(k.ime.ic, true) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                edited = true
+                readsAfter = 0
+                return super.commitText(text, newCursorPosition)
+            }
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                if (edited) readsAfter++
+                return super.getTextBeforeCursor(n, flags)
+            }
+        }
+        assertEquals("a new sentence", KeyboardView.Shift.ON, k.view.shift)
+        k.type("purple"); k.space()
+        assertEquals(1, readsAfter)
+        assertEquals("Hello there. Purple ", k.text)
+        assertEquals("mid-sentence", KeyboardView.Shift.OFF, k.view.shift)
+        // The bar's predictions are those for the text read afresh.
+        val bar = k.bar.toList()
+        k.ime.showPredictions()
+        assertEquals(bar, k.bar.toList())
     }
 
     @Test fun `full mode types two words for taps that missed the space, and learns both`() {

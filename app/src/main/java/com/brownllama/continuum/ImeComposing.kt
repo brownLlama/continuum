@@ -20,7 +20,7 @@ import java.util.Locale
 // ---- composing ------------------------------------------------------------------------
 
 /** Decodes [taps] and updates the composing text and the suggestion bar. */
-internal fun ContinuumIME.redecode(forceText: String? = null) {
+internal fun ContinuumIME.redecode(forceText: String? = null): Unit = traced("redecode") {
     val ic = editor() ?: return
     if (taps.isEmpty()) return
     val d = decoder
@@ -148,12 +148,13 @@ internal fun ContinuumIME.finishedWord(r: DecodeResult, best: Candidate?): Candi
  * Commits [choice], or the default suggestion, in place of the composing text, and learns it; [spaceTap] is the space
  * that ended it if that landed right under the letters.
  */
-internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false, spaceTap: Tap? = null) {
+internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false, spaceTap: Tap? = null): Unit = traced("commitWord") {
     val ic = editor() ?: return
     var text = if (keepShown && composingText.isNotEmpty()) composingText
         else choice ?: slots.getOrNull(defaultSlot)?.takeIf { it.isNotEmpty() }
             ?: applyCase(result?.literal ?: "")
     if (keepShown) { if (!plainWord) ic.finishComposingText() } else commitShownWord(ic, text + if (spaced) " " else "")
+    freshBefore = if (predict || autoCaps) ic.getTextBeforeCursor(LANGUAGE_WINDOW, 0) else null
     plainWord = false
     // The word before, read again now that this one is known: fixed, or joined with it into one.
     val before = previousCommit
@@ -227,6 +228,15 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     autoSpace = spaced
     updateAutoShift()
     showPredictions()
+    freshBefore = null
+}
+
+/** Up to [n] characters before the cursor: of [freshBefore] while it stands, else read from the field. */
+internal fun ContinuumIME.textBefore(n: Int): CharSequence? {
+    val fresh = freshBefore
+    // Shorter than asked for, it is all there is.
+    if (fresh != null && (fresh.length >= n || fresh.length < LANGUAGE_WINDOW)) return fresh.takeLast(n)
+    return editor()?.getTextBeforeCursor(n, 0)
 }
 
 /**
@@ -252,7 +262,7 @@ internal fun ContinuumIME.finishComposing(keepShown: Boolean = false) {
 }
 
 /** Records a committed word, and how the user spells it; [readIn] is its language, if known (see [languageOf]). */
-internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Boolean = false, readIn: Language? = null) {
+internal fun ContinuumIME.learn(word: String, sentenceStart: Boolean, picked: Boolean = false, readIn: Language? = null): Unit = traced("learn") {
     // Two words typed as one ("thank you" for "thankyou") are learned one after the other.
     if (' ' in word) {
         word.split(' ').filter { it.isNotEmpty() }.forEachIndexed { i, w -> learn(w, sentenceStart && i == 0, readIn = readIn) }
@@ -314,7 +324,7 @@ internal fun ContinuumIME.recentWords() =
     if (learning && queryEditor == null) conversation.recent(currentPackage) else null
 
 /** The words already in the field when the keyboard opens for it. */
-internal fun ContinuumIME.noteFieldText() {
+internal fun ContinuumIME.noteFieldText(): Unit = traced("noteFieldText") {
     if (!learning) return
     val before = inputConnection()?.getTextBeforeCursor(FIELD_TEXT_CHARS, 0) ?: return
     val keys = before.split(' ', '\n', '\t').mapNotNullTo(HashSet()) { w ->
@@ -332,7 +342,7 @@ internal fun ContinuumIME.glueAfter(last: LastCommit, text: String): Glue {
 }
 
 /** Sets [prevWord] from the text before the cursor ([TextContext]), but for its last [skip] characters. */
-internal fun ContinuumIME.refreshContext(skip: Int = 0) {
+internal fun ContinuumIME.refreshContext(skip: Int = 0): Unit = traced("refreshContext") {
     if (textReadable == false) {
         // Only the last two words are known.
         val known = listOfNotNull(prevWord2, prevWord).filter { it != UserModel.START }
@@ -341,13 +351,18 @@ internal fun ContinuumIME.refreshContext(skip: Int = 0) {
         prepareNext()
         return
     }
-    val before = editor()?.getTextBeforeCursor(TextContext.WINDOW + skip, 0)?.dropLast(skip) ?: return
-    if (skip > 0 || before.isNotEmpty()) textReadable = true else if (textReadable == null) return
+    // One read for both windows: a second one this soon after our own edit would wait for the app's next frame.
+    val text = (if (skip == 0) textBefore(LANGUAGE_WINDOW) else editor()?.getTextBeforeCursor(LANGUAGE_WINDOW + skip, 0))?.dropLast(skip) ?: return
+    val before = text.takeLast(TextContext.WINDOW)
+    if (skip > 0 || before.isNotEmpty()) textReadable = true else if (textReadable == null) {
+        // An empty field (or one that hides its text): the first word starts a sentence, and the network reads ahead for it.
+        decoder?.sentence = emptyList()
+        return prepareNext()
+    }
     val (w1, w2) = TextContext.previousWords(before)
     prevWord = w1
     prevWord2 = w2
     val d = decoder ?: return
-    val text = editor()?.getTextBeforeCursor(LANGUAGE_WINDOW + skip, 0)?.dropLast(skip) ?: before
     val whole = text.length < LANGUAGE_WINDOW
     d.sentence = TextContext.sentence(text, whole)
     (d as? TwoLanguages)?.readAfter(TextContext.words(text, whole))
@@ -387,7 +402,7 @@ internal fun ContinuumIME.showDeletedWord() {
 }
 
 /** Next-word predictions for the empty bar (does nothing while a word is being typed). */
-internal fun ContinuumIME.showPredictions() {
+internal fun ContinuumIME.showPredictions(): Unit = traced("showPredictions") {
     punctuationBar = false
     deletedShown = false
     if (taps.isNotEmpty()) return

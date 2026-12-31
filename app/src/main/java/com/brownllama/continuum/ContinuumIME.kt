@@ -200,6 +200,11 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     internal var textReadable: Boolean? = null
     /** The bar shows next-word predictions (not a word's alternatives, punctuation or a deleted word). */
     internal var predictionsShown = false
+    /**
+     * The text before the cursor, read by [commitWord] right behind its edit, for what reads it before the word is done
+     * ([textBefore]): read once the app has taken the edit in, it would answer only after the app's next frame.
+     */
+    internal var freshBefore: CharSequence? = null
 
     internal var lastCommit: LastCommit? = null
     /** The word before the one being typed, kept when this one started, to be read again once it is known ([fixBefore]). */
@@ -496,7 +501,7 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     override fun onUpdateSelection(
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
         candidatesStart: Int, candidatesEnd: Int,
-    ) {
+    ): Unit = traced("updateSelection") {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         // While searching GIFs the word being typed is in the query, not the app's field.
         if (queryEditor != null) return
