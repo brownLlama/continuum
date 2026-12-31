@@ -3,6 +3,8 @@ package com.brownllama.continuum.fixes
 import android.view.inputmethod.EditorInfo
 import com.brownllama.continuum.Prefs
 import com.brownllama.continuum.keyboard.KeyLayout
+import com.brownllama.continuum.prediction.Candidate
+import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
 import com.brownllama.continuum.prediction.Tap
@@ -84,5 +86,26 @@ class NextWordAfterTest {
         Decoder.netExecutor = Executor { it.run() }
         k.between("hand")
         assertEquals("what a soft hand ", k.text)
+    }
+
+    @Test fun `in mini mode the readings the two words are read again with are read ahead too`() {
+        val k = mini("en")
+        val d = k.ime.decoder as Decoder
+        val net = d.net!!
+        fun c(w: String, score: Float, edited: Boolean = false) = Candidate(w, w, score, edited = edited)
+        // Typos that score close take the places of the readings Decoder.recheck weighs; Decoder.recheckTwo goes by the
+        // words alone, two words on.
+        val r = DecodeResult(
+            listOf(c("sort", -1f), c("soft", -2f), c("sore", -3f), c("dora", -4f)), emptyList(), "sort", true, -1f,
+            corrections = listOf(c("short", -1.1f, true), c("sorts", -1.2f, true), c("snort", -1.3f, true)),
+        )
+        val queued = ArrayList<Runnable>()
+        Decoder.netExecutor = Executor { queued += it }
+        d.sentence = listOf("what", "a")
+        d.prepareReadings(r, "a", "what", false, "sort", mini = true)
+        d.prepare {}
+        queued.forEach { it.run() }
+        Decoder.netExecutor = Executor { it.run() }
+        for (w in listOf("short", "sorts", "snort", "soft", "sore", "dora")) assertNotNull(w, net.cached(listOf("what", "a", w)))
     }
 }

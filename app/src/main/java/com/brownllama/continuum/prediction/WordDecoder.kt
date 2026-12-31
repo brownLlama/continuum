@@ -45,9 +45,9 @@ interface WordDecoder {
     /**
      * [committed] was just typed after [prev] and [prev2], read as [r]: has the next-word network read the sentence with
      * each close reading of it in its place, on another thread right after the next [prepare], so [recheck] finds them
-     * ready once the next word is known.
+     * ready once the next word is known; typed in [mini] mode, also those [recheckTwo] reads the word after with.
      */
-    fun prepareReadings(r: DecodeResult, prev: String?, prev2: String?, start: Boolean, committed: String) {}
+    fun prepareReadings(r: DecodeResult, prev: String?, prev2: String?, start: Boolean, committed: String, mini: Boolean = false) {}
 
     /**
      * What a next-word network should learn from [key] typed after [prev] and [prev2] ([start]: as a sentence's first

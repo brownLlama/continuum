@@ -388,11 +388,16 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             .let { if (NET_AFTER_READINGS > 0) it.take(NET_AFTER_READINGS) else it }
     }
 
-    override fun prepareReadings(r: DecodeResult, prev: String?, prev2: String?, start: Boolean, committed: String): Unit = traced("prepareReadings") {
+    override fun prepareReadings(
+        r: DecodeResult, prev: String?, prev2: String?, start: Boolean, committed: String, mini: Boolean,
+    ): Unit = traced("prepareReadings") {
         val n = net ?: return
         if (NET_AFTER <= 0f) return
         val before = history(prev, prev2, start) ?: return
-        readings = readingsToAsk(r, committed).map { before + it.key }.filter { n.cached(it) == null }
+        // Two words on, [recheckTwo] reads the next word after each of the closest few readings by their own score.
+        val two = if (mini) r.words.take(TWO_READINGS).filter { !it.tentative && ' ' !in it.display } else emptyList()
+        readings = (readingsToAsk(r, committed) + two).map { it.key }.filter { it != committed }.distinct()
+            .map { before + it }.filter { n.cached(it) == null }
     }
 
     /** How much likelier [net] finds [next] after [before] then [key] than on the whole (ln, within [NET_MOST]). */
@@ -1153,7 +1158,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         internal const val TYPICAL_NEXT = 1f
         internal const val ALREADY_AHEAD = 0.5f
         /** [recheckTwo]: the readings of each word tried, and how far below the first word's its others may be (log). */
-        private const val TWO_READINGS = 4
+        internal const val TWO_READINGS = 4
         /** [recheck] looks at this many readings of the word, as [decode] gives by default. */
         private const val READINGS = 8
         private const val TWO_WITHIN = 3f

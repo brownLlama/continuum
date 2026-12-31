@@ -215,7 +215,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     val key = Dictionary.keyOf(text)
     if (r != null && key != null && choice == null && g == null && wordStem == null && taps.isNotEmpty() && predict) {
         val start = wordSentenceStart && prevBefore == null
-        decoder?.prepareReadings(r, prevBefore, prev2Before, start, key)
+        decoder?.prepareReadings(r, prevBefore, prev2Before, start, key, mini = tapMode == Mode.MINI)
     }
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
