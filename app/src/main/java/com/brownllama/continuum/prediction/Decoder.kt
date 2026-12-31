@@ -168,6 +168,10 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         val table = Array(n) { i -> spatialRow(taps[i], mode, layout, shape) }
         val sloppiness = if (precision && mode == Mode.FULL) weighPrecision(table, taps) else 0f
 
+        // The most any word can score for the taps: each read as its likeliest letter. A word whose frequency can't make
+        // the list even so is passed by, and so is every rarer one: the scans go most frequent first and stop there.
+        val best = table.sumOf { row -> row.max().toDouble() }.toFloat()
+
         val literal = buildString { for (row in table) append('a' + argmax(row)) }
         val literalSpatial = (0 until n).sumOf { i -> table[i][literal[i] - 'a'].toDouble() }.toFloat()
 
@@ -184,7 +188,11 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
                 if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) words.offer(idx, s + lm)
             }
             traced("words") {
-            for (idx in dict.ofLength(n)) if (!marks[idx]) word(idx, dict.logFreq[idx] + backoff)
+            for (idx in dict.ofLengthByFrequency(n)) {
+                val lm = dict.logFreq[idx] + backoff
+                if (lm + best < words.floor()) break
+                if (!marks[idx]) word(idx, lm)
+            }
             for (idx in ctx.entries) if (dict.length(idx) == n) word(idx, dict.logFreq[idx] + ctx.of(idx))
             }
             val maxLen = minOf(dict.maxLength, n + MAX_COMPLETION_EXTRA)
@@ -196,7 +204,11 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
                     val s = spatial(dict.letters, dict.offset(idx), table, 0, n, completions.floor() - lm)
                     if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) completions.offer(idx, s + lm)
                 }
-                for (idx in dict.ofLength(len)) if (!marks[idx]) completion(idx, dict.logFreq[idx] + penalty + backoff)
+                for (idx in dict.ofLengthByFrequency(len)) {
+                    val lm = dict.logFreq[idx] + penalty + backoff
+                    if (lm + best < completions.floor()) break
+                    if (!marks[idx]) completion(idx, lm)
+                }
                 for (idx in ctx.entries) if (dict.length(idx) == len) completion(idx, dict.logFreq[idx] + penalty + ctx.of(idx))
             }
             }
@@ -367,7 +379,11 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             // Asked only of a reading that could still win: each costs the network a sentence.
             val lift = if (mineNet != null && total + NET_AFTER * most >= bestTotal) netAfter(before, c.key, next) else null
             if (mineNet != null && lift == null) continue
-            if (mode == Mode.MINI && pairs < TYPICAL_NEXT && (lift == null || lift < NET_TYPICAL)) continue
+            // Mini mode: the next word must be typical after it, or at least far likelier after it than after the word typed
+            // ("is please": "me please").
+            if (mode == Mode.MINI && pairs < TYPICAL_NEXT &&
+                (lift == null || mineNet == null || lift < NET_TYPICAL && lift - mineNet < NET_GAIN)
+            ) continue
             if (lift != null && mineNet != null) {
                 val say = (lift - mineNet).coerceIn(-most, most)
                 total += NET_AFTER * if (full && lift < NET_TYPICAL) minOf(say, 0f) else say
@@ -1174,11 +1190,13 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         /**
          * A word read again once the next is known ([recheck]): how much the network's say on the next word counts, how
          * much of the word pairs' say it takes, and how much likelier than usual (ln) it must find the next word after
-         * another reading to speak for it (in mini mode, where the pairs alone ask for [TYPICAL_NEXT], to let it stand).
+         * another reading to speak for it (in mini mode, where the pairs alone ask for [TYPICAL_NEXT], to let it stand), or
+         * how much likelier than after the word typed.
          */
         @JvmField var NET_AFTER = 0.6f
         @JvmField var NET_AFTER_REPLACES = 0.5f
         @JvmField var NET_TYPICAL = 1f
+        @JvmField var NET_GAIN = 2f
         /** How many readings besides the word typed [recheck] asks the network about (0: all). */
         @JvmField var NET_AFTER_READINGS = 3
         /** Full mode: the most the network's say on the next word may count between two readings of a word (ln). */

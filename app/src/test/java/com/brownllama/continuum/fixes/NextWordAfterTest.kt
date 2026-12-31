@@ -25,9 +25,11 @@ import java.util.concurrent.Executor
 class NextWordAfterTest {
     private val layout = KeyLayout.QWERTZ
     private val weight = Decoder.NET_AFTER
+    private val gain = Decoder.NET_GAIN
 
     @After fun restore() {
         Decoder.NET_AFTER = weight
+        Decoder.NET_GAIN = gain
         Decoder.netExecutor = Executor { it.run() }
     }
 
@@ -65,6 +67,22 @@ class NextWordAfterTest {
                 Decoder.NET_AFTER = weight
                 assertEquals(before + meant + next, k.typed(before, meant, read, next))
             }
+        }
+    }
+
+    @Test fun `a reading the next word is far likelier after than after the word typed is weighed, though not typical before it`() {
+        val k = mini("en")
+        for ((before, c) in listOf(
+            emptyList<String>() to Triple("me", "me", "please"),
+            listOf("whats", "the") to Triple("difference", "difference", "between"),
+        )) {
+            val (meant, read, next) = c
+            Decoder.NET_GAIN = Float.POSITIVE_INFINITY
+            val strict = k.typed(before, meant, read, next)
+            Decoder.NET_GAIN = gain
+            val now = k.typed(before, meant, read, next)
+            if (meant == "me") assertNotEquals("only a typical reading is weighed: $strict", meant, strict[before.size])
+            assertEquals(before + meant + next, now)
         }
     }
 
