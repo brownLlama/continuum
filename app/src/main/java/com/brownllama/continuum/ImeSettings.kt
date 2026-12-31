@@ -14,6 +14,7 @@ import com.brownllama.continuum.keyboard.SeasonFrequency
 import com.brownllama.continuum.keyboard.SeasonSettings
 import com.brownllama.continuum.keyboard.Species
 import com.brownllama.continuum.prediction.Mode
+import com.brownllama.continuum.prediction.TouchModel
 import com.brownllama.continuum.theme.KeyboardTheme
 
 /** Colours the keyboard by the Theme setting. */
@@ -56,6 +57,7 @@ internal fun ContinuumIME.applyPrefs() {
         "right" -> KeyboardView.Dock.RIGHT
         else -> KeyboardView.Dock.NONE
     }
+    touch.hold = holdOf(v.dock)
     v.swipeMinDp = prefs.getInt(Prefs.SWIPE_MIN, Prefs.SWIPE_MIN_DEFAULT).toFloat()
     v.swipeLongDp = prefs.getInt(Prefs.SWIPE_LONG, Prefs.SWIPE_LONG_DEFAULT).toFloat()
     v.swipeSpeed = prefs.getInt(Prefs.SWIPE_SPEED, Prefs.SWIPE_SPEED_DEFAULT) / 100f
@@ -102,8 +104,8 @@ internal fun ContinuumIME.flushTouch(): Unit = traced("flushTouch") {
     pendingTouch = null
     if (!touchOn) return
     var learned = 0
-    if (touch.learn(p.layout, p.mode, p.taps, p.key)) learned += p.taps.count { it.exact < 0 }
-    for ((tap, letter) in p.fixed) if (touch.learnTap(p.layout, p.mode, tap, letter)) learned++
+    if (touch.learn(p.layout, p.mode, p.taps, p.key, p.hold)) learned += p.taps.count { it.exact < 0 }
+    for ((tap, letter) in p.fixed) if (touch.learnTap(p.layout, p.mode, tap, letter, p.hold)) learned++
     if (learned > 0) stats.tapsLearned(p.mode, learned)
 }
 
@@ -119,3 +121,9 @@ internal fun ContinuumIME.applyClipboardPrefs() {
     screenshotsOn = screenshots
 }
 
+/** How the phone is held with the keyboard kept to [dock]: one hand on that side, or both across it. */
+internal fun holdOf(dock: KeyboardView.Dock) = when (dock) {
+    KeyboardView.Dock.LEFT -> TouchModel.Hold.LEFT
+    KeyboardView.Dock.RIGHT -> TouchModel.Hold.RIGHT
+    KeyboardView.Dock.NONE -> TouchModel.Hold.BOTH
+}

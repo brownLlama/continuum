@@ -207,7 +207,7 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
         // A tap deleted while typing was meant for the letter the word has there now.
         val fixed = if (typedKey.length != taps.size) emptyList() else
             deletedTaps.mapNotNull { (at, tap) -> typedKey.getOrNull(at)?.let { tap to it } }
-        pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed)
+        pendingTouch = PendingTouch(layout, tapMode, ArrayList(taps), typedKey, fixed, touch.hold)
     }
     deletedTaps.clear()
     // The word may be read again once the next is known (see fixBefore): the network reads its other readings meanwhile.
