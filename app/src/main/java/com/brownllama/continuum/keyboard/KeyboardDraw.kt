@@ -64,6 +64,7 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
         !panel.big
     }
     canvas.translate(-x, 0f)
+    drawDusk(canvas)
     if (!over) return
     // The tree and the markers were not there while a panel showed: they come back with the letters.
     faded(canvas, if (s != null && s.fromPanel) s.eased else 1f) {

@@ -653,6 +653,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         override fun onDraw(canvas: Canvas) {
             // Into keyboard coordinates, as the keyboard's own drawing is.
             canvas.translate(0f, overlayH + gifHeaderH - top)
+            drawForest(canvas, behindGrass = true)
             drawGrass(canvas)
         }
     }
