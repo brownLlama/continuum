@@ -187,11 +187,20 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
                 val s = spatial(dict.letters, dict.offset(idx), table, 0, n, words.floor() - lm)
                 if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) words.offer(idx, s + lm)
             }
+            // Most words fail on their first letter and frequency alone: the best-fitting first letters go first.
+            val firsts = firstLetters(table[0])
+            // What the other taps add at most (with rounding's room, as the bound is summed in another order).
+            val afterFirst = best - table[0][firsts[0]] + REST_SLACK
             traced("words") {
-            for (idx in dict.ofLengthByFrequency(n)) {
-                val lm = dict.logFreq[idx] + backoff
-                if (lm + best < words.floor()) break
-                if (!marks[idx]) word(idx, lm)
+            val byLetter = dict.ofLengthByFirstLetter(n)
+            val starts = dict.firstLetterStarts(n)
+            for (c in firsts) {
+                val bound = afterFirst + table[0][c] + backoff
+                for (k in starts[c] until starts[c + 1]) {
+                    val idx = byLetter[k]
+                    if (dict.logFreq[idx] + bound < words.floor()) break
+                    if (!marks[idx]) word(idx, dict.logFreq[idx] + backoff)
+                }
             }
             for (idx in ctx.entries) if (dict.length(idx) == n) word(idx, dict.logFreq[idx] + ctx.of(idx))
             }
@@ -204,10 +213,15 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
                     val s = spatial(dict.letters, dict.offset(idx), table, 0, n, completions.floor() - lm)
                     if (s != MISS && !(anyBlocked && user.isBlocked(dict.display(idx)))) completions.offer(idx, s + lm)
                 }
-                for (idx in dict.ofLengthByFrequency(len)) {
-                    val lm = dict.logFreq[idx] + penalty + backoff
-                    if (lm + best < completions.floor()) break
-                    if (!marks[idx]) completion(idx, lm)
+                val byLetter = dict.ofLengthByFirstLetter(len)
+                val starts = dict.firstLetterStarts(len)
+                for (c in firsts) {
+                    val bound = afterFirst + table[0][c] + penalty + backoff
+                    for (k in starts[c] until starts[c + 1]) {
+                        val idx = byLetter[k]
+                        if (dict.logFreq[idx] + bound < completions.floor()) break
+                        if (!marks[idx]) completion(idx, dict.logFreq[idx] + penalty + backoff)
+                    }
                 }
                 for (idx in ctx.entries) if (dict.length(idx) == len) completion(idx, dict.logFreq[idx] + penalty + ctx.of(idx))
             }
@@ -954,6 +968,22 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         else -> dict.logFreq[di]
     }
 
+    /** The letters by how well they fit a tap's [row], best first. */
+    private fun firstLetters(row: FloatArray): IntArray {
+        val order = IntArray(Dictionary.LETTERS) { it }
+        // Insertion sort: 26 letters, no boxing.
+        for (i in 1 until order.size) {
+            val c = order[i]
+            var j = i - 1
+            while (j >= 0 && row[order[j]] < row[c]) {
+                order[j + 1] = order[j]
+                j--
+            }
+            order[j + 1] = c
+        }
+        return order
+    }
+
     /**
      * [read]'s second step: the user's words, then the conversation's dictionary words, join [boosted] (words of [n]
      * letters) or [boostedComp] (longer ones, as completions) only if they can still reach their top [limit].
@@ -1174,7 +1204,7 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         const val CONTEXT_WEIGHT = 0.8f
         /** Starting score for words the user typed that the dictionary lacks. */
         private const val NEW_WORD_LOG_FREQ = -7.5f
-        /** Rounding's room in [restAtMost]: a bound a hair too tight would drop a word the full sum keeps. */
+        /** Rounding's room in bounds ([restAtMost], [read]'s scans): a bound a hair too tight would drop a word the full sum keeps. */
         private const val REST_SLACK = 1e-3f
         /** Like [COMPLETION_PENALTY], but much milder for words the user has typed. */
         private const val USER_COMPLETION_PENALTY = -0.8f
