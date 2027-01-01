@@ -201,8 +201,8 @@ open class ContinuumIME : InputMethodService(), KeyboardView.Listener,
     /** The bar shows next-word predictions (not a word's alternatives, punctuation or a deleted word). */
     internal var predictionsShown = false
     /**
-     * The text before the cursor, read by [commitWord] right behind its edit, for what reads it before the word is done
-     * ([textBefore]): read once the app has taken the edit in, it would answer only after the app's next frame.
+     * The text before the cursor, read once for all that looks at it while [commitWord] or a word's first tap runs
+     * ([textBefore]): each read waits for the app, and one right behind an edit for the app's next frame. Null otherwise.
      */
     internal var freshBefore: CharSequence? = null
 

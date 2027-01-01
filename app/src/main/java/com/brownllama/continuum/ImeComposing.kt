@@ -376,7 +376,7 @@ internal fun ContinuumIME.refreshContext(skip: Int = 0): Unit = traced("refreshC
         return
     }
     // One read for both windows: a second one this soon after our own edit would wait for the app's next frame.
-    val text = (if (skip == 0) textBefore(LANGUAGE_WINDOW) else editor()?.getTextBeforeCursor(LANGUAGE_WINDOW + skip, 0))?.dropLast(skip) ?: return
+    val text = (if (skip == 0) textBefore(LANGUAGE_WINDOW) else textBefore(LANGUAGE_WINDOW + skip))?.dropLast(skip) ?: return
     val before = text.takeLast(TextContext.WINDOW)
     if (skip > 0 || before.isNotEmpty()) textReadable = true else if (textReadable == null) {
         // An empty field (or one that hides its text): the first word starts a sentence, and the network reads ahead for it.

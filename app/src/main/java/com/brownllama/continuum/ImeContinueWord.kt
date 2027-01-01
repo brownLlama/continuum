@@ -15,7 +15,7 @@ private const val APOSTROPHES = "'’"
 /** The letters right before the cursor that a letter typed now goes on with, or null if it starts a word of its own. */
 internal fun ContinuumIME.wordToContinue(): String? = traced("wordToContinue") {
     val ic = editor() ?: return null
-    val before = ic.getTextBeforeCursor(TextContext.WINDOW, 0) ?: return null
+    val before = textBefore(TextContext.WINDOW) ?: return null
     val stem = before.takeLastWhile { it in 'a'..'z' || it in 'A'..'Z' || it in GERMAN_LETTERS }.toString()
     if (stem.isEmpty()) return null
     val ahead = before.getOrNull(before.length - stem.length - 1)
