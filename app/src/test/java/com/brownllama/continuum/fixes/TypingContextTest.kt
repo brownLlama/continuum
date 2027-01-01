@@ -116,11 +116,11 @@ class TypingContextTest {
         assertEquals("giraffe", k.bar.first())
     }
 
-    @Test fun `a space reads the field once after its edit, and the bar and shift still follow it`() {
+    @Test fun `a space reads the field before its edit, not after, and the bar and shift still follow it`() {
         val k = Keyboard(full + mapOf(Prefs.AUTOCAPS to true))
         k.waitReady()
         k.focus(text = "Hello there. ")
-        // A read made once the app has taken an edit in waits for the app's next frame: only one, right behind it.
+        // A read made once the app has taken an edit in waits for the app's next frame: the one before it does for all.
         var edited = false
         var readsAfter = 0
         k.ime.ic = object : InputConnectionWrapper(k.ime.ic, true) {
@@ -136,7 +136,7 @@ class TypingContextTest {
         }
         assertEquals("a new sentence", KeyboardView.Shift.ON, k.view.shift)
         k.type("purple"); k.space()
-        assertEquals(1, readsAfter)
+        assertEquals(0, readsAfter)
         assertEquals("Hello there. Purple ", k.text)
         assertEquals("mid-sentence", KeyboardView.Shift.OFF, k.view.shift)
         // The bar's predictions are those for the text read afresh.
