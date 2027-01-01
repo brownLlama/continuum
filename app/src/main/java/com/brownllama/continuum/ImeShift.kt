@@ -26,7 +26,7 @@ internal fun ContinuumIME.updateAutoShift(): Unit = traced("autoShift") {
 /** The ordinal ending for the number right before the cursor ("1" → "st", "12" → "th"), or null. */
 internal fun ContinuumIME.ordinalAfterCursor(): String? {
     if (!language.english) return null
-    val before = editor()?.getTextBeforeCursor(8, 0)?.toString() ?: return null
+    val before = textBefore(8)?.toString() ?: return null
     val digits = before.takeLastWhile { it.isDigit() }
     if (digits.isEmpty()) return null
     val n = digits.takeLast(2).toInt()
@@ -57,7 +57,7 @@ internal fun ContinuumIME.alternativesFor(word: String): List<String>? {
 
 /** The cursor, or the place [back] characters before it, is at the start of the field, a line, or a sentence ("Done. |"). */
 internal fun ContinuumIME.atSentenceStart(ic: InputConnection? = editor(), back: Int = 0): Boolean {
-    val read = if (back == 0 && freshBefore != null) textBefore(3) else ic?.getTextBeforeCursor(3 + back, 0)
+    val read = if (freshBefore != null) textBefore(3 + back) else ic?.getTextBeforeCursor(3 + back, 0)
     val before = read?.toString()?.dropLast(back) ?: return false
     val trimmed = before.trimEnd(' ')
     return trimmed.isEmpty() && before.length < 3 ||

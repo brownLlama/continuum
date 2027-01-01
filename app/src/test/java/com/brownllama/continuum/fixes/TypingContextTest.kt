@@ -145,6 +145,36 @@ class TypingContextTest {
         assertEquals(bar, k.bar.toList())
     }
 
+    @Test fun `a word's first letter reads the field once, and the shift, the word before and an ordinal still follow it`() {
+        val k = Keyboard(full + mapOf(Prefs.AUTOCAPS to true))
+        k.waitReady()
+        k.focus(text = "On the 21")
+        var reads = 0
+        k.ime.ic = object : InputConnectionWrapper(k.ime.ic, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                reads++
+                return super.getTextBeforeCursor(n, flags)
+            }
+        }
+        k.type("s")
+        assertEquals(1, reads)
+        // After a number the letters are an ordinal's ending.
+        k.type("t"); k.space()
+        assertEquals("On the 21st ", k.text)
+        k.focus(text = "It went well. ")
+        k.ime.ic = object : InputConnectionWrapper(k.ime.ic, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                reads++
+                return super.getTextBeforeCursor(n, flags)
+            }
+        }
+        reads = 0
+        k.type("t")
+        assertEquals(1, reads)
+        k.type("hen"); k.space()
+        assertEquals("a new sentence starts with a capital", "It went well. Then ", k.text)
+    }
+
     @Test fun `full mode types two words for taps that missed the space, and learns both`() {
         val k = Keyboard(full)
         k.waitReady()

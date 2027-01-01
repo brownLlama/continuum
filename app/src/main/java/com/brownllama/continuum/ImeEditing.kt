@@ -37,9 +37,9 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap): Unit = traced("tap") {
     deletedSlots = null
     var stem: String? = null
     if (taps.isEmpty()) {
-        wordGlue = pendingGlue?.takeIf {
-            editor()?.getTextBeforeCursor(it.prefix.length, 0)?.toString() == it.prefix
-        }
+        // One read of the text before serves all that looks at it as a word starts (each read waits for the app).
+        freshBefore = editor()?.getTextBeforeCursor(LANGUAGE_WINDOW, 0)
+        wordGlue = pendingGlue?.takeIf { textBefore(it.prefix.length)?.toString() == it.prefix }
         pendingGlue = null
         // Right after a word with no space between, that word goes on: its letters are taken up with this one.
         stem = if (wordGlue == null) wordToContinue() else null
@@ -54,6 +54,7 @@ internal fun ContinuumIME.handleLetterTap(tap: Tap): Unit = traced("tap") {
         wordSentenceStart = atSentenceStart(back = taken)
         afterNumber = if (stem == null) ordinalAfterCursor() else null
         refreshContext(skip = taken)
+        freshBefore = null
         if (stem != null) taps += stemTaps(stem)
     }
     taps += t
