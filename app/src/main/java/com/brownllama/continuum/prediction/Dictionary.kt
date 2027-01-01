@@ -49,6 +49,10 @@ class Dictionary private constructor(
     private val byLength: Array<IntArray>
     /** [byLength] with each bucket most frequent first, for scans that can stop at the first rare word. */
     private val byFrequency: Array<IntArray>
+    /** [byFrequency] with each bucket grouped by first letter (most frequent first within a group): a scan can stop per letter. */
+    private val byFirstLetter: Array<IntArray>
+    /** Where each first letter's group starts in [byFirstLetter]'s bucket of the same length (27 offsets, the last its end). */
+    private val firstLetterStarts: Array<IntArray>
 
     /** Open-addressing hash of keys → most frequent entry + 1 (0 = empty). */
     private val table: IntArray
@@ -73,6 +77,18 @@ class Dictionary private constructor(
             }
             packed.sort()
             IntArray(packed.size) { packed[it].toInt() }
+        }
+        firstLetterStarts = Array(buckets.size) { b ->
+            val starts = IntArray(LETTERS + 1)
+            for (i in byFrequency[b]) starts[letters[start[i]] + 1]++
+            for (c in 0 until LETTERS) starts[c + 1] += starts[c]
+            starts
+        }
+        byFirstLetter = Array(buckets.size) { b ->
+            val fill = firstLetterStarts[b].copyOf()
+            val grouped = IntArray(byFrequency[b].size)
+            for (i in byFrequency[b]) grouped[fill[letters[start[i]].toInt()]++] = i
+            grouped
         }
 
         var cap = 1
@@ -107,6 +123,12 @@ class Dictionary private constructor(
 
     /** Like [ofLength], most frequent first. */
     fun ofLengthByFrequency(n: Int): IntArray = if (n in byFrequency.indices) byFrequency[n] else EMPTY
+
+    /** Like [ofLengthByFrequency], grouped by first letter: letter c's words run from [firstLetterStarts]`(n)[c]` to `[c + 1]`. */
+    fun ofLengthByFirstLetter(n: Int): IntArray = if (n in byFirstLetter.indices) byFirstLetter[n] else EMPTY
+
+    /** Where each first letter's words start in [ofLengthByFirstLetter]`(n)`: 27 offsets, the last its end. */
+    fun firstLetterStarts(n: Int): IntArray = if (n in firstLetterStarts.indices) firstLetterStarts[n] else NO_STARTS
 
     /** Where entry [i]'s letter codes start in [letters]; they run for [length] codes. */
     fun offset(i: Int) = start[i]
@@ -377,6 +399,9 @@ class Dictionary private constructor(
 
     companion object {
         private val EMPTY = IntArray(0)
+        /** Letter codes run 0 until this ('a'..'z'). */
+        const val LETTERS = 26
+        private val NO_STARTS = IntArray(LETTERS + 1)
 
         /** Version of the [toBytes] layout; bump when it changes so old copies are rebuilt. */
         private const val FORMAT = 0x4D44_0004

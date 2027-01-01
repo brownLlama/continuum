@@ -85,6 +85,20 @@ class LongHistoryTest {
         same("typed once more")
     }
 
+    @Test fun `each length's words grouped by first letter are all of them, each group most frequent first`() {
+        for (n in 0..DICT.maxLength + 1) {
+            val grouped = DICT.ofLengthByFirstLetter(n)
+            val starts = DICT.firstLetterStarts(n)
+            assertEquals("length $n", DICT.ofLengthByFrequency(n).sorted(), grouped.sorted())
+            assertEquals(grouped.size, starts[Dictionary.LETTERS])
+            for (c in 0 until Dictionary.LETTERS) for (k in starts[c] until starts[c + 1]) {
+                val idx = grouped[k]
+                assertEquals(('a' + c), DICT.key(idx)[0])
+                if (k > starts[c]) assertTrue(DICT.logFreq[grouped[k - 1]] >= DICT.logFreq[idx])
+            }
+        }
+    }
+
     @Test fun `a long history of ordinary typing doesn't crowd out the words not typed yet`() {
         val fresh = accuracy(Decoder(DICT, userWith(emptyMap())))
         val long = accuracy(Decoder(DICT, userWith(history(20_000))))
