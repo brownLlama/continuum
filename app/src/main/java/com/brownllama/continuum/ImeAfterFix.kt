@@ -82,7 +82,7 @@ private fun ContinuumIME.recheckBefore(ic: InputConnection, prev: LastCommit, te
     val start = prev.sentenceStart && prev.prevBefore == null
     val margin = if (prev.mode == Mode.MINI) AFTER_FIX_MARGIN_MINI else AFTER_FIX_MARGIN
     val c = asIfUntyped(prev) {
-        d.recheck(prev.taps, prev.mode, layout, prev.prevBefore, start, prev.prev2Before, committed, next, margin)
+        d.recheck(prev.taps, prev.mode, layout, prev.prevBefore, start, prev.prev2Before, committed, next, margin, prev.typed)
     } ?: return
     val word = applyCase(c.display, prev.taps)
     val typed = prev.text + " " + text + after
@@ -114,7 +114,7 @@ private fun ContinuumIME.recheckTwoBefore(ic: InputConnection, prev: LastCommit,
         asIfUntyped(first) {
             d.recheckTwo(
                 first.taps, prev.taps, layout, first.prevBefore, start, first.prev2Before, prev.prev2Before, one, two, next,
-                AFTER_FIX_MARGIN_TWO,
+                AFTER_FIX_MARGIN_TWO, first.typed,
             )
         }
     } ?: return false

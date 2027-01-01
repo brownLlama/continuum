@@ -18,16 +18,19 @@ interface WordDecoder {
     /** Next-word suggestions when nothing is being typed, likeliest first. */
     fun predict(prev: String?, sentenceStart: Boolean, limit: Int = 3, prev2: String? = null): List<String>
 
-    /** [committed] read again now that [next] follows it (see [Decoder.recheck]). */
+    /**
+     * [committed] read again now that [next] follows it (see [Decoder.recheck]); [typed] is what decoding its taps gave as
+     * it was typed, with the same words before, if known.
+     */
     fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        committed: String, next: String, margin: Float,
+        committed: String, next: String, margin: Float, typed: DecodeResult? = null,
     ): Candidate?
 
     /** [one] and [two] read again together now that [next] follows them (see [Decoder.recheckTwo]). */
     fun recheckTwo(
         first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        prevOfTwo: String?, one: String, two: String, next: String, margin: Float,
+        prevOfTwo: String?, one: String, two: String, next: String, margin: Float, typedOne: DecodeResult? = null,
     ): Pair<Candidate, Candidate>?
 
     /** Runs [block] without [recent]: a word just typed is part of the conversation, and mustn't vouch for itself. */

@@ -150,6 +150,9 @@ internal fun ContinuumIME.finishedWord(r: DecodeResult, best: Candidate?): Candi
  */
 internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown: Boolean = false, spaceTap: Tap? = null): Unit = traced("commitWord") {
     val ic = editor() ?: return
+    // The words before as the taps were last decoded after ([result]): a fix to them below changes that.
+    val decodedAfter = prevWord
+    val decodedAfter2 = prevWord2
     var text = if (keepShown && composingText.isNotEmpty()) composingText
         else choice ?: slots.getOrNull(defaultSlot)?.takeIf { it.isNotEmpty() }
             ?: applyCase(result?.literal ?: "")
@@ -219,13 +222,16 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     // The word may be read again once the next is known (see fixBefore): the network reads its other readings meanwhile.
     val r = result
     val key = Dictionary.keyOf(text)
-    if (r != null && key != null && choice == null && g == null && wordStem == null && taps.isNotEmpty() && predict) {
+    val readable = r != null && key != null && choice == null && g == null && wordStem == null && taps.isNotEmpty() && predict
+    if (r != null && key != null && readable) {
         val start = wordSentenceStart && prevBefore == null
         decoder?.prepareReadings(r, prevBefore, prev2Before, start, key, mini = tapMode == Mode.MINI)
     }
+    // Kept for reading the word again (see fixBefore), if it was decoded after the words it now stands after.
+    val typed = r.takeIf { readable && prevBefore == decodedAfter && prev2Before == decodedAfter2 }
     lastCommit = LastCommit(
         text, spaced, ArrayList(taps), tapMode, prevBefore, learned, g, g?.sentenceStart ?: wordSentenceStart, prev2Before,
-        picked = choice != null, spaceTap = spaceTap, earlier = earlier, stem = wordStem,
+        picked = choice != null, spaceTap = spaceTap, earlier = earlier, stem = wordStem, typed = typed,
     )
     wordGlue = null
     wordStem = null

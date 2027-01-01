@@ -7,12 +7,15 @@ import com.brownllama.continuum.prediction.Candidate
 import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Decoder
 import com.brownllama.continuum.prediction.Dictionary
+import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
+import com.brownllama.continuum.prediction.WordDecoder
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +71,36 @@ class NextWordAfterTest {
                 assertEquals(before + meant + next, k.typed(before, meant, read, next))
             }
         }
+    }
+
+    @Test fun `in mini mode the words before are read again from how their taps were read as they were typed`() {
+        val k = mini("en")
+        val real = k.ime.decoder!!
+        val decoded = ArrayList<DecodeResult>()
+        val given = ArrayList<DecodeResult?>()
+        val givenOne = ArrayList<DecodeResult?>()
+        k.ime.decoder = object : WordDecoder by real {
+            override fun decode(
+                taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, limit: Int, splits: Boolean,
+                adapt: Boolean, start: Boolean, prev2: String?,
+            ) = real.decode(taps, mode, layout, prev, limit, splits, adapt, start, prev2).also { decoded += it }
+            override fun recheck(
+                taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
+                committed: String, next: String, margin: Float, typed: DecodeResult?,
+            ) = real.recheck(taps, mode, layout, prev, start, prev2, committed, next, margin, typed).also { given += typed }
+            override fun recheckTwo(
+                first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
+                prevOfTwo: String?, one: String, two: String, next: String, margin: Float, typedOne: DecodeResult?,
+            ) = real.recheckTwo(first, second, layout, prev, start, prev2, prevOfTwo, one, two, next, margin, typedOne)
+                .also { givenOne += typedOne }
+        }
+        // "what a soft hand": "soft" is fixed from "sort" once "hand" is known, as before.
+        assertEquals(listOf("what", "a", "soft", "hand"), k.typed(listOf("what", "a"), "soft", "sort", "hand"))
+        // Each word read again came with the reading its last tap got, no new one.
+        assertEquals(3, given.size)
+        for (r in given + givenOne) assertNotNull(r)
+        for (r in given + givenOne) assertTrue(decoded.any { it === r })
+        assertTrue(givenOne.isNotEmpty())
     }
 
     @Test fun `a reading the next word is far likelier after than after the word typed is weighed, though not typical before it`() {
