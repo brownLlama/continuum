@@ -2,6 +2,7 @@
 package com.brownllama.continuum
 
 import com.brownllama.continuum.keyboard.KeyLayout
+import com.brownllama.continuum.prediction.DecodeResult
 import com.brownllama.continuum.prediction.Mode
 import com.brownllama.continuum.prediction.Tap
 import com.brownllama.continuum.prediction.TouchModel
@@ -30,6 +31,8 @@ internal class LastCommit(
     var earlier: LastCommit? = null,
     /** The letters it went on from ([ContinuumIME.wordStem]). */
     val stem: String? = null,
+    /** What decoding its taps gave as it was typed, after [prevBefore] and [prev2Before], for reading it again. */
+    val typed: DecodeResult? = null,
 )
 
 /** A word that ended in an apostrophe or hyphen right before the cursor ("zazzy'"). */

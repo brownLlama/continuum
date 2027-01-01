@@ -177,8 +177,9 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
      */
     override fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        committed: String, next: String, margin: Float,
+        committed: String, next: String, margin: Float, typed: DecodeResult?,
     ): Candidate? {
+        // [typed] mixes both languages: each reads the taps again on its own.
         if (!a.dict.contains(next) && !b.dict.contains(next) || !a.isWord(committed) && !b.isWord(committed)) return null
         if (a.user.bigramCount(committed, next) > 0 || b.user.bigramCount(committed, next) > 0) return null
         val read = listOf(a, b).map { d ->
@@ -231,8 +232,9 @@ class TwoLanguages(internal val a: Decoder, internal val b: Decoder) : WordDecod
     /** As [Decoder.recheckTwo], in the language [next] is likelier in. */
     override fun recheckTwo(
         first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        prevOfTwo: String?, one: String, two: String, next: String, margin: Float,
+        prevOfTwo: String?, one: String, two: String, next: String, margin: Float, typedOne: DecodeResult?,
     ): Pair<Candidate, Candidate>? {
+        // [typedOne] mixes both languages: the one that reads the two again decodes them on its own.
         val d = if (freq(a, next) + weight(a) >= freq(b, next) + weight(b)) a else b
         // Words of the other language are no misreadings of this one.
         val o = if (d === a) b else a

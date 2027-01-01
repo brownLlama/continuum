@@ -315,12 +315,13 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
      */
     override fun recheck(
         taps: List<Tap>, mode: Mode, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        committed: String, next: String, margin: Float,
+        committed: String, next: String, margin: Float, typed: DecodeResult?,
     ): Candidate? = traced("recheck") {
         val nextIdx = dict.indexOf(next)
         // Only a real word is rechecked (a word autocorrect left as typed was kept for a reason), and not a pair the user writes.
         if (nextIdx < 0 || !isWord(committed) || user.bigramCount(committed, next) > 0) return null
-        val r = read(taps, mode, layout, prev, READINGS, true, true, start, prev2, precision = false)
+        // Mini mode: as it was typed, the taps were read just so (precision counts in full mode only), so that reading serves.
+        val r = typed?.takeIf { mode == Mode.MINI } ?: read(taps, mode, layout, prev, READINGS, true, true, start, prev2, precision = false)
         val mine = scoreOf(r, committed) ?: return null
         // The network reads the whole sentence with each reading in it ([netAfter]); null without one.
         val before = if (net != null && NET_AFTER > 0f) history(prev, prev2, start) else null
@@ -395,11 +396,11 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
      */
     override fun recheckTwo(
         first: List<Tap>, second: List<Tap>, layout: KeyLayout, prev: String?, start: Boolean, prev2: String?,
-        prevOfTwo: String?, one: String, two: String, next: String, margin: Float,
+        prevOfTwo: String?, one: String, two: String, next: String, margin: Float, typedOne: DecodeResult?,
     ): Pair<Candidate, Candidate>? = traced("recheckTwo") {
         val nextIdx = dict.indexOf(next)
         if (nextIdx < 0 || !isWord(one) || !isWord(two) || user.bigramCount(one, two) > 0 || user.bigramCount(two, next) > 0) return null
-        val r1 = decode(first, Mode.MINI, layout, prev, start = start, prev2 = prev2)
+        val r1 = typedOne ?: decode(first, Mode.MINI, layout, prev, start = start, prev2 = prev2)
         val mine1 = scoreOf(r1, one) ?: return null
         // Only a close call is read again (and most aren't: the rest costs a decode per reading).
         val others = r1.words.take(TWO_READINGS).filter {
