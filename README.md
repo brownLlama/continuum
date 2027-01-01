@@ -89,8 +89,7 @@ All 26 letters in **one staggered row** (QWERTZ by default: `Q A Y W S X …`, o
 - **Double space** types a full stop, and the bar then offers `/ : ! ? , .` to swap it for, all in view. So the symbol strip leaves them out and holds the digits and the most used symbols instead (`' - : " ( ) @ / # & _ ; € ∞`); swipe down for number mode, with the rest of the symbols over big keys for `1`–`0 . , :`.
 - **Web addresses and emails:** in a browser's address bar the empty bar offers `https://  .com  www.  .de  .org …`, and in an email field `.com  @gmail.com  @outlook.com …`. An ending joins the word before it: `google` + space + `.com` types `google.com`.
 - **Capitals:** tap shift once for a capital, twice for caps lock. Auto-capitalisation is optional.
-- A soft glow follows your finger along the row, so you can see where you're tapping.
-- On a swipe left or right (in the full keyboard too) a thin line of light follows your finger instead, and the grass leans that way.
+- Nothing flashes while you type, in either keyboard: a tapped letter takes on your theme's accent colour for a moment and eases back. On a swipe right the letters your finger passes do the same, one after the other; on a swipe left they pale a little, as if wiped. The grass leans that way too.
 
 <br clear="right">
 

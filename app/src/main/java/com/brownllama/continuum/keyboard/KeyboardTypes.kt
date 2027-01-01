@@ -55,7 +55,7 @@ internal class Pointer(private val view: KeyboardView, val id: Int, val downX: F
     val downAt = SystemClock.uptimeMillis()
     var longPressAt = 0L
     var pathLen = 0f
-    /** The line of light behind it, once it sweeps sideways (see [breezeMoved]). */
+    /** Where it has been, once it sweeps sideways (see [breezeMoved]). */
     var breeze: Breeze? = null
     /** Travelled further than [slop]: no longer a tap or a long press. */
     var moved = false
@@ -88,12 +88,6 @@ internal class Pointer(private val view: KeyboardView, val id: Int, val downX: F
     /** A plain tap still in progress, which another finger landing may finish early (see [handleTouch]). */
     val flushable get() = area != Area.TREE && area != Area.CURSOR && !zooming && !moved && !longPressed &&
         (area != Area.KEY || key?.kind == Kind.LETTER || key?.kind == Kind.TEXT)
-}
-
-/** The soft light column under a finger on mini mode's row. */
-internal class Glow(val pointer: Pointer) {
-    var x = pointer.x
-    var releasedAt = 0L
 }
 
 /** Mini zoom: five slots from [start] magnified; [row] 0 = symbols, 1 = letters. */

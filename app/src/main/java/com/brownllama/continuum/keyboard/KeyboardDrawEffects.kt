@@ -1,61 +1,12 @@
-// Drawing: the finger glow, key previews, the zoom and the shift menu.
+// Drawing: key previews, the zoom and the shift menu.
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.RectF
-import android.graphics.Shader
-import android.os.SystemClock
 import androidx.core.graphics.ColorUtils
-import androidx.core.graphics.withTranslation
 import com.brownllama.continuum.keyboard.KeyboardView.Shift
 import kotlin.math.max
-import kotlin.math.roundToInt
-
-/** Light under touches on mini mode's row ("designed for big fingers"), as a smooth column. */
-internal fun KeyboardView.drawGlows(c: Canvas) {
-    if (glows.isEmpty()) return
-    val now = SystemClock.uptimeMillis()
-    val half = slotW * GLOW_HALF_SLOTS
-    val top = stripRect.top
-    val bottom = letterRect.bottom
-    val it = glows.iterator()
-    while (it.hasNext()) {
-        val g = it.next()
-        val p = g.pointer
-        val held = pointers[p.id] === p
-        if (held) g.x = p.x
-        // On a swipe the light goes out: a line takes over ([drawBreezes]).
-        if ((!held || p.breeze != null) && g.releasedAt == 0L) g.releasedAt = now
-        // The zoom takes over while it's open.
-        if (held && p.zooming) continue
-        val fadeIn = progress(p.downAt, GLOW_IN_MS)
-        val fadeOut = if (g.releasedAt == 0L) 0f else progress(g.releasedAt, GLOW_OUT_MS)
-        if (fadeOut >= 1f) {
-            it.remove()
-            continue
-        }
-        fill.shader = glowShader(half)
-        fill.alpha = (GLOW_ALPHA * fadeIn * (1f - fadeOut)).roundToInt()
-        c.withTranslation(g.x, 0f) { c.drawRect(-half, top, half, bottom, fill) }
-        fill.shader = null
-        fill.alpha = 255
-    }
-    if (glows.isNotEmpty() && animating) postInvalidateOnAnimation()
-}
-
-/** The glow's bell curve in the theme's text colour. */
-internal fun KeyboardView.glowShader(half: Float): Shader {
-    val color = theme.text
-    glowCache?.takeIf { glowColor == color && glowHalf == half }?.let { return it }
-    val colors = IntArray(GLOW_STOPS.size) { i -> ColorUtils.setAlphaComponent(color, (255 * GLOW_STOPS[i]).roundToInt()) }
-    return LinearGradient(-half, 0f, half, 0f, colors, GLOW_POSITIONS, Shader.TileMode.CLAMP).also {
-        glowCache = it
-        glowColor = color
-        glowHalf = half
-    }
-}
 
 /** Mini mode's symbol strip and, with [letters], its staggered letter row (drawn directly, they aren't [Key]s). */
 internal fun KeyboardView.drawMiniLetters(c: Canvas, letters: Boolean = true) {
@@ -66,13 +17,13 @@ internal fun KeyboardView.drawMiniLetters(c: Canvas, letters: Boolean = true) {
         val x = slotCenter(i)
         val s = Layouts.MINI_STRIP[i]
         if (isIconSlot(s)) drawSlotIcon(c, s, x, sy, stripH * 0.32f, stripColor)
-        else drawText(c, s, x, sy, stripH * 0.66f, stripColor, regular)
+        else drawLetter(c, s, x, sy, stripH * 0.66f, stripColor)
     }
     if (!letters) return
     for (i in 0 until 26) {
         val ch = layout.miniOrder[i]
         val row = layout.row(ch)
-        drawText(c, upper(ch.toString()), slotCenter(i), miniLetterY(row), keyTextSize, t.rowColor(row), regular)
+        drawLetter(c, upper(ch.toString()), slotCenter(i), miniLetterY(row), keyTextSize, t.rowColor(row))
     }
 }
 
@@ -87,6 +38,8 @@ internal fun KeyboardView.drawPreviews(c: Canvas) {
         }
         if (p.consumed || p.zooming || k.rect.top < barH) continue
         if (k.kind != Kind.LETTER && k.kind != Kind.TEXT) continue
+        // Let go now it would be a swipe, not this key.
+        if (p.breeze != null && isSwipe(p)) continue
         val hint = p.options ?: k.hint
         if (p.longPressed && hint != null && hint.length > 1) {
             // Pick-one popup (e.g. ",!?" on the period key, or "#ß" held on s).
