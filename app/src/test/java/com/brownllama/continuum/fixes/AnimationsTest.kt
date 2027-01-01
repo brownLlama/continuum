@@ -16,6 +16,7 @@ import com.brownllama.continuum.keyboard.Haze
 import com.brownllama.continuum.keyboard.KeyboardView
 import com.brownllama.continuum.keyboard.KeyboardView.Dock
 import com.brownllama.continuum.keyboard.KeyboardView.Panel
+import com.brownllama.continuum.keyboard.Kind
 import com.brownllama.continuum.keyboard.MODE_SWITCH_MS
 import com.brownllama.continuum.keyboard.Wind
 import com.brownllama.continuum.keyboard.cardProgress
@@ -24,8 +25,12 @@ import com.brownllama.continuum.keyboard.fitMarkers
 import com.brownllama.continuum.keyboard.grassHeight
 import com.brownllama.continuum.keyboard.grassTop
 import com.brownllama.continuum.keyboard.letterSpots
+import com.brownllama.continuum.keyboard.pressOf
 import com.brownllama.continuum.keyboard.switchEdge
+import com.brownllama.continuum.keyboard.tintAt
+import com.brownllama.continuum.keyboard.washAt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,27 +85,100 @@ class AnimationsTest {
         if (lift) touch(MotionEvent.ACTION_UP, to, y)
     }
 
-    @Test fun `a line of light follows a swipe and goes out, the grass leans, and the word is deleted as ever`() {
+    @Test fun `a swipe changes the letters it passes and no others, the grass leans, and the word is deleted as ever`() {
         for (mode in listOf("mini", "full")) {
             val k = keyboard(mode)
             k.focus(text = "hello world")
             k.sweep(700f, 400f, lift = false)
             k.frame()
-            assertEquals("$mode: one line", 1, k.view.breezes.size)
+            assertEquals("$mode: one swipe", 1, k.view.breezes.size)
+            val y = k.view.letterSpots()!![2 * ('f' - 'a') + 1]
+            assertTrue("$mode: paled", k.view.washAt(480f, y, left = true) > 0.2f)
+            assertEquals("$mode: not ahead of the finger", 0f, k.view.washAt(300f, y, left = true), 0f)
+            assertEquals("$mode: nor behind where it landed", 0f, k.view.washAt(800f, y, left = true), 0f)
+            assertEquals("$mode: and none tinted", 0f, k.view.washAt(480f, y, left = false), 0f)
             k.touch(MotionEvent.ACTION_UP, 400f, k.view.letterSpots()!![2 * ('f' - 'a') + 1])
             k.idle()
             assertEquals("$mode: deleted", "hello ", k.text)
             assertTrue("$mode: the grass leans", Wind.blowing(SystemClock.uptimeMillis()))
-            k.frame(); k.frame(400)
-            assertTrue("$mode: it is out", k.view.breezes.isEmpty())
-            assertTrue("$mode: and so is the light", k.view.glows.isEmpty())
+            k.frame(); k.frame(450)
+            assertTrue("$mode: it is over", k.view.breezes.isEmpty())
+            assertTrue("$mode: and so is the tap's tint", k.view.glows.isEmpty())
         }
     }
 
-    @Test fun `a tap draws no line`() {
+    @Test fun `a swipe right tints the letters one after the other and types a space as ever`() {
+        for (mode in listOf("mini", "full")) {
+            val k = keyboard(mode)
+            k.focus(text = "hello")
+            k.sweep(400f, 700f)
+            k.frame()
+            val y = k.view.letterSpots()!![2 * ('f' - 'a') + 1]
+            k.frame(150)
+            val (first, last) = k.view.tintAt(450f, y) to k.view.tintAt(680f, y)
+            assertTrue("$mode: the first fades first: $first, $last", first in 0.01f..last)
+            k.frame(450)
+            assertEquals("$mode: all as ever", 0f, k.view.tintAt(680f, y), 0f)
+            k.idle()
+            assertEquals("$mode: typed", "hello ", k.text)
+        }
+    }
+
+    @Test fun `a finger that rests after a sweep keeps nothing moving`() {
         val k = keyboard("full")
-        k.tapLetter('g')
+        k.sweep(500f, 560f, lift = false)
+        k.frame(1_000)
+        assertFalse(k.view.breezes.single().moves(SystemClock.uptimeMillis()))
+        k.touch(MotionEvent.ACTION_UP, 560f, k.view.letterSpots()!![2 * ('f' - 'a') + 1])
+        k.frame()
         assertTrue(k.view.breezes.isEmpty())
+    }
+
+    @Test fun `a tap tints its letter however quick it is, goes out by itself, and types as ever`() {
+        for (mode in listOf("mini", "full")) {
+            val k = keyboard(mode)
+            k.focus(text = "")
+            val v = k.view
+            val x = v.letterSpots()!![2 * ('g' - 'a')]
+            val y = v.letterSpots()!![2 * ('g' - 'a') + 1]
+            k.tapLetter('g')
+            k.frame(); k.frame(70)
+            assertEquals("$mode: tinted", 1f, v.tintAt(x, y), 0.05f)
+            assertEquals("$mode: not one far away", 0f, v.tintAt(x + 400f, y), 0.01f)
+            assertTrue("$mode: no swipe", v.breezes.isEmpty())
+            k.frame(100)
+            assertTrue("$mode: on its way back", v.tintAt(x, y) in 0.1f..0.9f)
+            k.frame(300)
+            assertTrue("$mode: out", v.glows.isEmpty())
+            k.idle()
+            // Mini mode may read a lone letter as a word: "I".
+            assertEquals("$mode: typed", 1, k.text.trim().length)
+        }
+    }
+
+    @Test fun `the other keys' pressed shade fades once the finger lifts, and hiding the keyboard ends it`() {
+        val k = keyboard("full")
+        k.focus(text = "hello")
+        for (kind in listOf(Kind.SPACE, Kind.SHIFT, Kind.BACKSPACE)) {
+            val key = k.view.keys.first { it.kind == kind }
+            k.touch(MotionEvent.ACTION_DOWN, key.face.centerX(), key.face.centerY())
+            k.frame(); k.frame(90)
+            assertEquals("$kind: pressed", 1f, k.view.pressOf(key), 0.01f)
+            k.touch(MotionEvent.ACTION_UP, key.face.centerX(), key.face.centerY())
+            k.frame(); k.frame(120)
+            assertTrue("$kind: fading", k.view.pressOf(key) in 0.1f..0.9f)
+            k.view.keyboardHidden()
+            assertEquals("$kind: over", 0f, k.view.pressOf(key), 0f)
+        }
+    }
+
+    @Test fun `off screen a tap's tint is gone with the finger`() {
+        for (mode in listOf("mini", "full")) {
+            val k = keyboard(mode, shown = false)
+            k.tapLetter('g')
+            k.view.draw(Canvas(Bitmap.createBitmap(1080, 1200, Bitmap.Config.ARGB_8888)))
+            assertTrue(mode, k.view.glows.isEmpty())
+        }
     }
 
     @Test fun `off screen nothing moves`() {

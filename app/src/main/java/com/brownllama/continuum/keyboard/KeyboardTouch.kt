@@ -129,7 +129,7 @@ internal fun KeyboardView.down(id: Int, screenX: Float, y: Float) {
     }
     // A tick for a key or the letter row; not for the emoji / GIF grids, which scroll.
     if (p.area != Area.GRID) keyVibration.tap()
-    if (p.area == Area.LETTERS || p.area == Area.STRIP) glows += Glow(p)
+    if (!panel.big && y >= 0f && !p.caught && (p.area == Area.KEY || p.area == Area.LETTERS || p.area == Area.STRIP)) glows += Glow(p)
     if (p.key?.kind == Kind.BACKSPACE) {
         // A tap deletes a letter; held, whole words go, faster and faster, until the finger lifts.
         backspace()

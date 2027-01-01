@@ -257,6 +257,7 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
         endModeSwitch()
         entrance = null
         breezes.clear()
+        glows.clear()
         setCursorMode(false)
         endAnimal(cancel = true)
         endSeason()
@@ -782,8 +783,8 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
 
     internal val pointers = LinkedHashMap<Int, Pointer>()
 
+    /** What taps ([stepTints]) and fingers sweeping left or right ([breezeMoved]) do to the letters. */
     internal val glows = ArrayList<Glow>()
-    /** The lines of light behind fingers sweeping left or right ([breezeMoved]). */
     internal val breezes = ArrayList<Breeze>()
     /** The emoji or clipboard panel coming in ([startEntrance]), and where the last finger lifted (y from the bottom edge). */
     internal var entrance: Entrance? = null
@@ -1185,8 +1186,4 @@ class KeyboardView(context: Context, internal val listener: Listener) : ViewGrou
     internal val fadeL = FloatArray(2)
     internal val fadeR = FloatArray(2)
     internal val fadeColor = IntArray(2)
-
-    internal var glowCache: Shader? = null
-    internal var glowColor = 0
-    internal var glowHalf = 0f
 }

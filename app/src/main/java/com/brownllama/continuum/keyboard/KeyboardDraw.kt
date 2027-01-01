@@ -2,6 +2,7 @@
 package com.brownllama.continuum.keyboard
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
@@ -15,6 +16,7 @@ import com.brownllama.continuum.R
 import com.brownllama.continuum.keyboard.KeyboardView.Panel
 import com.brownllama.continuum.prediction.Mode
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** What's shown is about to change: fade it in over [ms], rising [slide] px, and end what was going on. */
 internal fun KeyboardView.markPanelChange(ms: Long = FADE_MS, slide: Float = 0f) {
@@ -82,7 +84,6 @@ internal fun KeyboardView.drawContent(canvas: Canvas) {
     canvas.translate(x, 0f)
     drawForgetDrag(canvas)
     canvas.translate(-x, 0f)
-    drawBreezes(canvas)
 }
 
 /** A one-handed keyboard's surroundings: the dark forest beside it ([drawForest]). */
@@ -95,6 +96,7 @@ internal fun KeyboardView.drawKeyboard(canvas: Canvas, letters: Boolean = true):
     fill.color = barFill
     canvas.drawRect(0f, 0f, kbWidth, barH, fill)
     stepEntrance()
+    stepTints()
     if (panel == Panel.EMOJI) {
         drawEmojiGrid(canvas)
         for (k in barKeys) drawKey(canvas, k, true)
@@ -117,7 +119,6 @@ internal fun KeyboardView.drawKeyboard(canvas: Canvas, letters: Boolean = true):
         drawGifGrid(canvas)
         for (k in headerKeys) drawKey(canvas, k, true)
     }
-    if (mode == Mode.MINI) drawGlows(canvas)
     drawSuggestions(canvas)
     for (k in barKeys) drawKey(canvas, k, true)
     if (confirmForget >= 0) drawForgetConfirm(canvas)
@@ -139,21 +140,22 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean, letters: Bo
     val cx = r.centerX()
     val cy = r.centerY()
     val icon = min(r.height(), dpu(40f) * scale) * 0.34f
+    val press = pressOf(k)
     // Keys that show a preview popup (or the bar's own highlight) get no pressed background.
     val previewed = (k.kind == Kind.LETTER || k.kind == Kind.TEXT) && !inBar ||
         k.kind == Kind.SUGGESTION
     if (k.style == Style.FILLED) {
-        fill.color = if (isPressed(k)) t.keyPressed else t.keyFill
+        fill.color = ColorUtils.blendARGB(t.keyFill, t.keyPressed, press)
         tmp.set(r); tmp.inset(dpu(2.5f), dpu(2.5f))
         c.drawRoundRect(tmp, dpu(3f), dpu(3f), fill)
-    } else if (isPressed(k) && !previewed && k.kind != Kind.SPACE) {
-        fill.color = t.keyPressed
+    } else if (press > 0f && !previewed && k.kind != Kind.SPACE) {
+        fill.color = ColorUtils.setAlphaComponent(t.keyPressed, (Color.alpha(t.keyPressed) * press).roundToInt())
         tmp.set(r); tmp.inset(dpu(2f), dpu(3f))
         c.drawRoundRect(tmp, dpu(10f), dpu(10f), fill)
     }
     when (k.kind) {
         Kind.LETTER -> {
-            if (letters) drawText(c, upper(k.label), cx, cy, keyTextSize, t.rowColor(layout.row(k.label[0])), regular)
+            if (letters) drawLetter(c, upper(k.label), cx, cy, keyTextSize, t.rowColor(layout.row(k.label[0])))
             k.hint?.let { drawHint(c, r, it, hintColorFor(it, keyRow(k))) }
         }
         Kind.TEXT -> drawTextKey(c, k)
@@ -170,7 +172,7 @@ internal fun KeyboardView.drawKey(c: Canvas, k: Key, inBar: Boolean, letters: Bo
             // A slim pill with a quiet language label.
             val h = r.height() * 0.56f
             tmp.set(r.left + dpu(2.5f), cy - h / 2, r.right - dpu(2.5f), cy + h / 2)
-            fill.color = if (isPressed(k)) softPressedFill else softFill
+            fill.color = ColorUtils.blendARGB(softFill, softPressedFill, press)
             c.drawRoundRect(tmp, h / 2, h / 2, fill)
             drawText(c, languageCode, cx, cy, h * 0.38f, languageLabelColor(), regular)
         }
@@ -220,11 +222,11 @@ internal fun KeyboardView.drawTextKey(c: Canvas, k: Key) {
     val cy = r.centerY()
     when {
         isIconSlot(k.label) -> drawSlotIcon(c, k.label, cx, cy, r.height() * 0.3f, if (k.style == Style.STRIP) t.dim else t.text)
-        k.style == Style.STRIP -> drawText(c, k.label, cx, cy, r.height() * 0.66f, stripColor, regular)
+        k.style == Style.STRIP -> drawLetter(c, k.label, cx, cy, r.height() * 0.66f, stripColor)
         // Number mode's big row (digits and . , :) is one colour, like a letter row.
-        k.style == Style.BIG -> drawText(c, k.label, cx, cy - r.height() * 0.1f, keyTextSize, t.numberRow ?: t.text, regular)
-        k.label == "," || k.label == "." -> drawText(c, k.label, cx, cy, keyTextSize, t.text, medium)
-        else -> drawText(c, k.label, cx, cy, keyTextSize, charColor(k.label, k.row), regular)
+        k.style == Style.BIG -> drawLetter(c, k.label, cx, cy - r.height() * 0.1f, keyTextSize, t.numberRow ?: t.text)
+        k.label == "," || k.label == "." -> drawLetter(c, k.label, cx, cy, keyTextSize, t.text, medium)
+        else -> drawLetter(c, k.label, cx, cy, keyTextSize, charColor(k.label, k.row))
     }
     k.hint?.let { drawHint(c, r, it, hintColorFor(it, k.row)) }
 }

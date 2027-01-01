@@ -1,7 +1,6 @@
 // Sizes, times and tables shared by the keyboard view's files.
 package com.brownllama.continuum.keyboard
 
-import kotlin.math.exp
 
 /** The pause in typing a visit starts in. */
 internal const val ANIMAL_IDLE_MS = 1_500L
@@ -63,17 +62,6 @@ internal const val MENU_KEYBOARDS = 1
 /** How long the keyboard takes to slide to a side for one hand, or back to full width. */
 internal const val DOCK_SLIDE_MS = 420L
 internal val SHIFT_MENU = intArrayOf(MENU_SETTINGS, MENU_KEYBOARDS)
-/** The finger glow: fade in / out times, peak opacity (0..255) and reach to each side, in letters. */
-internal const val GLOW_IN_MS = 90L
-internal const val GLOW_OUT_MS = 260L
-internal const val GLOW_ALPHA = 46f
-internal const val GLOW_HALF_SLOTS = 2.6f
-/** A bell curve sampled across the glow, so it fades smoothly to nothing at its edges. */
-internal val GLOW_POSITIONS = FloatArray(13) { it / 12f }
-internal val GLOW_STOPS = FloatArray(13) { i ->
-    val d = (i / 12f - 0.5f) * 2f
-    ((exp(-3f * d * d) - exp(-3f)) / (1f - exp(-3f))).coerceAtLeast(0f)
-}
 /** How long new content takes to fade in after a panel or mode switch. */
 internal const val FADE_MS = 160L
 /** Switching between mini and full mode: a slightly longer fade, rising this far into place. */
