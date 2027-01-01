@@ -55,6 +55,36 @@ class LongHistoryTest {
         return ok
     }
 
+    @Test fun `the user's words are read as they are now, after each word typed, confirmed, taken back or deleted`() {
+        val user = userWith(history(20_000))
+        val kept = Decoder(DICT, user)
+        val rnd = Random(3)
+        val tries = listOf("blorf", "blorfs", "blor", "the", "thing").map { taps(it, rnd) }
+        // What a decoder that has kept its copy of the user's words reads, against one reading them for the first time.
+        fun readings(d: Decoder) = tries.map { t ->
+            d.decode(t, Mode.MINI, layout, "the").let { r -> (r.words + r.corrections).map { it.key to it.score } }
+        }
+        fun same(step: String) = assertEquals(step, readings(Decoder(DICT, user)), readings(kept))
+        same("at the start")
+        user.learn("the", "blorf")
+        same("a new word")
+        assertTrue("it is read", readings(kept).flatten().any { it.first == "blorf" })
+        user.learn("the", "blorf")
+        user.learn(null, "thing")
+        same("typed again")
+        user.confirm("blorf")
+        same("confirmed")
+        user.without("the", "blorf", null) { same("taken back for a look-back") }
+        same("after the look-back")
+        user.unlearn("the", "blorf")
+        same("unlearned")
+        user.delete("blorf")
+        same("deleted")
+        assertTrue("it is gone", readings(kept).flatten().none { it.first == "blorf" })
+        user.learn(null, "blorf")
+        same("typed once more")
+    }
+
     @Test fun `a long history of ordinary typing doesn't crowd out the words not typed yet`() {
         val fresh = accuracy(Decoder(DICT, userWith(emptyMap())))
         val long = accuracy(Decoder(DICT, userWith(history(20_000))))
