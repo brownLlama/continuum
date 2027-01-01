@@ -452,16 +452,24 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             found.offer(idx, s + lm)
             return true
         }
-        // Most words fail on frequency alone.
+        // Most words fail on their first letter (taken as typed, see [edited]) and frequency alone: the best-fitting first
+        // letters go first.
+        val firsts = firstLetters(table[0])
         for (d in 0..2 * maxEdits) {
             val len = n + if (d % 2 == 0) d / 2 else -(d + 1) / 2
             if (len < 1 || len > dict.maxLength) continue
             val minCost = minCost(len, n)
-            for (idx in dict.ofLengthByFrequency(len)) {
-                if (marks[idx] && ctx.isFollower(idx)) continue
-                // The bound is the word's frequency: no unlisted word scores above it.
-                if (-minCost < maxOf(found.floor(), gate) - dict.logFreq[idx]) break
-                tryEntry(idx, len, minCost)
+            val byLetter = dict.ofLengthByFirstLetter(len)
+            val starts = dict.firstLetterStarts(len)
+            for (c in firsts) {
+                // The bound is the word's frequency and its first letter's fit: no unlisted word scores above it.
+                val most = minOf(0f, table[0][c]) - minCost
+                for (k in starts[c] until starts[c + 1]) {
+                    val idx = byLetter[k]
+                    if (marks[idx] && ctx.isFollower(idx)) continue
+                    if (most < maxOf(found.floor(), gate) - dict.logFreq[idx]) break
+                    tryEntry(idx, len, minCost)
+                }
             }
             for (idx in ctx.followers) if (dict.length(idx) == len) tryEntry(idx, len, minCost)
         }

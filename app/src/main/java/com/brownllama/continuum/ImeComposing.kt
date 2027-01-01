@@ -153,8 +153,14 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     var text = if (keepShown && composingText.isNotEmpty()) composingText
         else choice ?: slots.getOrNull(defaultSlot)?.takeIf { it.isNotEmpty() }
             ?: applyCase(result?.literal ?: "")
-    if (keepShown) { if (!plainWord) ic.finishComposingText() } else commitShownWord(ic, text + if (spaced) " " else "")
-    freshBefore = if (predict || autoCaps) ic.getTextBeforeCursor(LANGUAGE_WINDOW, 0) else null
+    // The text before is read before the word goes in, while the app is idle: read after, it would wait for the app to
+    // take the word in first (a few ms at every space).
+    val shown = composingText
+    val read = predict || autoCaps
+    val pre = if (read) ic.getTextBeforeCursor(LANGUAGE_WINDOW + shown.length, 0) else null
+    val written = if (keepShown) shown else text + if (spaced) " " else ""
+    if (keepShown) { if (!plainWord) ic.finishComposingText() } else commitShownWord(ic, written)
+    freshBefore = if (read) textAfterCommit(pre, shown, written) ?: ic.getTextBeforeCursor(LANGUAGE_WINDOW, 0) else null
     plainWord = false
     // The word before, read again now that this one is known: fixed, or joined with it into one.
     val before = previousCommit
@@ -229,6 +235,18 @@ internal fun ContinuumIME.commitWord(spaced: Boolean, choice: String?, keepShown
     updateAutoShift()
     showPredictions()
     freshBefore = null
+}
+
+/**
+ * The last [LANGUAGE_WINDOW] characters before the cursor once [written] took the place of [shown], from [pre], read
+ * before ([LANGUAGE_WINDOW] + [shown]'s length of them); null if [pre] doesn't end with [shown] as expected.
+ */
+internal fun textAfterCommit(pre: CharSequence?, shown: String, written: String): String? {
+    if (pre == null || !pre.endsWith(shown)) return null
+    val now = pre.substring(0, pre.length - shown.length) + written
+    // A full read stays one: no shorter than what a read would give, or it would pass for all the text there is.
+    val full = pre.length >= LANGUAGE_WINDOW + shown.length
+    return if (full || now.length > LANGUAGE_WINDOW) now.takeLast(LANGUAGE_WINDOW).takeIf { it.length == LANGUAGE_WINDOW } else now
 }
 
 /** Up to [n] characters before the cursor: of [freshBefore] while it stands, else read from the field. */
