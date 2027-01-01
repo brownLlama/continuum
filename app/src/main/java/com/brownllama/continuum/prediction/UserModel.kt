@@ -21,6 +21,17 @@ class UserModel(
             loading.await()
             return words
         }
+    /**
+     * Goes up whenever a word is added or its count goes up, and when words are dropped (not when [without] or [unlearn]
+     * takes a count back). A copy of [unigrams] made at one value has each word's count at least as high as now while it stays.
+     */
+    val wordsVersion: Int
+        get() {
+            loading.await()
+            return version
+        }
+    /** [wordsVersion] without waiting: loading the file moves it too. */
+    private var version = 0
     private val bigrams = HashMap<String, HashMap<String, Int>>()
     /** Sum of [words]' counts. */
     private var wordTotal = 0L
@@ -137,6 +148,7 @@ class UserModel(
         if (form != null && Dictionary.keyOf(form) == key) forms[key] = form
         val count = (words[key] ?: 0) + 1
         words[key] = count
+        version++
         wordTotal++
         lastUsed[key] = today()
         if (prev != null) {
@@ -182,6 +194,7 @@ class UserModel(
         val c = words[key] ?: return
         if (c < CONFIRMED_COUNT) {
             words[key] = CONFIRMED_COUNT
+            version++
             wordTotal += CONFIRMED_COUNT - c
             dirty++
         }
@@ -232,11 +245,14 @@ class UserModel(
         val triple = triples?.get(key)
         val tripleTotal = t?.let { tripleTotals[it] }
         val wasDirty = dirty
+        val before = version
         takeBack(prev, key, prev2)
         try {
             return block()
         } finally {
             if (word != null) words[key] = word
+            // A copy made meanwhile has the lower count.
+            if (version != before) version++
             if (used != null) lastUsed[key] = used
             wordTotal = total
             if (prev != null && pairs != null && pair != null) {
@@ -356,6 +372,7 @@ class UserModel(
         if (to != key) {
             remove(setOf(key))
             words[to] = maxOf(words[to] ?: 0, typed, CONFIRMED_COUNT)
+            version++
             lastUsed[to] = today()
             recountAll()
         }
@@ -366,6 +383,7 @@ class UserModel(
     fun clear() {
         loading.await()
         words.clear()
+        version++
         bigrams.clear()
         wordTotal = 0
         pairTotals.clear()
@@ -457,6 +475,7 @@ class UserModel(
     /** Drops words and every pair they are part of (one pass over the pairs). */
     private fun remove(keys: Set<String>) {
         if (keys.isEmpty()) return
+        version++
         for (k in keys) {
             words.remove(k)
             forms.remove(k)

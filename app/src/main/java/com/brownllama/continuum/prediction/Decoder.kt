@@ -246,58 +246,8 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
             if (b > 0f) list[i] = c.plus(b)
         }
 
-        // 2. The user's other words join only if they can still reach the top [limit].
-        val learned = user.unigrams
-        // Words since forgotten (or cleared) leave the cache too, so it can't outgrow the vocabulary.
-        if (userWords.size > learned.size + USER_WORD_SLACK) userWords.keys.retainAll(learned.keys)
-        val inLists = HashSet<String>()
-        for (c in boosted) inLists += c.key
-        for (c in boostedComp) inLists += c.key
-        val floors = arrayOf(Floor(limit, boosted), Floor(limit, boostedComp))
-        traced("userWords") {
-        for ((key, count) in learned) {
-            if (key.length < n || key in inLists) continue
-            val extra = key.length - n
-            val floor = floors[if (extra == 0) 0 else 1]
-            val w = userWord(key)
-            val di = w.index
-            // A word the dictionary lacks has no next-word data: neither lift nor backoff.
-            val freq = baseFreq(key, di)
-            val base = freq + if (di >= 0) bonus(ctx, di) else 0f
-            // Words the user has typed are completed much more eagerly than dictionary words.
-            val rest = base + userLift(key, count, freq) + recentBoost(key, freq) + userPenalty(extra)
-            if (rest < floor.value) continue
-            val s = spatial(w.codes, 0, table, 0, n, floor.value - rest)
-            if (s == MISS) continue
-            val form = shownForm(key)
-            val display = form ?: dict.displayFor(key)
-            if (user.isBlocked(display)) continue
-            val tentative = di < 0 && !user.isConfirmed(key)
-            val c = Candidate(key, display, s + rest + netBonus(key), if (di >= 0) dict.emojiFor(di) else null, tentative)
-            if (extra == 0) boosted += c else boostedComp += c
-            floor.offer(c.score)
-        }
-        }
-        // 2b. So do the conversation's dictionary words.
-        recent?.let { r ->
-            for (key in r.words.keys) {
-                if (key.length < n || key in inLists || key in learned) continue
-                val di = dict.indexOf(key)
-                if (di < 0 || dict.isMisspelling(di)) continue
-                val extra = key.length - n
-                val floor = floors[if (extra == 0) 0 else 1]
-                val freq = dict.logFreq[di]
-                val rest = freq + bonus(ctx, di) + recentBoost(key, freq) + dictPenalty(extra)
-                if (rest < floor.value) continue
-                val s = spatial(userWord(key).codes, 0, table, 0, n, floor.value - rest)
-                if (s == MISS) continue
-                val display = dict.display(di)
-                if (anyBlocked && user.isBlocked(display)) continue
-                val c = Candidate(key, display, s + rest + netBonus(key), dict.emojiFor(di), false)
-                if (extra == 0) boosted += c else boostedComp += c
-                floor.offer(c.score)
-            }
-        }
+        // 2. The user's other words, and the conversation's, join only if they can still reach the top [limit].
+        addLearned(n, table, ctx, limit, boosted, boostedComp, anyBlocked)
         boosted.sortByDescending { it.score }
         boostedComp.sortByDescending { it.score }
         // A word typed once wins only when the taps fit it far better than any real word.
@@ -519,9 +469,17 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         val inOut = HashSet<String>()
         for (c in out) inOut += c.key
         val floor = Floor(limit, out)
-        for ((key, count) in user.unigrams) {
-            if (key.length < n - maxEdits || key.length > n + maxEdits || key in inOut) continue
-            val w = userWord(key)
+        val shared = (if (prevPairs > 0) PAIR_SHARE else 0.0) + (if (prevTriples > 0) TRIPLE_SHARE else 0.0)
+        val learned = user.unigrams
+        for (w in learnedWords()) {
+            val key = w.key
+            if (key.length > n + maxEdits) continue
+            if (key.length < n - maxEdits) break
+            // Its first letter alone rules most out, with the most it could add besides ([restAtMost]).
+            val first = table[0][w.codes[0].toInt()] - minCost(key.length, n)
+            if (first < maxOf(floor.value, gate) - restAtMost(w, ctx, shared, 0f)) continue
+            if (key in inOut) continue
+            val count = learned[key] ?: continue
             val di = w.index
             val freq = baseFreq(key, di)
             val rest = freq + (if (di >= 0) bonus(ctx, di) else 0f) + userLift(key, count, freq)
@@ -996,6 +954,87 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         else -> dict.logFreq[di]
     }
 
+    /**
+     * [read]'s second step: the user's words, then the conversation's dictionary words, join [boosted] (words of [n]
+     * letters) or [boostedComp] (longer ones, as completions) only if they can still reach their top [limit].
+     * Its own method, so [read] stays small enough for the JIT to compile.
+     */
+    private fun addLearned(
+        n: Int, table: Array<FloatArray>, ctx: NextContext, limit: Int,
+        boosted: MutableList<Candidate>, boostedComp: MutableList<Candidate>, anyBlocked: Boolean,
+    ) {
+        val learned = user.unigrams
+        val inLists = HashSet<String>()
+        for (c in boosted) inLists += c.key
+        for (c in boostedComp) inLists += c.key
+        val floors = arrayOf(Floor(limit, boosted), Floor(limit, boostedComp))
+        // What the word pairs and triples could add at most (see [restAtMost]).
+        val pairsAtMost = if (prevPairs > 0) PAIR_SHARE else 0.0
+        val triplesAtMost = if (prevTriples > 0) TRIPLE_SHARE else 0.0
+        val recentAtMost = if (recent != null) RECENT_MAX else 0f
+        traced("userWords") {
+            for (w in learnedWords()) {
+                val key = w.key
+                if (key.length < n) break
+                val extra = key.length - n
+                val floor = floors[if (extra == 0) 0 else 1]
+                // Most of the user's words don't fit the taps at all: found out before what they add is looked up.
+                val most = restAtMost(w, ctx, pairsAtMost + triplesAtMost, recentAtMost) + userPenalty(extra)
+                if (most < floor.value || spatial(w.codes, 0, table, 0, n, floor.value - most) == MISS) continue
+                if (key in inLists) continue
+                val count = learned[key] ?: continue
+                val di = w.index
+                // A word the dictionary lacks has no next-word data: neither lift nor backoff.
+                val freq = baseFreq(key, di)
+                val base = freq + if (di >= 0) bonus(ctx, di) else 0f
+                // Words the user has typed are completed much more eagerly than dictionary words.
+                val rest = base + userLift(key, count, freq) + recentBoost(key, freq) + userPenalty(extra)
+                if (rest < floor.value) continue
+                val s = spatial(w.codes, 0, table, 0, n, floor.value - rest)
+                if (s == MISS) continue
+                val form = shownForm(key)
+                val display = form ?: dict.displayFor(key)
+                if (user.isBlocked(display)) continue
+                val tentative = di < 0 && !user.isConfirmed(key)
+                val c = Candidate(key, display, s + rest + netBonus(key), if (di >= 0) dict.emojiFor(di) else null, tentative)
+                if (extra == 0) boosted += c else boostedComp += c
+                floor.offer(c.score)
+            }
+        }
+        // 2b. So do the conversation's dictionary words.
+        recent?.let { r ->
+            for (key in r.words.keys) {
+                if (key.length < n || key in inLists || key in learned) continue
+                val di = dict.indexOf(key)
+                if (di < 0 || dict.isMisspelling(di)) continue
+                val extra = key.length - n
+                val floor = floors[if (extra == 0) 0 else 1]
+                val freq = dict.logFreq[di]
+                val rest = freq + bonus(ctx, di) + recentBoost(key, freq) + dictPenalty(extra)
+                if (rest < floor.value) continue
+                val s = spatial(userWord(key).codes, 0, table, 0, n, floor.value - rest)
+                if (s == MISS) continue
+                val display = dict.display(di)
+                if (anyBlocked && user.isBlocked(display)) continue
+                val c = Candidate(key, display, s + rest + netBonus(key), dict.emojiFor(di), false)
+                if (extra == 0) boosted += c else boostedComp += c
+                floor.offer(c.score)
+            }
+        }
+    }
+
+    /**
+     * The most a word of the user's can get besides its taps in the scans of their words: its frequency, the context's say,
+     * [userLift] with its count from [learnedWords] (as high as now, or higher) and every pair and triple as its own
+     * ([shared]: the shares they could add), and the conversation's [recentBoost] at its most ([recentAtMost]). Frequency
+     * and the lift come to ln(e^freq + share), which only grows with the frequency, so the likeliest frequency stands for it.
+     */
+    private fun restAtMost(w: UserWord, ctx: NextContext, shared: Double, recentAtMost: Float): Float {
+        val share = USER_SHARE * w.count / (typedTotal + USER_PRIOR) + shared
+        val lifted = kotlin.math.ln(w.chance + share).toFloat()
+        return lifted + (if (w.index >= 0) bonus(ctx, w.index) else 0f) + recentAtMost + REST_SLACK
+    }
+
     /** The user's totals for the decode in progress, and its words before (see [userBoost], [userLift]). */
     private var typedTotal = 0L
     private var prevPairs = 0
@@ -1008,13 +1047,42 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
     /** What completing [extra] more letters of a learned word costs. */
     private fun userPenalty(extra: Int) = if (extra == 0) 0f else USER_COMPLETION_PENALTY - USER_COMPLETION_PER_LETTER * extra
 
-    /** A user's word's letter codes and dictionary entry (-1 if none), worked out once, not on every tap. */
-    private class UserWord(val codes: ByteArray, val index: Int)
+    /**
+     * A word of the user's: its letter codes, dictionary index (or -1), e to the likeliest frequency it can have and its
+     * count as [learnedWords] last took it ([restAtMost]).
+     */
+    private class UserWord(val key: String, val codes: ByteArray, val index: Int, val chance: Double) {
+        var count = 0
+    }
     private val userWords = HashMap<String, UserWord>()
 
     /** [key]'s letter codes and dictionary index, worked out once. */
     private fun userWord(key: String) = userWords.getOrPut(key) {
-        UserWord(ByteArray(key.length) { (key[it] - 'a').toByte() }, dict.indexOf(key))
+        val di = dict.indexOf(key)
+        val freq = if (di >= 0) maxOf(dict.logFreq[di], NEW_WORD_LOG_FREQ) else NEW_WORD_LOG_FREQ
+        UserWord(key, ByteArray(key.length) { (key[it] - 'a').toByte() }, di, kotlin.math.exp(freq.toDouble()))
+    }
+
+    /** The user's words, longest first, as of [learnedVersion]: walking them needn't walk a map on every tap. */
+    private var learned: Array<UserWord> = emptyArray()
+    private var learnedVersion = -1
+
+    /**
+     * The user's words, longest first, with their counts: taken again only once [UserModel.wordsVersion] moves, so about
+     * once a word typed; meanwhile a count can only have gone down (a word may even be gone: look it up before using it).
+     */
+    private fun learnedWords(): Array<UserWord> {
+        val version = user.wordsVersion
+        if (version == learnedVersion) return learned
+        val words = user.unigrams
+        // Words since forgotten (or cleared) leave the cache too, so it can't outgrow the vocabulary.
+        if (userWords.size > words.size + USER_WORD_SLACK) userWords.keys.retainAll(words.keys)
+        val list = ArrayList<UserWord>(words.size)
+        for ((key, count) in words) list += userWord(key).also { it.count = count }
+        list.sortByDescending { it.key.length }
+        learned = list.toTypedArray()
+        learnedVersion = version
+        return learned
     }
 
     /** The [k]-th best score so far in a candidate list (a min-heap of the best [k]); -∞ until it holds k. */
@@ -1106,6 +1174,8 @@ class Decoder(internal val dict: Dictionary, internal val user: UserModel) : Wor
         const val CONTEXT_WEIGHT = 0.8f
         /** Starting score for words the user typed that the dictionary lacks. */
         private const val NEW_WORD_LOG_FREQ = -7.5f
+        /** Rounding's room in [restAtMost]: a bound a hair too tight would drop a word the full sum keeps. */
+        private const val REST_SLACK = 1e-3f
         /** Like [COMPLETION_PENALTY], but much milder for words the user has typed. */
         private const val USER_COMPLETION_PENALTY = -0.8f
         private const val USER_COMPLETION_PER_LETTER = 0.1f
